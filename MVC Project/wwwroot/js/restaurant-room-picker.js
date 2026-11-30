@@ -97,6 +97,12 @@
     root.classList.add('r-room-picker-active');
     selecting = false; selectedRoom = null; rooms = []; search.disabled = false;
     confirmButton.textContent = transferBill ? 'Assign & Continue' : hasBill() ? 'Keep Draft & Switch' : 'Continue';
+    // Closing a room-bill assignment from checkout holds the unassigned draft.
+    const holdOnClose = !!transferBill && continueCheckout && typeof back === 'function';
+    const cancelButton = modal.querySelector('.r-room-picker-cancel');
+    if (cancelButton) cancelButton.textContent = holdOnClose ? 'Hold & Close' : 'Back';
+    const dismissButton = modal.querySelector('.r-room-picker-dismiss');
+    if (dismissButton) dismissButton.setAttribute('aria-label', holdOnClose ? 'Hold bill and close' : 'Close');
     modal.querySelectorAll('[data-room-picker-close]').forEach(button => { if (button.tagName === 'BUTTON') button.disabled = false; });
     updateChoice();
     search.value = '';

@@ -80,9 +80,9 @@ WHERE userid = @UserId AND HotelId = @HotelId;";
 
         // ============================================================ the statements
 
-        /// <summary>The old header read. SELECT * became the six columns the page actually uses.</summary>
+        /// <summary>Read the hotel header and its configured invoice footer instructions.</summary>
         private const string HotelSql = @"
-SELECT TOP 1 logo, strn, ntn, phone_no, address, currency_sign
+SELECT TOP 1 name AS hotel_name, logo, strn, ntn, phone_no, address, currency_sign, invoice_instructions
 FROM dbo.HotelsSignUpTB
 WHERE hotel_id = @HotelId;";
 
@@ -478,12 +478,18 @@ VALUES (@PageName, @Description, @Date, @HotelId, @Ip, @System, @Username);";
                 await using var reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
                 if (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
                 {
+                    model.Hotel.Name = Str(reader, "hotel_name").Trim();
                     model.Hotel.LogoUrl = SafeImageUrl(Str(reader, "logo"));
                     model.Hotel.Strn = Str(reader, "strn");
                     model.Hotel.Ntn = Str(reader, "ntn");
                     model.Hotel.Phone = Str(reader, "phone_no");
                     model.Hotel.Address = Str(reader, "address");
                     model.Hotel.CurrencySign = Str(reader, "currency_sign");
+                    // Keep the formatting saved by Invoice Footer Settings.
+                    var instructions = reader["invoice_instructions"];
+                    model.Hotel.InvoiceInstructions = instructions == DBNull.Value
+                        ? string.Empty
+                        : Convert.ToString(instructions, CultureInfo.InvariantCulture) ?? string.Empty;
                 }
             }
 

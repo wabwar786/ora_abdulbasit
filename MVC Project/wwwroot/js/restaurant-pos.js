@@ -46,11 +46,46 @@
   function notify(text, isError = false, autoHide = true) {
     if (!toast) return;
     clearTimeout(toastTimeout);
-    toast.textContent = text;
+    const message = toast.querySelector('.r-pos-toast-message');
+    const icon = toast.querySelector('.r-pos-toast-icon');
     toast.hidden = !text;
     toast.classList.toggle('error', !!isError);
-    if (text && autoHide) toastTimeout = setTimeout(() => { toast.hidden = true; }, isError ? 7500 : 2600);
+    if (icon) icon.textContent = isError ? '!' : (autoHide ? '\u2713' : '\u2026');
+    if (message) {
+      message.setAttribute('role', isError ? 'alert' : 'status');
+      message.setAttribute('aria-live', isError ? 'assertive' : 'polite');
+      message.textContent = text;
+    } else {
+      toast.textContent = text; // compatibility with an older Home view
+    }
+    if (text && autoHide && !isError) toastTimeout = setTimeout(() => { toast.hidden = true; }, 2600);
   }
+
+  // Server-rendered notices and asynchronous status share one floating stack.
+  // Closing a notification only hides its UI; it never cancels a POS request.
+  root.querySelectorAll('[data-pos-toast-close]').forEach(button => {
+    button.addEventListener('click', () => {
+      const item = button.closest('.r-pos-toast');
+      if (!item) return;
+      if (item === toast) clearTimeout(toastTimeout);
+      item.hidden = true;
+    });
+  });
+  root.querySelectorAll('[data-pos-page-toast][data-pos-auto-hide]').forEach(item => {
+    let timer;
+    const stop = () => clearTimeout(timer);
+    const start = () => {
+      stop();
+      if (!item.hidden && !item.matches(':hover') && !item.contains(document.activeElement)) {
+        timer = setTimeout(() => { item.hidden = true; }, 4000);
+      }
+    };
+    item.addEventListener('mouseenter', stop);
+    item.addEventListener('mouseleave', start);
+    item.addEventListener('focusin', stop);
+    item.addEventListener('focusout', () => setTimeout(start, 0));
+    start();
+  });
 
   function setBusy() {
     root.classList.toggle('r-pos-loading', busyCount > 0);
@@ -60,7 +95,7 @@
     if (charge) charge.disabled = busyCount > 0 || !root.querySelector('.r-classic-cart-card');
     if (busyCount === 0) root.dispatchEvent(new Event('restaurant:pos-idle'));
     // Do not allow a checkout while an earlier Add/remove is awaiting confirmation.
-    root.querySelectorAll('#r-close-form [type="submit"], #r-kitchen-btn, #r-hold-btn, #r-save-adjustment, #r-held-toggle, #r-new-bill, #r-edit-discount, #r-edit-tax, #r-complimentary')
+    root.querySelectorAll('#r-close-form [type="submit"], #r-kitchen-btn, #r-save-adjustment, #r-held-toggle, #r-new-bill, #r-edit-discount, #r-edit-tax, #r-complimentary')
       .forEach(button => {
         if (busyCount > 0) {
           if (!button.disabled) { button.dataset.busyDisabled = '1'; button.disabled = true; }
@@ -313,7 +348,7 @@
     if (kind.includes('application/json')) {
       try { const payload = JSON.parse(body); detail = payload.message || payload.title || ''; } catch { /* not JSON */ }
     }
-    if (!detail) detail = doc?.querySelector('.print-error p, .restaurant-alert.error')?.textContent?.trim() || '';
+    if (!detail) detail = (doc?.querySelector('.print-error p, .restaurant-alert.error .r-pos-toast-message') || doc?.querySelector('.restaurant-alert.error'))?.textContent?.trim() || '';
     if (!detail && !kind.includes('text/html')) detail = String(body || '').trim();
     if (!detail && response.redirected) detail = 'Your session may have expired. Sign in and reopen the Restaurant bill.';
     // HTML error pages may contain framework markup: do not show raw HTML or secrets.
@@ -366,6 +401,7 @@
           const result = await response.json();
           if (result.committed) {
             notify(result.message || 'Operation saved. Please refresh the bill panel.', false, false);
+            if (kind === 'hold') { location.reload(); return; }
             void refreshBillAfterPrint(kind);
             return;
           }
@@ -485,6 +521,23 @@
     form.querySelector('[name="complimentary"]').value = $('r-complimentary')?.checked ? 'true' : 'false';
   }
 
+  // One safe hold action shared by New Bill and checkout cancellation.
+  window.RestaurantHoldCurrent = function () {
+    const form = $('r-hold-form');
+    if (!form || !root.querySelector('.r-classic-cart-card') || root.classList.contains('r-pos-loading') || form.dataset.posSubmitting === '1') return false;
+    if (root.dataset.adjustmentUncertain === '1' || ($('r-dine-card-pending') && !$('r-dine-card-pending').hidden)) {
+      notify('Verify the existing adjustment or card payment before holding the bill.', true); return false;
+    }
+    populateAdjustment(form);
+    // Room holds redirect normally to rebuild the counter page and guest context.
+    if (root.dataset.currentBillMode === 'room') {
+      form.dataset.posSubmitting = '1';
+      root.classList.add('r-pos-loading');
+      form.requestSubmit();
+    } else form.requestSubmit();
+    return true;
+  };
+
   document.addEventListener('submit', event => {
     const form = event.target;
     if (!(form instanceof HTMLFormElement)) return;
@@ -565,34 +618,13 @@
     if (control.id === 'r-new-bill') {
       if (control.disabled || root.classList.contains('r-pos-loading')) return;
       const hasItems = !!root.querySelector('.r-classic-cart-card');
-      if (root.dataset.currentBillMode === 'room') {
-        // Room bills cannot be held. Leave the guest draft intact and use the
-        // existing counter-bill entry path (which may already have a draft).
-        if (hasItems && !confirm('Keep this guest bill saved and open the counter bill?')) return;
-        location.assign(root.dataset.restaurantHomeUrl || '/Restaurant/Home');
+      if (!hasItems) {
+        if (root.dataset.currentBillMode === 'room') location.assign(root.dataset.restaurantHomeUrl || '/Restaurant/Home');
+        else notify('The current bill is already empty.');
         return;
       }
-      const pendingCard = $('r-dine-card-pending');
-      if (pendingCard && !pendingCard.hidden) {
-        notify('Check the existing card payment or refresh the verified bill status before starting a new bill.', true);
-        return;
-      }
-      if (root.dataset.adjustmentUncertain === '1') {
-        notify('Refresh the POS to confirm the bill adjustment before starting a new bill.', true);
-        return;
-      }
-      if (!hasItems) { notify('The current bill is already empty.'); return; }
-      // Reuse the existing Hold action; never delete items or create a second
-      // active bill. A fresh bill number is allocated when the next item is added.
-      const form = $('r-hold-form');
-      if (form && confirm('Put the current bill on hold and start a new bill?')) {
-        populateAdjustment(form);
-        form.requestSubmit();
-      }
+      if (confirm('Put the current bill on hold and start a new bill?')) window.RestaurantHoldCurrent();
       return;
-    }
-    if (control.id === 'r-hold-btn' && confirm('Place this bill on hold?')) {
-      const form = $('r-hold-form'); populateAdjustment(form); form.requestSubmit();
     }
     if (control.id === 'r-save-adjustment') {
       const form = $('r-save-form'); populateAdjustment(form); form.requestSubmit();

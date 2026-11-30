@@ -1608,3 +1608,75 @@ body.r-touch-pay-open{overflow:hidden;}
 #restaurant-pos.r-pos-modern .r-bill-tool-new:hover:not(:disabled) {background:#193c5a;}
 #restaurant-pos.r-pos-modern .r-bill-tool:disabled {opacity:.45; cursor:not-allowed;}
 #restaurant-pos.r-pos-modern .r-two-actions #r-touch-pay-open:disabled {opacity:.42; cursor:not-allowed;}
+
+/* Compact two-mode checkout — 27 Nov 2026. Scoped to checkout only. */
+#restaurant-pos .r-unified-checkout{width:min(100%,560px);border-radius:16px;max-height:94dvh;}
+#restaurant-pos .r-unified-checkout .r-touch-pay-head{padding:16px 20px 13px;}
+#restaurant-pos .r-unified-checkout .r-touch-pay-body{padding:16px 20px 18px;}
+#restaurant-pos .r-unified-checkout .r-unified-top{padding:15px 16px;margin-bottom:16px;}
+#restaurant-pos .r-checkout-total-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+#restaurant-pos .r-unified-checkout #r-unified-guest{font-size:12px;font-weight:650;color:#f0f6fc;text-align:right;max-width:63%;overflow-wrap:anywhere;}
+#restaurant-pos .r-unified-checkout .r-unified-due strong{font-size:32px;line-height:1.2;}
+#restaurant-pos .r-unified-checkout #r-unified-breakdown{font-size:11px;}
+#restaurant-pos .r-unified-checkout .r-order-type{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 15px;}
+#restaurant-pos .r-unified-checkout .r-order-type button{display:flex;align-items:center;text-align:left;justify-content:flex-start;gap:10px;padding:11px 12px;min-height:62px;font-size:13px;line-height:1.3;border-radius:9px;}
+#restaurant-pos .r-unified-checkout .r-order-type svg{width:24px;height:24px;flex:none;}
+#restaurant-pos .r-unified-checkout .r-order-type button span{display:grid;gap:4px;}
+#restaurant-pos .r-unified-checkout .r-order-type button small{font-size:10px;font-weight:500;color:inherit;opacity:.8;}
+#restaurant-pos .r-unified-checkout .r-order-type button[aria-pressed="true"]{background:#edf4fa;color:#193c5a;border:1px solid #2a5c85;box-shadow:inset 0 0 0 1px #2a5c85;}
+#restaurant-pos .r-unified-checkout .r-pay-field>label{font-size:11px;letter-spacing:.025em;margin-bottom:5px;}
+#restaurant-pos .r-unified-checkout .r-pay-control{min-height:40px;font-size:13px;}
+#restaurant-pos .r-unified-checkout .r-payment-choice-field{margin:0 0 10px;}
+#restaurant-pos .r-unified-checkout .r-pay-tab-body{margin-top:6px;}
+#restaurant-pos .r-unified-checkout .r-pay-provider{padding:10px 12px;border:1px solid #dbe7ef;background:#f4f8fb;border-radius:8px;}
+#restaurant-pos .r-unified-checkout .r-checkout-tools{margin:10px 0 0;}
+#restaurant-pos .r-unified-checkout .r-pay-footer-actions:has(#r-unified-folio-only:not([hidden])){grid-template-columns:1fr 1.6fr;}
+#restaurant-pos .r-unified-checkout .r-pay-footer-actions:has(#r-unified-folio-only:not([hidden])) #r-checkout-cancel{grid-column:auto;grid-row:auto;}
+#restaurant-pos .r-unified-checkout .r-pay-footer-actions button{min-height:42px;font-size:13px;}
+#restaurant-pos .r-unified-checkout .r-selected-room{margin-bottom:10px;}
+#restaurant-pos .r-unified-checkout .r-pay-footer{margin-top:12px;}
+@media(max-width:480px){#restaurant-pos .r-unified-checkout .r-touch-pay-body{padding:12px;}#restaurant-pos .r-unified-checkout .r-order-type button{padding:8px;gap:6px;font-size:12px;}#restaurant-pos .r-unified-checkout .r-order-type svg{width:20px;height:20px;}}
+
+/* Compact checkout: one preview action; guest detail is shown in the blue total card. */
+#restaurant-pos .r-unified-checkout .r-checkout-tools{grid-template-columns:1fr;margin-top:9px;}
+#restaurant-pos .r-unified-checkout .r-select-room-again{width:100%;margin:0 0 9px;}
+#restaurant-pos .r-unified-checkout #r-unified-guest{max-width:62%;line-height:1.35;}
+
+
+/* POS notifications: overlay only, never consume space in the bill layout. */
+#restaurant-pos .r-pos-toast-stack {
+    position: fixed; top: 72px; right: 20px; z-index: 200060;
+    width: min(370px, calc(100vw - 32px)); display: flex;
+    flex-direction: column; gap: 8px; pointer-events: none;
+    max-height: calc(100dvh - 90px); overflow-y: auto;
+}
+#restaurant-pos.r-pos-classic .r-pos-toast-stack .r-pos-toast {
+    position: relative; inset: auto; z-index: auto; width: 100%; max-width: none;
+    margin: 0; padding: 11px 10px 11px 12px; border: 1px solid #bedfd0;
+    border-left: 3px solid #23815b; border-radius: 8px;
+    display: flex; align-items: flex-start; gap: 10px;
+    background: #f3fbf7; color: #205b44; font-size: 12px; font-weight: 600;
+    line-height: 1.5; box-shadow: 0 5px 16px rgba(20,40,63,.12);
+    pointer-events: auto;
+}
+#restaurant-pos.r-pos-classic .r-pos-toast-stack .r-pos-toast.error {
+    background: #fff3f3; color: #982d3b; border-color: #efc9ce; border-left-color: #b94a53;
+}
+#restaurant-pos .r-pos-toast-stack .r-pos-toast[hidden] {display: none !important;}
+#restaurant-pos .r-pos-toast-icon {
+    flex: 0 0 22px; height: 22px; display: grid; place-items: center;
+    border-radius: 50%; background: #dcefe5; font-size: 13px; font-weight: 750;
+}
+#restaurant-pos .r-pos-toast.error .r-pos-toast-icon {background: #f9dce0;}
+#restaurant-pos .r-pos-toast-message {flex: 1; min-width: 0; align-self: center; overflow-wrap: anywhere;}
+#restaurant-pos .r-pos-toast-close {
+    flex: 0 0 24px; width: 24px; height: 24px; display: grid; place-items: center;
+    border: 0; border-radius: 5px; padding: 0; background: transparent;
+    color: inherit; font: inherit; font-size: 19px; line-height: 1; cursor: pointer;
+}
+#restaurant-pos .r-pos-toast-close:hover {background: rgba(20,40,63,.07);}
+#restaurant-pos .r-pos-toast-close:focus-visible {outline: 2px solid currentColor; outline-offset: 1px;}
+@media (max-width: 600px) {
+    #restaurant-pos .r-pos-toast-stack {right: 12px; top: 66px; width: min(370px, calc(100vw - 24px));}
+}
+@media print {#restaurant-pos .r-pos-toast-stack {display: none !important;}}

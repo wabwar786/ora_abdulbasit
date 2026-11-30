@@ -75,7 +75,7 @@
         </div>
         <label>Bill type<select name="billType">
             <option value="" selected="@(Model.BillType == "")">All types</option>
-            <option value="Dine In" selected="@(Model.BillType == "Dine In")">Walk-in / Takeaway</option>
+            <option value="Dine In" selected="@(Model.BillType == "Dine In")">Instant Payment</option>
             <option value="Room" selected="@(Model.BillType == "Room")">Room Bill</option>
         </select></label>
         <label class="ris-category">Category<select name="category">
@@ -147,7 +147,7 @@
                     }
                 </table>
             </div>
-           
+            <p class="ris-report-note">Gross sales before bill discounts and additional VAT/GST. Room postings may be unpaid; invalid dates excluded. Dates reflect POS item records.</p>
         </div>
     }
 </section>

@@ -275,13 +275,19 @@ ORDER BY p.ID DESC",r=>new RestaurantCartRow {
         },ct,P("@hotel",id.HotelId),P("@user",id.UserId),P("@acc",id.AccountNumber),
         P("@isRoom",id.IsRoomOrder?1:0),P("@reg",id.RoomRegId),P("@room",id.RoomNo),P("@visit",id.RoomVisitId));
 
-    public Task<List<RestaurantHeldBill>> HeldAsync(RestaurantIdentity id,CancellationToken ct) =>
-        ReadAsync(@"SELECT bill_number,MAX(ISNULL(b_branch,'Dine In')) AS bill_type,
-COUNT(*) AS lines,SUM(ISNULL(TRY_CONVERT(decimal(18,2),price),0)*ISNULL(TRY_CONVERT(decimal(18,2),qty),0)) AS total
+    public Task<List<RestaurantHeldBill>> HeldAsync(RestaurantIdentity id,CancellationToken ct, bool includeRooms = false) =>
+        ReadAsync(@"SELECT bill_number, 'Dine In' AS bill_type, '' AS regid, '' AS roomno, '' AS visitno,
+COUNT(*) AS lines,SUM(ISNULL(TRY_CONVERT(decimal(18,2),price),0)*ISNULL(TRY_CONVERT(decimal(18,2),qty),0)) AS total,MAX(ID) AS last_id
 FROM POStempstockout WHERE hotel_id=@hotel AND userid=@user AND acc_no=@acc
-AND bill_status='3' AND b_branch='Dine In' AND table_number='-1' GROUP BY bill_number ORDER BY MAX(ID) DESC",r=>new RestaurantHeldBill {
-            BillNumber=Str(r,"bill_number"),Type=Str(r,"bill_type"),Lines=Num(r,"lines"),Total=Money(r,"total")
-        },ct,P("@hotel",id.HotelId),P("@user",id.UserId),P("@acc",id.AccountNumber));
+AND bill_status='3' AND b_branch='Dine In' AND table_number='-1' GROUP BY bill_number
+UNION ALL
+SELECT bill_number, 'Room', ISNULL(CONVERT(varchar(100),regid),''), ISNULL(CONVERT(varchar(60),roomno),''), ISNULL(CONVERT(varchar(100),visitno),''),
+COUNT(*),SUM(ISNULL(TRY_CONVERT(decimal(18,2),price),0)*ISNULL(TRY_CONVERT(decimal(18,2),qty),0)),MAX(ID)
+FROM POStempstockout WHERE hotel_id=@hotel AND @includeRooms=1 AND bill_status='3' AND b_branch='Room'
+GROUP BY bill_number,regid,roomno,ISNULL(CONVERT(varchar(100),visitno),'') ORDER BY last_id DESC",r=>new RestaurantHeldBill {
+            BillNumber=Str(r,"bill_number"),Type=Str(r,"bill_type"),Lines=Num(r,"lines"),Total=Money(r,"total"),
+            RoomRegId=Str(r,"regid"),RoomNo=Str(r,"roomno"),RoomVisitId=Str(r,"visitno")
+        },ct,P("@hotel",id.HotelId),P("@user",id.UserId),P("@acc",id.AccountNumber),P("@includeRooms",includeRooms?1:0));
 
     // Dine-in draft only. Room charges and finalization intentionally remain under the old implementation
     // until their cross-table posting rules can be regression-tested against a restored test database.
@@ -356,8 +362,8 @@ AND ((@isRoom=1 AND b_branch='Room' AND regid=@reg AND roomno=@room AND ISNULL(C
             {
                 await using var cmd=new SqlCommand(@"SELECT CONVERT(varchar(80),
 ISNULL(MAX(TRY_CONVERT(bigint,bill_number)),0)+1) FROM POSstockout WITH(UPDLOCK,HOLDLOCK)
-WHERE hotel_id=@hotel AND acc_no=@acc",con,tx);
-                cmd.Parameters.AddRange(new[]{P("@hotel",id.HotelId),P("@acc",id.AccountNumber)});
+WHERE hotel_id=@hotel AND (acc_no=@acc OR (@isRoom=1 AND b_branch='Room' AND regid=@reg AND roomno=@room AND ISNULL(CONVERT(varchar(100),visitno),'')=@visit))",con,tx);
+                cmd.Parameters.AddRange(new[]{P("@hotel",id.HotelId),P("@acc",id.AccountNumber),P("@isRoom",id.IsRoomOrder?1:0),P("@reg",id.RoomRegId),P("@room",id.RoomNo),P("@visit",id.RoomVisitId)});
                 bill=Convert.ToString(await cmd.ExecuteScalarAsync(ct))??"1";
             }
             var prepareMs = stopwatch.Elapsed.TotalMilliseconds;
@@ -464,22 +470,22 @@ AND barcode=@barcode AND ISNULL(subitemname,'')=@variant AND ISNULL(subsubitemna
         catch { await tx.RollbackAsync(ct); throw; }
     }
 
-    public async Task<string> HoldAsync(RestaurantIdentity id,CancellationToken ct)
+    public async Task<string> HoldAsync(RestaurantIdentity id,string expectedBill,CancellationToken ct)
     {
         await using var con=new SqlConnection(_connectionString);
         await con.OpenAsync(ct);
-        await using var tx=(SqlTransaction)await con.BeginTransactionAsync(ct);
+        await using var tx=(SqlTransaction)await con.BeginTransactionAsync(IsolationLevel.Serializable,ct);
         try
         {
             string bill;
-            await using(var cmd=new SqlCommand(@"SELECT TOP 1 bill_number FROM POStempstockout WITH(UPDLOCK)
+            await using(var cmd=new SqlCommand(@"SELECT TOP 1 bill_number FROM POStempstockout WITH(UPDLOCK,HOLDLOCK)
 WHERE hotel_id=@hotel AND userid=@user AND acc_no=@acc AND b_branch='Dine In' AND table_number='-1'
 AND bill_status='1' ORDER BY ID DESC",con,tx))
             {
                 cmd.Parameters.AddRange(new[]{P("@hotel",id.HotelId),P("@user",id.UserId),P("@acc",id.AccountNumber)});
                 bill=Convert.ToString(await cmd.ExecuteScalarAsync(ct))??"";
             }
-            if(string.IsNullOrWhiteSpace(bill)) throw new InvalidOperationException("No active bill to hold.");
+            if(string.IsNullOrWhiteSpace(bill) || !string.Equals(bill,expectedBill,StringComparison.Ordinal)) throw new InvalidOperationException("The active bill changed. Refresh before holding it.");
             foreach(var table in new[]{"POStempstockout","POSstockout"})
             {
                 await using var cmd=new SqlCommand($@"UPDATE {table} SET bill_status='3',

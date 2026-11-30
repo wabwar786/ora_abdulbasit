@@ -21,20 +21,38 @@
      data-card-start-url="@Url.Action("StartDineCard", "Restaurant")"
      data-card-finish-url="@Url.Action("FinalizeDineCard", "Restaurant")"
      data-current-bill-mode="@(Model.BillType == "Room" ? "room" : "dine-in")">
-    @if (ViewBag.Error is string loadError)
-    {
-        <div class="restaurant-alert error" role="alert">@loadError</div>
-    }
-    @if (TempData["RestaurantError"] is string err)
-    {
-        <div class="restaurant-alert error" role="alert">@err</div>
-    }
-    @if (TempData["RestaurantNotice"] is string message)
-    {
-        <div class="restaurant-alert success" role="status">@message</div>
-    }
-
-    <div class="r-pos-status" id="r-pos-status" role="status" aria-live="polite" hidden></div>
+    @* Floating POS feedback: never changes the height of the menu or bill panel. *@
+    <div class="r-pos-toast-stack" aria-label="Restaurant notifications">
+        @if (ViewBag.Error is string loadError)
+        {
+            <div class="restaurant-alert error r-pos-toast" data-pos-page-toast>
+                <span class="r-pos-toast-icon" aria-hidden="true">!</span>
+                <span class="r-pos-toast-message" role="alert">@loadError</span>
+                <button type="button" class="r-pos-toast-close" data-pos-toast-close aria-label="Dismiss notification">&times;</button>
+            </div>
+        }
+        @if (TempData["RestaurantError"] is string err)
+        {
+            <div class="restaurant-alert error r-pos-toast" data-pos-page-toast>
+                <span class="r-pos-toast-icon" aria-hidden="true">!</span>
+                <span class="r-pos-toast-message" role="alert">@err</span>
+                <button type="button" class="r-pos-toast-close" data-pos-toast-close aria-label="Dismiss notification">&times;</button>
+            </div>
+        }
+        @if (TempData["RestaurantNotice"] is string message)
+        {
+            <div class="restaurant-alert success r-pos-toast" data-pos-page-toast data-pos-auto-hide>
+                <span class="r-pos-toast-icon" aria-hidden="true">&#10003;</span>
+                <span class="r-pos-toast-message" role="status">@message</span>
+                <button type="button" class="r-pos-toast-close" data-pos-toast-close aria-label="Dismiss notification">&times;</button>
+            </div>
+        }
+        <div class="r-pos-status r-pos-toast" id="r-pos-status" hidden>
+            <span class="r-pos-toast-icon" aria-hidden="true">&#10003;</span>
+            <span class="r-pos-toast-message" role="status" aria-live="polite"></span>
+            <button type="button" class="r-pos-toast-close" data-pos-toast-close aria-label="Dismiss notification">&times;</button>
+        </div>
+    </div>
 
     <main class="r-main">
         <section class="restaurant-panel r-menu" aria-labelledby="r-menu-title">
@@ -108,31 +126,30 @@
         <section class="r-touch-pay-window r-unified-checkout" role="dialog" aria-modal="true" aria-labelledby="r-touch-pay-title"
                  data-dine-pdq="@Model.CanPdqPayment.ToString().ToLowerInvariant()" data-dine-online="@Model.CanOnlineCardPayment.ToString().ToLowerInvariant()">
             <header class="r-touch-pay-head">
-                <div><h2 id="r-touch-pay-title">Payment — Bill #<b id="r-touch-pay-number">@Model.BillNumber</b></h2><span id="r-unified-context">@(Model.BillType == "Room" ? "Room Bill" : "Walk-in")</span><span id="r-unified-guest">@(Model.BillType == "Room" ? $"{Model.GuestName} · Room {Model.RoomNo} · Reg {Model.RoomRegId}" : "")</span></div>
+                <div><h2 id="r-touch-pay-title">Payment — Bill #<b id="r-touch-pay-number">@Model.BillNumber</b></h2><span id="r-unified-context">@(Model.BillType == "Room" ? "Room Bill" : "Instant Payment")</span></div>
                 <button type="button" class="r-touch-pay-x" data-touch-pay-close aria-label="Close">×</button>
             </header>
             <div class="r-touch-pay-body">
                 <div class="r-unified-top">
-                    <div class="r-unified-due"><small>Total amount</small><strong id="r-touch-pay-amount">@Model.Currency 0.00</strong><span id="r-unified-breakdown"></span></div>
+                    <div class="r-unified-due"><div class="r-checkout-total-heading"><small>Total amount</small><span id="r-unified-guest" hidden></span></div><strong id="r-touch-pay-amount">@Model.Currency 0.00</strong><span id="r-unified-breakdown"></span></div>
                 </div>
                 <div id="r-unified-editor">
                 <div class="r-unified-section-title"><strong>Bill type</strong></div>
                 <div class="r-order-type" role="group" aria-label="Choose bill type">
-                    <button type="button" data-order-type="counter" aria-pressed="false">Walk-in</button>
-                    <button type="button" data-order-type="takeaway" aria-pressed="false">Takeaway</button>
-                    <button type="button" data-order-type="room" aria-pressed="false">Room Bill</button>
+                    <button type="button" data-order-type="room" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 18V6m18 12v-7a2 2 0 0 0-2-2H9v6M3 15h18M6 9h3v4H6z" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Room Bill<small>Post to guest folio</small></span></button>
+                    <button type="button" data-order-type="counter" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4" stroke-linecap="round"/></svg><span>Instant Payment<small>Pay and close bill</small></span></button>
                 </div>
-                <div class="r-selected-room" id="r-selected-room" hidden><div><small>Selected guest</small><strong id="r-selected-room-name"></strong><span id="r-selected-room-detail"></span></div><button type="button" id="r-room-picker-open" class="r-pay-secondary r-change-room">Change</button></div>
+                <button type="button" id="r-room-picker-open" class="r-pay-secondary r-select-room-again" hidden>Select Room / Guest</button>
                 </div> <!-- bill editor -->
                 <div id="r-unified-notice" class="r-unified-notice" role="status" aria-live="polite" hidden></div>
                 <div id="r-unified-payment-stage" class="r-unified-payment-stage">
-                    <div class="r-unified-section-title r-unified-payment-heading"><strong>Payment method</strong></div>
+                    <div class="r-pay-field r-payment-choice-field"><label for="r-checkout-method">Payment method</label><select id="r-checkout-method" class="r-pay-control" aria-label="Payment method"><option value="">Select payment method</option></select></div>
                     <div class="r-pay-tabs" role="tablist" aria-label="Payment channel" hidden>
                         <button class="r-pay-tab active" type="button" role="tab" id="r-pay-tab-manual" aria-controls="r-pay-panel-manual" aria-selected="true" data-checkout-tab="manual"><span class="r-pay-tab-icon">▤</span>Manual payment</button>
                         <button class="r-pay-tab" type="button" role="tab" id="r-pay-tab-pdq" aria-controls="r-pay-panel-pdq" aria-selected="false" data-checkout-tab="pdq"><span class="r-pay-tab-icon">▣</span>PDQ Terminal</button>
                         <button class="r-pay-tab" type="button" role="tab" id="r-pay-tab-online" aria-controls="r-pay-panel-online" aria-selected="false" data-checkout-tab="online"><span class="r-pay-tab-icon">◈</span>Online Card</button>
                     </div>
-                    <div id="r-manual-method-grid" class="r-manual-method-grid" role="group" aria-label="Payment method"></div>
+                    
                     <div class="r-pay-tab-body" id="r-pay-panel-manual" role="tabpanel" aria-labelledby="r-pay-tab-manual">
                         <div class="r-pay-field" id="r-manual-select-wrap" hidden><label for="r-pay-manual-method">Payment method</label>
                             <select id="r-pay-manual-method" class="r-pay-control">
@@ -143,11 +160,6 @@
                                     !m.Equals("Online Card", StringComparison.OrdinalIgnoreCase)))
                                 { <option value="@method">@method</option> }
                             </select>
-                        </div>
-                        <div id="r-cash-tender" hidden>
-                            <div class="r-pay-field"><label for="r-cash-received">Received amount</label><input id="r-cash-received" type="number" class="r-pay-control" min="0" step="0.01" inputmode="decimal" /></div>
-                            <div class="r-cash-quick" role="group" aria-label="Cash received shortcuts"><button type="button" data-cash-exact>Exact</button><button type="button" data-cash-add="10">+10</button><button type="button" data-cash-add="50">+50</button><button type="button" data-cash-add="100">+100</button></div>
-                            <div class="r-cash-change"><span id="r-cash-change-label">Change to return</span><strong id="r-cash-change">—</strong></div>
                         </div>
                         <div class="r-pay-field" id="r-pay-card-fields" hidden>
                             <label for="r-pay-card-type">Card type (external terminal)</label>
@@ -167,7 +179,6 @@
                     <div class="r-pay-field r-room-collect-amount" id="r-room-collect-amount" hidden><label for="r-room-pay-amount">Collect now</label><input class="r-pay-control" type="number" min="0.01" step="0.01" id="r-room-pay-amount" inputmode="decimal" /></div>
                 </div>
                 <div class="r-checkout-tools" id="r-checkout-tools" role="group" aria-label="Bill actions">
-                    <button type="button" id="r-hold-btn" class="r-pay-secondary">Hold Bill</button>
                     <button type="button" id="r-print-btn" class="r-pay-secondary">Preview / Print</button>
                 </div>
                 <div class="r-pay-result" id="r-pay-result" hidden role="status" aria-live="polite">
@@ -177,7 +188,7 @@
                     <p id="r-unified-payment-hint" class="r-touch-pay-safety">Select a method and continue.</p>
                     <div class="r-pay-footer-actions">
                         <button type="button" id="r-checkout-cancel" class="r-pay-secondary" data-touch-pay-close>Cancel (Esc)</button>
-                        <button type="button" id="r-unified-folio-only" class="r-pay-secondary" hidden>Post to Folio • Pay Later</button>
+                        <button type="button" id="r-unified-folio-only" class="r-touch-pay-record" hidden>Post to Guest Folio</button>
                         <button type="button" id="r-unified-confirm" class="r-touch-pay-record" disabled>Continue</button>
                     </div>
                     <button type="button" id="r-pay-verify" class="r-pay-secondary r-pay-full" hidden>Check payment status</button>

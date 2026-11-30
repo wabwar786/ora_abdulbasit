@@ -330,6 +330,9 @@ body.bcinvoice-receipt-open{overflow:hidden;}
 .bcinvoice-foot-value{color:var(--bcinvoice-text);font-weight:700;min-width:0;}
 .bcinvoice-foot-value.is-wrap{white-space:normal;overflow-wrap:break-word;}
 .bcinvoice-foot-value.is-code{font-variant-numeric:tabular-nums;}
+.bcinvoice-footer-instructions{margin-top:9px;padding:9px 12px;border:1px solid var(--bcinvoice-line);border-radius:8px;color:var(--bcinvoice-text);}
+.bcinvoice-footer-instructions-title{font-size:10px;font-weight:700;color:var(--bcinvoice-nav);margin-bottom:4px;}
+.bcinvoice-footer-instructions-text{font-size:10px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;}
 
 /* ---------------- small screens ---------------- */
 @media screen and (max-width:820px){
@@ -409,6 +412,12 @@ body.bcinvoice-receipt-open{overflow:hidden;}
   .bcinvoice-charges tr,.bcinvoice-log tr{break-inside:avoid;page-break-inside:avoid;}
   .bcinvoice-group td{break-after:avoid;page-break-after:avoid;}
   .bcinvoice-footer,.bcinvoice-summary-wrap{break-inside:avoid;page-break-inside:avoid;}
+  .bcinvoice-footer.has-instructions{break-inside:auto;page-break-inside:auto;}
+  .bcinvoice-footer.has-instructions .bcinvoice-sign-row,
+  .bcinvoice-footer.has-instructions .bcinvoice-foot-grid{break-inside:avoid;page-break-inside:avoid;}
+  .bcinvoice-footer-instructions{margin-top:6px;padding:6px 8px;border-radius:6px;break-inside:auto;page-break-inside:auto;}
+  .bcinvoice-footer-instructions-title{font-size:9px;break-after:avoid;page-break-after:avoid;}
+  .bcinvoice-footer-instructions-text{font-size:9px;orphans:2;widows:2;}
   .bcinvoice-footer{margin-top:12px !important;padding-top:11px !important;}
   .bcinvoice-sign{width:170px !important;}
   .bcinvoice-sign-line{height:18px !important;}
@@ -458,4 +467,47 @@ body.bcinvoice-receipt-open{overflow:hidden;}
 
 @media screen and (max-width:820px){
   .bcinvoice-empty{width:auto;margin:16px 10px;}
+}
+
+/* Hotel identity: flexible centre column, independent logo and QR slots. */
+.bcinvoice-mast{
+  grid-template-columns:minmax(0,154px) minmax(0,1fr) minmax(0,108px);
+  column-gap:14px;
+  padding:7mm 10mm;
+}
+.bcinvoice-mast-brand{min-width:0;max-width:100%;padding:7px 12px;}
+.bcinvoice-logo{height:auto;max-height:48px;max-width:100%;width:auto;}
+.bcinvoice-mast-doc{min-width:0;width:100%;gap:5px;}
+.bcinvoice-hotel-name{
+  display:block;max-width:100%;font-size:20px;line-height:1.18;
+  font-weight:600;letter-spacing:-.35px;color:var(--bcinvoice-deep);
+  overflow-wrap:anywhere;text-wrap:balance;
+}
+.bcinvoice-mast-kicker{font-size:8px;letter-spacing:2px;margin-top:3px;}
+.bcinvoice-doctitle{
+  max-width:100%;white-space:normal;overflow-wrap:anywhere;
+  font-size:15px;line-height:1.25;letter-spacing:1.9px;padding-bottom:5px;
+}
+.bcinvoice-mast-qr{min-width:0;max-width:100%;}
+.bcinvoice-qr-frame{max-width:100%;}
+.bcinvoice-qr-img{max-width:100%;}
+@media screen and (max-width:820px){
+  .bcinvoice-mast{grid-template-columns:minmax(0,125px) minmax(0,1fr) minmax(0,90px);padding:18px 14px;gap:10px;}
+  .bcinvoice-mast-brand{justify-self:start;}
+  .bcinvoice-mast-qr{justify-self:end;}
+  .bcinvoice-hotel-name{font-size:20px;}
+  .bcinvoice-doctitle{font-size:14px;letter-spacing:1.3px;}
+}
+@media screen and (max-width:520px){
+  .bcinvoice-mast{grid-template-columns:minmax(0,1fr) auto;gap:12px;}
+  .bcinvoice-mast-brand{grid-row:1;grid-column:1;}
+  .bcinvoice-mast-qr{grid-row:1;grid-column:2;}
+  .bcinvoice-mast-doc{grid-row:2;grid-column:1/-1;}
+}
+@media print{
+  .bcinvoice-mast{grid-template-columns:minmax(0,140px) minmax(0,1fr) minmax(0,108px);break-inside:avoid;page-break-inside:avoid;}
+  .bcinvoice-hotel-name{font-size:18px;line-height:1.15;}
+  .bcinvoice-mast-doc{gap:3px;}
+  .bcinvoice-logo{max-height:38px;height:auto !important;}
+  .bcinvoice-doctitle{font-size:13px !important;letter-spacing:1.6px !important;}
 }

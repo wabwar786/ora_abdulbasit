@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Globalization;
@@ -133,7 +133,7 @@ public sealed class RestaurantController : Controller
     {
         var currencyTask = _db.CurrencyAsync(id.HotelId, ct);
         var cartTask = _db.CartAsync(id, ct);
-        var heldTask = _db.HeldAsync(id, ct);
+        var heldTask = _db.HeldAsync(id, ct, !string.Equals(HttpContext.Session.GetString("Role"), "Council", StringComparison.OrdinalIgnoreCase));
         var paymentTask = _pos.PaymentMethodsAsync(id.HotelId, ct);
         await Task.WhenAll(currencyTask, cartTask, heldTask, paymentTask);
         var model = new RestaurantHomeViewModel
@@ -723,15 +723,31 @@ public sealed class RestaurantController : Controller
 
     [HttpPost("Hold")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Hold(string billNumber, decimal discount, bool complimentary, CancellationToken ct)
+    public async Task<IActionResult> Hold(string billNumber, decimal discount, bool complimentary,
+        string? holdRoomReg, string? holdRoomNo, string? holdRoomVisit, CancellationToken ct)
     {
         try
         {
             var id = await ShiftIdentityAsync(ct);
-            if (!string.IsNullOrWhiteSpace(GuestRoom(id).regId))
-                throw new InvalidOperationException("Room bills cannot be placed on Dine In hold. Post or remove the guest order.");
+            if (id.IsRoomOrder)
+            {
+                if (string.Equals(HttpContext.Session.GetString("Role"),"Council",StringComparison.OrdinalIgnoreCase) ||
+                    !string.Equals(id.RoomRegId,holdRoomReg,StringComparison.Ordinal) ||
+                    !string.Equals(id.RoomNo,holdRoomNo,StringComparison.Ordinal) ||
+                    !string.Equals(id.RoomVisitId,holdRoomVisit??"",StringComparison.Ordinal))
+                    throw new InvalidOperationException("Room context changed. Reopen POS before holding this bill.");
+                await _pos.SaveAdjustmentAsync(id,billNumber,discount,complimentary,CurrentTaxOverride(id,billNumber),ct);
+                await _pos.SetRoomHeldAsync(id,billNumber,true,ct);
+                ClearGuestRoom(id);
+                TempData["RestaurantNotice"] = "Room bill placed on hold.";
+                return RedirectToAction(nameof(Home));
+            }
+            if (!string.IsNullOrWhiteSpace(holdRoomReg))
+                throw new InvalidOperationException("Room context changed. Reopen POS.");
+            if (ReadDineCard(id) is { } card && (card.BillNumber == billNumber || DateTime.UtcNow-card.CreatedUtc<TimeSpan.FromMinutes(45)))
+                throw new InvalidOperationException("Check the pending card payment before holding this bill.");
             await _pos.SaveAdjustmentAsync(id, billNumber, discount, complimentary, CurrentTaxOverride(id,billNumber), ct);
-            await _db.HoldAsync(id, ct);
+            await _db.HoldAsync(id, billNumber, ct);
             return await MutationResultAsync("Bill placed on hold.", id, ct);
         }
         catch (Exception ex) { _logger.LogError(ex, "POS bill hold failed"); return MutationFailure(ex, "Unable to hold bill."); }
@@ -752,13 +768,24 @@ public sealed class RestaurantController : Controller
 
     [HttpPost("Resume")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Resume(string billNumber, CancellationToken ct)
+    public async Task<IActionResult> Resume(string billNumber, string? heldRoomReg, string? heldRoomNo, string? heldRoomVisit, CancellationToken ct)
     {
         try
         {
             var id = await ShiftIdentityAsync(ct);
-            if (!string.IsNullOrWhiteSpace(GuestRoom(id).regId))
-                throw new InvalidOperationException("Finish or clear the Room order before resuming Dine In orders.");
+            if (id.IsRoomOrder)
+                throw new InvalidOperationException("Hold or finish the active room bill before resuming another bill.");
+            if (!string.IsNullOrWhiteSpace(heldRoomReg))
+            {
+                if (string.Equals(HttpContext.Session.GetString("Role"),"Council",StringComparison.OrdinalIgnoreCase)) return Forbid();
+                if (string.IsNullOrWhiteSpace(heldRoomNo)) throw new InvalidOperationException("Invalid held room bill.");
+                var visit = await _pos.ValidateGuestRoomAsync(id.HotelId,heldRoomReg,heldRoomNo,ct);
+                if (!string.Equals(visit,heldRoomVisit??"",StringComparison.Ordinal))
+                    throw new InvalidOperationException("The guest stay changed. Review this held bill before resuming.");
+                var target = id with { RoomRegId=heldRoomReg,RoomNo=heldRoomNo,RoomVisitId=visit };
+                await _pos.SetRoomHeldAsync(target,billNumber,false,ct);
+                return RedirectToAction(nameof(Home),new { guestToken=_restaurantGuestLinks.Create(id.HotelId,id.UserId,heldRoomReg,heldRoomNo) });
+            }
             await _db.ResumeAsync(id, billNumber, ct);
             return await MutationResultAsync("Bill resumed.", id, ct);
         }

@@ -49,12 +49,14 @@ namespace Orapmshms.Models
 
     public sealed class BookingConfirmationInvoiceHotel
     {
+        public string Name { get; set; } = string.Empty;
         public string LogoUrl { get; set; } = string.Empty;
         public string Address { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
         public string Ntn { get; set; } = string.Empty;
         public string Strn { get; set; } = string.Empty;
         public string CurrencySign { get; set; } = string.Empty;
+        public string InvoiceInstructions { get; set; } = string.Empty;
     }
 
     public sealed class BookingConfirmationInvoiceTax

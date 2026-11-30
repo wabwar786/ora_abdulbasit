@@ -23,55 +23,31 @@
   let counterType = 'counter', counterBill = '';
   let postedAmount = 0, postedBill = '';
   let verifyingPost = false;
-  let tenderDue = null;
+  let roomRequested = false, holding = false;
   const manualSelect = $('r-pay-manual-method');
-  const methodGrid = $('r-manual-method-grid');
+  // The visible dropdown is a routing control only. The existing manual
+  // select, gateway buttons and server tax/settlement endpoints remain authoritative.
+  const methodChoice = $('r-checkout-method');
+  function syncMethodChoice() {
+    const value = activeTab === 'manual' && manualSelect.value
+      ? 'manual:' + manualSelect.value : activeTab === 'manual' ? '' : 'gateway:' + activeTab;
+    methodChoice.value = value;
+    methodChoice.disabled = busy || root.classList.contains('r-pos-loading') ||
+      (stage !== 'edit' && stage !== 'collect') || (stage === 'edit' && (checkoutRoom || roomRequested));
+  }
   function buildManualGrid() {
-    methodGrid.replaceChildren();
+    methodChoice.replaceChildren(new Option('Select payment method', ''));
     for (const option of manualSelect.options) {
       if (!option.value || option.disabled) continue;
-      const button = document.createElement('button');
-      button.type = 'button'; button.dataset.manualMethod = option.value;
-      button.textContent = option.textContent; button.setAttribute('aria-pressed', 'false');
-      methodGrid.append(button);
+      methodChoice.add(new Option(option.textContent, 'manual:' + option.value));
     }
-    const manualCount = methodGrid.children.length;
-    for (const tab of tabs.filter(x => x.dataset.checkoutTab !== 'manual')) {
-      const button = document.createElement('button');
-      button.type = 'button'; button.dataset.gatewayChoice = tab.dataset.checkoutTab;
-      button.textContent = tab.dataset.checkoutTab === 'pdq' ? 'PDQ Terminal' : 'Online Card';
-      button.setAttribute('aria-pressed', 'false');
-      button.className = 'r-gateway-choice'; methodGrid.append(button);
+    for (const key of ['pdq','online']) {
+      if (canUse(key)) methodChoice.add(new Option(key === 'pdq' ? 'PDQ Terminal' : 'Online Card', 'gateway:' + key));
     }
-    $('r-manual-select-wrap').hidden = manualCount > 0;
-    manualSelect.hidden = manualCount > 0;
+    // Retain the original select as the manual-payment input, but never expose two controls.
+    $('r-manual-select-wrap').hidden = true;
+    syncMethodChoice();
   }
-  buildManualGrid();
-  // Cash tender is a cashier aid only; the existing server settles the exact bill total.
-  function dueCents() {
-    const value = ($('r-total')?.textContent || '').trim().match(/([0-9]+(?:\.[0-9]+)?)$/);
-    return value ? Math.round(Number(value[1]) * 100) : null;
-  }
-  function tenderCents() {
-    const input = $('r-cash-received');
-    return input?.value !== '' && Number.isFinite(input?.valueAsNumber) && input.valueAsNumber >= 0
-      ? Math.round(input.valueAsNumber * 100) : null;
-  }
-  function updateTender() {
-    const box = $('r-cash-tender'), input = $('r-cash-received');
-    const active = stage === 'edit' && !checkoutRoom && activeTab === 'manual' && /^cash$/i.test(manualSelect.value) && hasBill();
-    box.hidden = !active;
-    const due = dueCents();
-    if (active && awaitingQuote) { box.hidden = true; return; }
-    if (!active || due === null) { tenderDue = null; return; }
-    if (tenderDue !== due) { input.value = (due / 100).toFixed(2); tenderDue = due; }
-    const received = tenderCents();
-    const change = received === null ? null : received - due;
-    $('r-cash-change-label').textContent = change !== null && change < 0 ? 'Amount still due' : 'Change to return';
-    $('r-cash-change').textContent = change === null ? '—' : `${$('r-currency')?.value || ''} ${(Math.abs(change) / 100).toFixed(2)}`;
-    box.querySelector('.r-cash-change').classList.toggle('short', change === null || change < 0);
-  }
-
   function tell(message, error = false) {
     const box = $('r-unified-notice');
     if (!box) return;
@@ -133,7 +109,6 @@
       `Discount ${$('r-discount-display')?.textContent?.trim() || '—'}`,
       `${$('r-tax-label')?.textContent?.trim() || 'Tax'} ${$('r-tax-amount')?.textContent?.trim() || '—'}`
     ].join(' · ') : '';
-    updateTender();
   }
   function updateActions() {
     const confirm = $('r-unified-confirm'), folio = $('r-unified-folio-only');
@@ -143,39 +118,31 @@
     const blocked = busy || root.classList.contains('r-pos-loading') ||
       (editing && (awaitingQuote || !quoteValid));
     const tools = $('r-unified-editor');
-    $('r-checkout-tools').hidden = !editing || tools.hidden;
+    $('r-checkout-tools').hidden = !editing || tools.hidden || roomRequested && !checkoutRoom;
     $('r-checkout-cancel').hidden = !editing;
     $('r-checkout-cancel').disabled = busy;
-    methodGrid.querySelectorAll('button').forEach(btn => {
-      const gateway = btn.dataset.gatewayChoice;
-      btn.setAttribute('aria-pressed', String(gateway ? activeTab === gateway : activeTab === 'manual' && btn.dataset.manualMethod === manualSelect.value));
-      btn.disabled = busy || (gateway ? !canUse(gateway) : manualSelect.disabled);
-      btn.hidden = gateway ? !canUse(gateway) : false;
-    });
-    updateTender();
+    $('r-unified-payment-stage').hidden = !(editing && !checkoutRoom && !roomRequested || collecting);
+    syncMethodChoice();
     if (editing && !tools.hidden) {
-      const active = checkoutRoom ? 'room' : counterType;
+      const active = checkoutRoom || roomRequested ? 'room' : counterType;
       overlay.querySelectorAll('[data-order-type]').forEach(btn => {
         btn.setAttribute('aria-pressed', String(btn.dataset.orderType === active));
         btn.disabled = busy || root.classList.contains('r-pos-loading') || (!hasBill() && btn.dataset.orderType === 'room');
       });
-      $('r-selected-room').hidden = !checkoutRoom;
-      $('r-hold-btn').hidden = checkoutRoom;
-      $('r-hold-btn').disabled = busy || !hasBill() || root.classList.contains('r-pos-loading');
+      $('r-room-picker-open').hidden = checkoutRoom || !roomRequested;
+      $('r-room-picker-open').disabled = busy || root.classList.contains('r-pos-loading');
       $('r-print-btn').disabled = busy || !hasBill() || root.classList.contains('r-pos-loading');
     }
     folio.hidden = !(editing && checkoutRoom);
     folio.disabled = blocked || !hasBill();
     const method = $('r-pay-manual-method')?.value || '';
     let label = 'Select payment method';
-    if (editing && checkoutRoom) label = activeTab === 'manual' ? 'Post & Collect at Counter' : `Post & ${activeTab === 'pdq' ? 'Charge PDQ' : 'Charge Online'}`;
-    else if (editing) label = activeTab === 'manual' ? 'Complete Payment' : `Charge ${activeTab === 'pdq' ? 'PDQ Terminal' : 'Online Card'}`;
+    if (editing) label = activeTab === 'manual' ? 'Complete Payment' : `Charge ${activeTab === 'pdq' ? 'PDQ Terminal' : 'Online Card'}`;
     else if (collecting) label = activeTab === 'manual' ? 'Record Guest Payment' : activeTab === 'pdq' ? 'Charge PDQ Terminal' : 'Open Secure Card Checkout';
     confirm.textContent = busy ? 'Processing…' : label;
-    confirm.hidden = !editing && !collecting;
-    confirm.disabled = blocked || ((editing && !hasBill()) || (activeTab === 'manual' && !method));
-    if (!$('r-cash-tender').hidden && (tenderCents() === null || dueCents() === null || tenderCents() < dueCents())) confirm.disabled = true;
-    const hint = editing && checkoutRoom ? 'Post once to the guest folio, then collect payment.'
+    confirm.hidden = !(editing && !checkoutRoom && !roomRequested || collecting);
+    confirm.disabled = blocked || (editing && (checkoutRoom || roomRequested)) || ((editing && !hasBill()) || (activeTab === 'manual' && !method));
+    const hint = editing && roomRequested && !checkoutRoom ? 'Select a room to post this bill, or close to place it on hold.' : editing && checkoutRoom ? 'The bill remains unpaid until settled through the guest folio.'
       : editing ? '' : collecting ? 'Collect against the posted folio charge.'
       : stage === 'pending' ? 'Do not charge again until this payment is reconciled.' : '';
     note(hint); $('r-unified-payment-hint').hidden = !hint;
@@ -183,7 +150,7 @@
   function resetView() {
     delete root.dataset.needsRoomPostCheck;
     delete root.dataset.pendingPostCollect;
-    stage = 'edit'; busy = false; verifyingPost = false; tenderDue = null;
+    stage = 'edit'; busy = false; verifyingPost = false; holding = false; roomRequested = false;
     awaitingQuote = false; quoteValid = true; postedAmount = 0; postedBill = '';
     ['r-pay-result','r-pay-finished','r-pay-verify','r-room-collect-amount','r-pay-link'].forEach(id => { if ($(id)) $(id).hidden = true; });
     $('r-unified-editor').hidden = false;
@@ -195,7 +162,7 @@
   }
   function populate() { updateSummary(); }
   function updateOrderLabel() {
-    $('r-unified-context').textContent = checkoutRoom ? 'Room Charge / Guest Folio' : counterType === 'takeaway' ? 'Takeaway' : 'Walk-in';
+    $('r-unified-context').textContent = checkoutRoom || roomRequested ? 'Room Bill' : 'Instant Payment';
   }
   function open(button) {
     if (root.dataset.adjustmentUncertain === '1') { window.alert('The bill adjustment could not be confirmed. Refresh the POS before charging or assigning the bill.'); return; }
@@ -207,9 +174,8 @@
     const summary = root.querySelector('.r-guest-summary');
     const guest = summary?.querySelector('.r-guest-name')?.textContent?.trim() || '';
     const details = [...(summary?.querySelectorAll('.r-guest-summary-meta span') || [])].map(x => x.textContent.trim());
-    $('r-unified-guest').textContent = '';
-    $('r-selected-room-name').textContent = guest || 'In-house guest';
-    $('r-selected-room-detail').textContent = details.join(' · ');
+    $('r-unified-guest').textContent = checkoutRoom ? [guest, ...details].filter(Boolean).join(' · ') : '';
+    $('r-unified-guest').hidden = !checkoutRoom;
     overlay.classList.toggle('r-checkout-room-mode', checkoutRoom);
     overlay.classList.toggle('r-checkout-dine-mode', !checkoutRoom);
     overlay.hidden = false; document.body.classList.add('r-touch-pay-open');
@@ -217,6 +183,7 @@
       const current = [...manualSelect.options].find(o => o.value && o.value === payment()?.value);
       manualSelect.selectedIndex = current ? current.index : 1;
     }
+    buildManualGrid();
     setTab('manual'); updateActions();
     if (!checkoutRoom && $('r-dine-card-pending') && !$('r-dine-card-pending').hidden) {
       stage = 'pending';
@@ -226,17 +193,31 @@
       $('r-pay-verify').hidden = false;
       updateActions();
     }
-    $('r-pay-tab-manual')?.focus({ preventScroll: true });
+    if (stage === 'edit') (checkoutRoom ? $('r-unified-folio-only') : methodChoice)?.focus({ preventScroll: true });
+    else $('r-pay-verify')?.focus({ preventScroll: true });
+  }
+  function dismiss() {
+    overlay.hidden = true; document.body.classList.remove('r-touch-pay-open');
+    restoredFocus?.focus?.({ preventScroll: true });
   }
   function close() {
     if (busy || stage === 'posting') return;
-    overlay.hidden = true; document.body.classList.remove('r-touch-pay-open');
+    if (stage === 'edit' && (checkoutRoom || roomRequested) && hasBill()) {
+      if (root.classList.contains('r-pos-loading') || root.dataset.adjustmentUncertain === '1') {
+        tell('Wait for the current update before holding this bill.', true); return;
+      }
+      holding = true; busy = true; updateActions();
+      tell('Placing bill on hold…');
+      if (!window.RestaurantHoldCurrent?.()) { holding = false; busy = false; updateActions(); tell('Unable to hold this bill. Refresh and check its status.',true); }
+      return;
+    }
+    dismiss();
     if (stage !== 'edit' && (checkoutRoom || stage === 'finished')) window.location.reload();
-    else restoredFocus?.focus?.({ preventScroll: true });
   }
   function chooseMethod() {
     cardFields();
     if (checkoutRoom || stage !== 'edit' || !hasBill()) { updateActions(); return; }
+    if (!manualSelect.value) { awaitingQuote = false; quoteValid = false; updateSummary(); updateActions(); return; }
     requestTax(manualSelect.value);
   }
   function requestTax(method) {
@@ -257,8 +238,8 @@
     overlay.hidden = true; document.body.classList.remove('r-touch-pay-open');
     window.RestaurantRoomPicker.open(transferBill, true, () => {
       overlay.hidden = false; document.body.classList.add('r-touch-pay-open');
-      if (!checkoutRoom) setTab(activeTab); else updateActions();
-      overlay.querySelector('[data-order-type="room"]')?.focus({preventScroll:true});
+      if (roomRequested && !checkoutRoom) { updateActions(); close(); } else updateActions();
+      if (!overlay.hidden) overlay.querySelector('[data-order-type="room"]')?.focus({preventScroll:true});
     });
   }
   function preflight() {
@@ -273,8 +254,9 @@
     return true;
   }
   function submitRoom(collect) {
-    if (busy || !hasBill()) return;
-    if (collect && !preflight()) return;
+    if (busy || stage !== 'edit' || !checkoutRoom || !room() || !hasBill() || $('r-unified-folio-only').disabled || root.dataset.adjustmentUncertain === '1' || root.classList.contains('r-pos-loading')) return;
+    // Room checkout only posts the charge. Collection remains available in Guest Check-In.
+    collect = false;
     const form = $('r-close-form'); if (!form) return;
     postedAmount = money(($('r-total')?.textContent || '').replace(/[^\d.]/g,''));
     postedBill = bill()?.dataset.billNumber || '';
@@ -286,8 +268,7 @@
     form.requestSubmit();
   }
   function checkout() {
-    if (!preflight() || $('r-unified-confirm').disabled) return;
-    if (checkoutRoom) { submitRoom(true); return; }
+    if (stage !== 'edit' || checkoutRoom || roomRequested || !preflight() || $('r-unified-confirm').disabled) return;
     if (activeTab === 'manual') {
       const method = $('r-pay-manual-method').value;
       if (payment()) payment().value = method;
@@ -394,22 +375,6 @@
   overlay.addEventListener('click', event => {
     const el = event.target instanceof Element ? event.target : null; if (!el) return;
     if (el.closest('[data-touch-pay-close]')) { event.preventDefault(); close(); return; }
-    const methodButton = el.closest('[data-manual-method]');
-    if (methodButton) {
-      if (busy || manualSelect.disabled) return;
-      manualSelect.value = methodButton.dataset.manualMethod;
-      setTab('manual');
-      return;
-    }
-    const gatewayChoice = el.closest('[data-gateway-choice]');
-    if (gatewayChoice) { if (!busy && !gatewayChoice.disabled) setTab(gatewayChoice.dataset.gatewayChoice); return; }
-    const cashButton = el.closest('[data-cash-exact], [data-cash-add]');
-    if (cashButton) {
-      if (busy || $('r-cash-tender').hidden) return;
-      const cents = cashButton.hasAttribute('data-cash-exact') ? dueCents() : (tenderCents() ?? 0) + Number(cashButton.dataset.cashAdd) * 100;
-      if (cents !== null) $('r-cash-received').value = (cents / 100).toFixed(2);
-      updateActions(); return;
-    }
     const tab = el.closest('[data-checkout-tab]');
     if (tab) { event.preventDefault(); setTab(tab.dataset.checkoutTab); return; }
     const orderType = el.closest('[data-order-type]');
@@ -418,16 +383,16 @@
       const selected = orderType.dataset.orderType;
       if (selected === 'room' && !checkoutRoom) {
         if (!hasBill()) return;
+        roomRequested = true; updateOrderLabel(); updateActions();
         openRoomPicker(bill()?.dataset.billNumber || '');
       } else if (selected !== 'room' && checkoutRoom) {
-        if (hasBill() && !window.confirm('This guest bill stays saved under the selected room. Open a separate counter bill?')) return;
-        location.assign(root.dataset.restaurantHomeUrl || '/Restaurant/Home');
-      } else if (!checkoutRoom) { counterType = selected; updateOrderLabel(); updateActions(); }
+        if (hasBill() && !window.confirm('Put this room bill on hold and open a counter bill?')) return;
+        close();
+      } else if (!checkoutRoom) { roomRequested = false; counterType = selected; updateOrderLabel(); setTab(activeTab); updateActions(); }
       return;
     }
-    if (el.closest('#r-room-picker-open')) { if (!busy) openRoomPicker(''); return; }
-    if (el.closest('#r-hold-btn')) { if (stage === 'edit' && !busy) close(); return; }
-    if (el.closest('#r-unified-folio-only')) { submitRoom(false); return; }
+    if (el.closest('#r-room-picker-open')) { if (!busy && !checkoutRoom && hasBill()) openRoomPicker(bill()?.dataset.billNumber || ''); return; }
+    if (el.closest('#r-unified-folio-only')) { if (!$('r-unified-folio-only').disabled) submitRoom(false); return; }
     if (el.closest('#r-unified-confirm')) { stage === 'collect' ? payRoom() : checkout(); return; }
     if (el.closest('#r-pay-verify')) {
       if (checkoutRoom && root.dataset.needsRoomPostCheck === '1')
@@ -453,16 +418,33 @@
     const btn = event.target instanceof Element ? event.target.closest('#r-touch-pay-open') : null;
     if (btn) { event.preventDefault(); open(btn); }
   });
+  methodChoice.addEventListener('change', () => {
+    if (methodChoice.disabled || stage !== 'edit' && stage !== 'collect' || checkoutRoom && stage === 'edit') return;
+    const selected = methodChoice.value;
+    if (selected.startsWith('gateway:')) {
+      const key = selected.slice(8);
+      if (['pdq','online'].includes(key) && canUse(key)) { setTab(key); return; }
+    } else if (selected.startsWith('manual:')) {
+      const value = selected.slice(7);
+      if ([...manualSelect.options].some(o => o.value === value && !o.disabled)) {
+        manualSelect.value = value; setTab('manual'); return;
+      }
+    } else if (selected === '') {
+      manualSelect.value = ''; setTab('manual'); return;
+    }
+    syncMethodChoice();
+  });
   $('r-pay-manual-method').addEventListener('change',chooseMethod);
-  $('r-cash-received').addEventListener('input',updateActions);
   root.addEventListener('restaurant:pos-mutation-complete',event=>{
+    if (holding && event.detail?.kind === 'hold') { holding = false; busy = false; roomRequested = false; dismiss(); return; }
     if (overlay.hidden || stage !== 'edit') return;
     populate();
-    if (!checkoutRoom && hasBill()) setTab(activeTab); else updateActions();
+    if (!checkoutRoom && !roomRequested && hasBill()) setTab(activeTab); else updateActions();
   });
   root.addEventListener('restaurant:pos-mutation-failed', event=>{
     if (overlay.hidden) return;
     const error=event.detail||{};
+    if (holding && error.kind==='hold') { holding=false; busy=false; tell(error.message||'Hold could not be confirmed. Check the bill before retrying.',true); updateActions(); return; }
     if (stage==='posting') {
       // Never guess whether money was charged: inspect the exact bill on the
       // server and keep the original checkout disabled during reconciliation.
@@ -490,7 +472,7 @@
     busy=false;tell(error.message||'Request failed. Please check the bill status.',true);updateActions();
   });
   root.addEventListener('restaurant:tax-quote-ready',event=>{
-    if (overlay.hidden || stage!=='edit' || checkoutRoom) return;
+    if (stage!=='edit' || checkoutRoom) return;
     if (event.detail?.paymentMethod!==payment()?.value) return;
     awaitingQuote=false; quoteValid=event.detail.ok!==false;
     if (!quoteValid) tell('Cannot verify tax for this payment method.',true);

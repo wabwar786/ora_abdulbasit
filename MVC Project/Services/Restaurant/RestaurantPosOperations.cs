@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
@@ -787,6 +787,53 @@ WHERE {source} AND bill_number=@bill{status}", con, tx);
                 var affected = await cmd.ExecuteNonQueryAsync(ct);
                 if (table != "POSquotation" && affected != count)
                     throw new InvalidOperationException("The POS bill changed during assignment. No assignment was committed.");
+            }
+            await tx.CommitAsync(ct);
+        }
+        catch { await tx.RollbackAsync(ct); throw; }
+    }
+
+    // Hold/resume a guest draft without closing, posting, or duplicating kitchen items.
+    public async Task SetRoomHeldAsync(RestaurantIdentity id, string bill, bool hold, CancellationToken ct)
+    {
+        if (!id.IsRoomOrder || string.IsNullOrWhiteSpace(bill) || bill.Length > 80)
+            throw new InvalidOperationException("Select a valid room bill.");
+        await using var con = new SqlConnection(_con);
+        await con.OpenAsync(ct);
+        await using var tx = (SqlTransaction)await con.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            var visit = await ValidateGuestRoomCoreAsync(con,tx,id.HotelId,id.RoomRegId,id.RoomNo,ct);
+            if (!string.Equals(visit,id.RoomVisitId,StringComparison.Ordinal))
+                throw new InvalidOperationException("The guest stay changed. The draft was not changed.");
+            var source = hold ? "1" : "3";
+            var target = hold ? "3" : "1";
+            async Task<int> CountAsync(string sql)
+            {
+                await using var cmd = new SqlCommand(sql,con,tx);
+                Key(cmd,id,bill); cmd.Parameters.AddWithValue("@source",source);
+                return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct));
+            }
+            var count = await CountAsync($"SELECT COUNT(*) FROM dbo.POStempstockout WITH(UPDLOCK,HOLDLOCK) WHERE {ScopeFor(id)} AND bill_status=@source");
+            if (count == 0) throw new InvalidOperationException("The room bill is no longer in the expected state. Refresh POS.");
+            if (await CountAsync("SELECT COUNT(*) FROM dbo.payments WITH(UPDLOCK,HOLDLOCK) WHERE hotel_id=@hotel AND reg_id=@reg AND CONVERT(varchar(80),VoucherNumber)=@bill AND descr='Extras'") != 0)
+                throw new InvalidOperationException("This bill is already posted. Check Guest Services.");
+            if (!hold)
+            {
+                if (await CountAsync("SELECT COUNT(*) FROM dbo.POStempstockout WITH(UPDLOCK,HOLDLOCK) WHERE hotel_id=@hotel AND b_branch='Room' AND regid=@reg AND roomno=@room AND ISNULL(CONVERT(varchar(100),visitno),'')=@visit AND bill_status='1'") != 0)
+                    throw new InvalidOperationException("This room already has an active bill. Hold or post it first.");
+                if (await CountAsync("SELECT COUNT(*) FROM dbo.POStempstockout WITH(UPDLOCK,HOLDLOCK) WHERE hotel_id=@hotel AND userid=@user AND acc_no=@acc AND b_branch='Dine In' AND table_number='-1' AND bill_status='1'") != 0)
+                    throw new InvalidOperationException("Hold the current counter bill before resuming a room bill.");
+            }
+            foreach (var table in new[] { "POStempstockout", "POSstockout" })
+            {
+                var status = hold ? "CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(status,'')))) IN ('','order') THEN 'Hold' ELSE status END"
+                    : "CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(status,''))))='hold' THEN 'Order' ELSE status END";
+                await using var cmd = new SqlCommand($@"UPDATE dbo.{table} SET bill_status=@target,status={status}
+WHERE {ScopeFor(id)} AND bill_status=@source",con,tx);
+                Key(cmd,id,bill);cmd.Parameters.AddRange(new[]{P("@source",source),P("@target",target)});
+                if (await cmd.ExecuteNonQueryAsync(ct) != count)
+                    throw new InvalidOperationException("The room bill rows changed. No hold/resume was committed.");
             }
             await tx.CommitAsync(ct);
         }

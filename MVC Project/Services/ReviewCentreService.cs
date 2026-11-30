@@ -1,5 +1,6 @@
 using System.Data;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using Newtonsoft.Json.Linq;
 using Orapmshms.Models;
@@ -43,7 +44,7 @@ SELECT COUNT_BIG(*) FROM dbo.HotelFeedback WHERE HotelId=@HotelId;", connection)
 
         await using (var cmd = new SqlCommand(@"
 SELECT ReviewSource,OtaName,ChannexReviewId,GuestName,
-  LEFT(CONVERT(nvarchar(max),Comments),8000) AS Comments,
+  CONVERT(nvarchar(max),Comments) AS Comments,
   OverallScore,OverallRating,RatingScale,IsReplied,IsHidden,
   LEFT(CONVERT(nvarchar(max),ReplyText),8000) AS ReplyText,
   ExternalReceivedAtUtc,CreatedAtUtc
@@ -67,6 +68,8 @@ OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;", connection))
                     scale = 5m;
                 }
                 if (!scale.HasValue || scale <= 0) scale = 10;
+                string comments = S(reader, "Comments") ?? "";
+                bool hasWrittenComment = HasWrittenReviewComment(comments);
                 string? replyText = NormalizeReply(S(reader, "ReplyText"));
                 bool replied = B(reader, "IsReplied") || !string.IsNullOrWhiteSpace(replyText);
                 string? reviewId = isOta ? S(reader, "ChannexReviewId") : null;
@@ -77,12 +80,13 @@ OFFSET @Offset ROWS FETCH NEXT @PageSize ROWS ONLY;", connection))
                     ReviewId = reviewId,
                     Platform = platform,
                     GuestName = S(reader,"GuestName") ?? "Guest",
-                    Comments = S(reader,"Comments") ?? "",
+                    Comments = comments.Length > 8000 ? comments[..8000] : comments,
+                    HasWrittenComment = hasWrittenComment,
                     Score10 = score.HasValue ? Math.Min(10m, Math.Max(0m, score.Value * 10m / scale.Value)) : null,
                     IsReplied = replied,
                     IsHidden = B(reader,"IsHidden"),
                     ReplyText = replyText ?? "",
-                    CanReply = isOta && !replied && !string.IsNullOrWhiteSpace(reviewId),
+                    CanReply = isOta && hasWrittenComment && !replied && !string.IsNullOrWhiteSpace(reviewId),
                     ReceivedAt = received.HasValue ? DateTime.SpecifyKind(received.Value,DateTimeKind.Utc).ToString("yyyy-MM-ddTHH:mm:ssZ") : null
                 });
             }
@@ -153,13 +157,33 @@ ORDER BY m.menu_id;";
     {
         await using var con = new SqlConnection(_connectionString);
         await using var cmd = new SqlCommand(@"
-SELECT COUNT(1) FROM dbo.HotelFeedback
+SELECT CONVERT(nvarchar(max),Comments) AS Comments,
+       CONVERT(nvarchar(max),ReplyText) AS ReplyText
+FROM dbo.HotelFeedback
 WHERE HotelId=@HotelId AND ReviewSource='OTA'
  AND ChannexReviewId=@ReviewId AND ISNULL(IsReplied,0)=0;",con);
         cmd.Parameters.Add("@HotelId",SqlDbType.VarChar,50).Value=hotelId;
         cmd.Parameters.Add("@ReviewId",SqlDbType.VarChar,50).Value=reviewId;
         await con.OpenAsync(ct);
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct))>0;
+        await using var reader = await cmd.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            if (HasWrittenReviewComment(S(reader, "Comments")) &&
+                string.IsNullOrWhiteSpace(NormalizeReply(S(reader, "ReplyText"))))
+                return true;
+        }
+        return false;
+    }
+
+    // Ignore empty structured field labels as well as whitespace-only comments.
+    // Do not infer text from ratings or change stored guest comments.
+    private static bool HasWrittenReviewComment(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        string text = Regex.Replace(raw,
+            @"(^|\s)(Headline|Title|Positive|Negative|Body|Pros|Cons)\s*:",
+            " ", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant).Trim();
+        return !string.IsNullOrWhiteSpace(text) && text != "{}" && text != "[]";
     }
 
     private static string? S(SqlDataReader r, string name) => r[name] is DBNull ? null : Convert.ToString(r[name]);

@@ -13,7 +13,7 @@ public sealed class RestaurantItemSalesViewModel
     public string UserName { get; init; } = "";
     public string BillTypeLabel => BillType switch
     {
-        "Dine In" => "Walk-in / Takeaway",
+        "Dine In" => "Instant Payment",
         "Room" => "Room Bill",
         _ => "All types"
     };

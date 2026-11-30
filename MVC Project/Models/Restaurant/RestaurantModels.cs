@@ -54,6 +54,9 @@ public sealed class RestaurantCartRow
 }
 public sealed class RestaurantHeldBill
 {
+    public string RoomRegId { get; set; } = "";
+    public string RoomNo { get; set; } = "";
+    public string RoomVisitId { get; set; } = "";
     public string BillNumber { get; set; } = "";
     public string Type { get; set; } = "";
     public int Lines { get; set; }

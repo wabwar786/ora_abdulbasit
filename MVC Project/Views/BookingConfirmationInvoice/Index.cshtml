@@ -76,6 +76,10 @@ else
                      alt="Hotel logo" />
             </div>
             <div class="bcinvoice-mast-doc">
+                @if (!string.IsNullOrWhiteSpace(Model.Hotel.Name))
+                {
+                    <span class="bcinvoice-hotel-name">@Model.Hotel.Name</span>
+                }
                 <span class="bcinvoice-mast-kicker">Invoice</span>
                 <span class="bcinvoice-doctitle" id="bcinvoiceDocTitle">@Model.DocumentTitle</span>
             </div>
@@ -424,7 +428,7 @@ else
         </div>
 
         @* ------------------------------------------------ footer ------------------------------------------------ *@
-        <footer class="bcinvoice-footer">
+        <footer class="bcinvoice-footer@(!string.IsNullOrWhiteSpace(Model.Hotel.InvoiceInstructions) ? " has-instructions" : "")">
             <div class="bcinvoice-sign-row">
                 <div class="bcinvoice-sign"><span class="bcinvoice-sign-line"></span><span class="bcinvoice-sign-title">Check In By</span></div>
                 <div class="bcinvoice-sign"><span class="bcinvoice-sign-line"></span><span class="bcinvoice-sign-title">Guest Signature</span></div>
@@ -450,6 +454,13 @@ else
                     <span class="bcinvoice-foot-value is-code">@Model.Hotel.Phone</span>
                 </div>
             </div>
+            @if (!string.IsNullOrWhiteSpace(Model.Hotel.InvoiceInstructions))
+            {
+                <section class="bcinvoice-footer-instructions" aria-label="Invoice instructions">
+                    <div class="bcinvoice-footer-instructions-title">Invoice Instructions</div>
+                    <div class="bcinvoice-footer-instructions-text">@Model.Hotel.InvoiceInstructions</div>
+                </section>
+            }
         </footer>
     </div>
 }

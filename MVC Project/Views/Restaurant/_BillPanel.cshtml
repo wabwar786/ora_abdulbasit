@@ -114,8 +114,11 @@
                         }
                     </div>
                 </form>
-                <form asp-controller="Restaurant" asp-action="Hold" method="post" id="r-hold-form" data-pos-async="hold" hidden>
+                <form asp-controller="Restaurant" asp-action="Hold" method="post" id="r-hold-form" data-pos-async="@(Model.BillType == "Room" ? null : "hold")" hidden>
                     <input type="hidden" name="billNumber" value="@Model.BillNumber" />
+                    <input type="hidden" name="holdRoomReg" value="@Model.RoomRegId" />
+                    <input type="hidden" name="holdRoomNo" value="@Model.RoomNo" />
+                    <input type="hidden" name="holdRoomVisit" value="@Model.RoomVisitId" />
                     <input type="hidden" name="discount" /><input type="hidden" name="complimentary" />
                 </form>
                 <form asp-controller="Restaurant" asp-action="SaveAdjustment" method="post" id="r-save-form" data-pos-async="adjustment" hidden>
@@ -129,16 +132,22 @@
             <div class="r-held r-held-modal" id="r-held-list" hidden role="dialog" aria-modal="true" aria-labelledby="r-held-title">
                 <button type="button" class="r-held-backdrop" data-held-close aria-label="Close held bills"></button>
                 <div class="r-held-window">
-                    <div class="r-held-head"><div><h3 id="r-held-title">Held Bills <span class="r-count">@Model.HeldBills.Count</span></h3><p>Resume an order from the current shift</p></div><button type="button" class="r-held-close" data-held-close aria-label="Close">×</button></div>
+                    <div class="r-held-head"><div><h3 id="r-held-title">Held Bills <span class="r-count">@Model.HeldBills.Count</span></h3><p>Resume a counter or room draft</p></div><button type="button" class="r-held-close" data-held-close aria-label="Close">×</button></div>
                 @if (Model.HeldBills.Count == 0)
                 {
-                    <p class="restaurant-muted">There are no held bills for this shift.</p>
+                    <p class="restaurant-muted">There are no held bills.</p>
                 }
                 @foreach (var bill in Model.HeldBills)
                 {
-                    <div class="r-held-row"><div class="r-held-bill-icon">▤</div><div class="r-held-bill-copy"><strong>Bill #@bill.BillNumber</strong><small>@bill.Lines item line(s) · @Model.Currency @bill.Total.ToString("0.00")</small></div>
-                        <form asp-controller="Restaurant" asp-action="Resume" method="post" data-pos-async="resume">
+                    <div class="r-held-row"><div class="r-held-bill-icon">▤</div><div class="r-held-bill-copy"><strong>Bill #@bill.BillNumber</strong><small>@(bill.Type == "Room" ? "Room Bill · Room " + bill.RoomNo + " · Reg " + bill.RoomRegId : "Unassigned / Instant Payment") · @bill.Lines item line(s) · @Model.Currency @bill.Total.ToString("0.00")</small></div>
+                        <form asp-controller="Restaurant" asp-action="Resume" method="post" data-pos-async="@(bill.Type == "Room" ? null : "resume")">
                             <input type="hidden" name="billNumber" value="@bill.BillNumber" />
+                            @if (bill.Type == "Room")
+                            {
+                                <input type="hidden" name="heldRoomReg" value="@bill.RoomRegId" />
+                                <input type="hidden" name="heldRoomNo" value="@bill.RoomNo" />
+                                <input type="hidden" name="heldRoomVisit" value="@bill.RoomVisitId" />
+                            }
                             <button type="submit" class="restaurant-btn r-secondary">Resume</button>
                         </form>
                     </div>

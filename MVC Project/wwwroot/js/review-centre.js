@@ -105,6 +105,7 @@
         reviews.forEach(function (review, index) {
             review._index = index;
             review.ReplyText = cleanReplyText(review.ReplyText);
+            if (!hasWrittenComment(review)) review.CanReply = false;
             // Non-empty reply content is evidence of an existing reply.
             // Preserve the OTA's IsReplied flag if it is already true.
             if (review.ReplyText) {
@@ -113,6 +114,15 @@
             }
         });
     }
+    function hasWrittenComment(review) {
+        if (typeof review.HasWrittenComment === 'boolean') return review.HasWrittenComment;
+        // Compatible with older dashboard responses during deployment.
+        var text = String(review.Comments == null ? '' : review.Comments)
+            .replace(/(^|\s)(Headline|Title|Positive|Negative|Body|Pros|Cons)\s*:/gi, ' ').trim();
+        return !!text && text !== '{}' && text !== '[]';
+    }
+    function isPending(review) { return !review.IsReplied && hasWrittenComment(review); }
+    function isRatingOnly(review) { return !review.IsReplied && !hasWrittenComment(review); }
     function percentage(p) { return Math.min(100, Math.max(0, Math.round(p * 100))); }
     function ratingColor(p) { return p >= .85 ? 'var(--good)' : p >= .7 ? 'var(--warn)' : 'var(--bad)'; }
     function band(p) { return p >= .85 ? 'good' : p >= .7 ? 'avg' : 'low'; }
@@ -192,8 +202,8 @@
         var officialOverall = officialScores && officialScores.OverallScore10;
         var officialCount = officialScores && officialScores.RatingCount;
         var ota = visibleReviews.filter(function (r) { return platformKey(r.Platform) !== 'website'; });
-        var pending = ota.filter(function (r) { return !r.IsReplied; }).length;
-        var replied = ota.filter(function (r) { return r.IsReplied; }).length;
+        var pending = ota.filter(isPending).length;
+        var replied = ota.filter(function (r) { return r.IsReplied && hasWrittenComment(r); }).length;
         var rate = (pending + replied) ? percentage(replied / (pending + replied)) : null;
         var icons = {
             star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
@@ -215,7 +225,7 @@
                     (officialCount == null ? 'Overall OTA guest rating' : officialCount + ' guest ratings'), null) +
             card('#1677ff', 'chat', 'Total Reviews', total, '', 'Synced from ' + getChannels().filter(function (c) { return c.items.length; }).length + ' sources', null) +
             card('#16a34a', 'reply', 'Response Rate', rate == null ? '—' : rate + '%', '', replied + ' OTA reviews replied', rate) +
-            card('#dc2626', 'clock', 'Pending Replies', pending, '', 'OTA reviews not yet replied', null, 'alert');
+            card('#dc2626', 'clock', 'Pending Replies', pending, '', 'OTA reviews with comments awaiting reply', null, 'alert');
     }
     // Channex often combines structured fields into a single Comments string,
     // e.g. "Headline: ... Positive: ... Negative: ..." or "Title: Body: ...".
@@ -243,7 +253,7 @@
             lastEnd = pattern.lastIndex;
         }
         add(lastLabel, source.slice(lastEnd));
-        return sections.length ? sections : [{ kind: 'body', text: source }];
+        return sections;
     }
     function reviewContent(raw, id) {
         var sections = reviewSections(raw);
@@ -273,6 +283,8 @@
             replyTools = item.ReplyText
                 ? '<div class="rc-reply"><b>Your reply</b>' + esc(item.ReplyText).replace(/\r?\n/g, '<br>') + '</div>'
                 : '<div class="rc-reply"><b>Reply recorded</b>The OTA marks this review as replied.</div>';
+        } else if (!hasWrittenComment(item)) {
+            replyTools = '<div class="rc-meta"><span class="rc-disabled-reply">Rating only · No reply required</span></div>';
         } else if (item.CanReply) {
             replyTools = '<div class="rc-meta"><span class="rc-due">' + esc(item.IsHidden ? 'Hidden' : 'Awaiting reply') + '</span>' +
                 '<button type="button" class="rc-btn" data-act="open" data-idx="' + id + '">Reply</button></div>' +
@@ -289,7 +301,7 @@
         return '<li class="rc-item" data-idx="' + id + '">' +
             '<div class="rc-item-top"><div class="rc-avatar">' + esc(initials(item.GuestName)) + '</div>' +
             '<div class="rc-who"><b>' + esc(item.GuestName || 'Guest') + '</b><time>' + esc(prettyDate(item.ReceivedAt)) + '</time></div>' + scoreHtml + '</div>' +
-            reviewContent(item.Comments, id) +
+            (hasWrittenComment(item) ? reviewContent(item.Comments, id) : '<p class="rc-text">No written comment provided.</p>') +
             replyTools + '</li>';
     }
     function renderBoard() {
@@ -307,15 +319,16 @@
             var items = ch.items;
             var rated = items.filter(function (r) { return scorePct(r) !== null; });
             var avg = rated.length ? rated.reduce(function (s, r) { return s + scorePct(r); }, 0) / rated.length : null;
-            var pending = items.filter(function (r) { return !r.IsReplied; }).length;
-            var replied = items.length - pending;
+            var pending = items.filter(isPending).length;
+            var replied = items.filter(function (r) { return r.IsReplied; }).length;
+            var ratingOnly = items.filter(isRatingOnly).length;
             var tab = state.tabs[ch.key] || 'not';
             var shown = items.filter(function (r) {
                 var p = scorePct(r);
                 var matchesScore = state.score === 'all' || (p !== null && band(p) === state.score);
                 var matchesText = !search || (r.GuestName || '').toLowerCase().includes(search) ||
                     (r.Comments || '').toLowerCase().includes(search) || (r.ReplyText || '').toLowerCase().includes(search);
-                return (tab === 'not' ? !r.IsReplied : r.IsReplied) && matchesScore && matchesText;
+                return (tab === 'not' ? isPending(r) : tab === 'rating' ? isRatingOnly(r) : r.IsReplied) && matchesScore && matchesText;
             });
             // Channex OTA aggregates are preferred. An Expedia review can be
             // synced before a property-level Expedia score becomes available.
@@ -349,7 +362,8 @@
                 '<div><b>' + replied + '</b><span>Replied</span></div><div><b>' + pending + '</b><span>Pending</span></div></div>' +
                 '<div class="rc-replies-title">Review Replies</div><div class="rc-tabs">' +
                 '<button type="button" class="rc-tab' + (tab === 'not' ? ' active' : '') + '" data-act="tab" data-tab="not">Not Replied <span class="rc-count">' + pending + '</span></button>' +
-                '<button type="button" class="rc-tab' + (tab === 'replied' ? ' active' : '') + '" data-act="tab" data-tab="replied">Replied <span class="rc-count">' + replied + '</span></button></div>' +
+                '<button type="button" class="rc-tab' + (tab === 'replied' ? ' active' : '') + '" data-act="tab" data-tab="replied">Replied <span class="rc-count">' + replied + '</span></button>' +
+                '<button type="button" class="rc-tab' + (tab === 'rating' ? ' active' : '') + '" data-act="tab" data-tab="rating">Rating only <span class="rc-count">' + ratingOnly + '</span></button></div>' +
                 '<ul class="rc-list">' + (shown.length ? shown.map(function (r) { return reviewMarkup(r, ch); }).join('') : '<li class="rc-empty">No reviews found</li>') + '</ul></section>';
         }).join('');
         board.scrollLeft = savedLeft;
@@ -419,7 +433,7 @@
     async function sendReply(index, button) {
         if (sending) return;
         var item = reviews[index];
-        if (!item || !item.CanReply || !item.ReviewId) return;
+        if (!item || !hasWrittenComment(item) || !item.CanReply || !item.ReviewId) return;
         var row = board.querySelector('.rc-item[data-idx="' + index + '"]');
         var text = row && row.querySelector('textarea');
         var replyText = text ? text.value.trim() : '';
