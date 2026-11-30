@@ -25,6 +25,7 @@ public sealed class ReviewCentreReview
     public string Platform { get; set; } = "Website";
     public string GuestName { get; set; } = "Guest";
     public string Comments { get; set; } = string.Empty;
+    public bool HasWrittenComment { get; set; }
     public decimal? Score10 { get; set; }
     public bool IsReplied { get; set; }
     public bool IsHidden { get; set; }
