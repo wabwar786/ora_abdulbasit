@@ -1,5 +1,27 @@
 @model Orapmshms.Models.AvailabilityPageViewModel
 @using System.Globalization
+@using Orapmshms.Models
+
+<template id="inventoryYieldLegendData">
+    @if (Model.YieldLegendUnavailable)
+    {
+        <p class="inv-yield-empty">Yield rule colours unavailable. Check the colour migration or refresh.</p>
+    }
+    else if (Model.YieldLegendRules.Count == 0)
+    {
+        <p class="inv-yield-empty">No yield rules available for this view.</p>
+    }
+    @foreach (var rule in Model.YieldLegendRules)
+    {
+        <button type="button" class="inv-yield-legend-rule" data-legend-rule="@rule.Id" aria-pressed="false">
+            <span class="inv-yield-swatch" style="background:@(YieldRulePresentation.Tint(rule.RuleColour));border-color:@(YieldRulePresentation.Normalize(rule.RuleColour))"></span>
+            <span class="inv-yield-rule-copy"><strong>@rule.RuleName</strong><small>@YieldRulePresentation.Trigger(rule)@(!rule.IsActive ? " · Inactive" : "")</small></span>
+            <strong class="inv-yield-adjustment">@YieldRulePresentation.Adjustment(rule)</strong>
+        </button>
+    }
+    <div class="inv-yield-legend-standard"><span class="inv-yield-swatch inv-yield-stop"></span> Stop Sell / Booking Cutoff</div>
+    <div class="inv-yield-legend-standard"><span class="inv-yield-swatch inv-yield-standard"></span> Standard rate</div>
+</template>
 
 @if (!string.IsNullOrWhiteSpace(ViewBag.LoadError as string))
 {
@@ -108,13 +130,23 @@ else
                                     var yieldClass = !cell.EffectiveStopSell && string.Equals(cell.UploadFrom, "2", StringComparison.OrdinalIgnoreCase)
                                         ? "is-yield-rate"
                                         : string.Empty;
-                                    <td class="inventory-value-cell rate-value-cell inventory-drag-cell state-@stateClass @blockedClass @yieldClass @(cell.IsWeekend ? "weekend" : "") @(cell.IsToday ? "today" : "")"
+                                    var appliedRule = cell.AppliedYieldRule;
+                                    var yieldStyle = appliedRule == null ? null : $"--applied-yield-colour:{YieldRulePresentation.Normalize(appliedRule.RuleColour)};--applied-yield-tint:{YieldRulePresentation.Tint(appliedRule.RuleColour)}";
+                                    <td class="inventory-value-cell rate-value-cell inventory-drag-cell state-@stateClass @blockedClass @yieldClass @(appliedRule != null ? "has-applied-yield" : "") @(cell.IsWeekend ? "weekend" : "") @(cell.IsToday ? "today" : "")"
                                         data-rowtype="rate" data-category="@category.CategoryId" data-categoryname="@category.Name"
                                         data-plan="@row.PlanId" data-planname="@row.PlanName" data-date="@cell.Date.ToString("yyyy-MM-dd")"
                                         data-can-rate="@(editable ? "1" : "0")" data-can-bulk="@(bulkEditable ? "1" : "0")"
                                         data-uploadfrom="@cell.UploadFrom" data-effective-stop-sell="@(cell.EffectiveStopSell ? "1" : "0")"
                                         data-derived="@(row.IsDerived ? "1" : "0")" data-derivedlocked="@(row.IsDerived && !Model.AllowDerivedRateEditing ? "1" : "0")"
-                                        title="@cellHoverTitle">
+                                        style="@yieldStyle"
+                                        data-applied-yield-id="@(appliedRule?.Id)"
+                                        data-yield-name="@(appliedRule?.RuleName)"
+                                        data-yield-trigger="@(appliedRule == null ? null : YieldRulePresentation.Trigger(appliedRule))"
+                                        data-yield-adjustment="@(appliedRule == null ? null : YieldRulePresentation.Adjustment(appliedRule, category.Currency))"
+                                        data-yield-colour="@(appliedRule == null ? null : YieldRulePresentation.Normalize(appliedRule.RuleColour))"
+                                        data-yield-base="@(cell.PreYieldRate?.ToString("0.00", CultureInfo.InvariantCulture))"
+                                        data-yield-selling="@cell.Value" data-yield-currency="@category.Currency"
+                                        title="@(appliedRule == null ? cellHoverTitle : null)">
                                         <input class="inventory-cell-input rate-cell-input" type="number" inputmode="decimal" step="0.01" min="0"
                                                value="@cell.Value" data-original="@cell.Value" data-category="@category.CategoryId" data-plan="@row.PlanId"
                                                data-rowtype="rate" data-date="@cell.Date.ToString("yyyy-MM-dd")"

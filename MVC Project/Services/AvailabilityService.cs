@@ -144,15 +144,22 @@ public sealed class AvailabilityService : IAvailabilityService
         var ratesTask = WithConnectionAsync(
             connection => LoadRatesAsync(connection, hotelId, categoryIds, startDate, endDate, cancellationToken, includeRestrictionDetails: true),
             cancellationToken);
+        var yieldLegendTask = LoadYieldLegendAsync(hotelId, cancellationToken);
         var occupiedTask = WithConnectionAsync(
             connection => LoadOccupiedCountsAsync(connection, hotelId, occupancyCategoryNames, startDate, endDate, cancellationToken),
             cancellationToken);
 
-        await Task.WhenAll(plansTask, availabilityTask, ratesTask, occupiedTask);
+        await Task.WhenAll(plansTask, availabilityTask, ratesTask, occupiedTask, yieldLegendTask);
         var plans = await plansTask;
         var availability = await availabilityTask;
         var rates = await ratesTask;
         var occupied = await occupiedTask;
+        var legend = await yieldLegendTask;
+        model.YieldLegendUnavailable = legend == null;
+        var rulesById = (legend ?? new List<YieldRuleListItem>()).ToDictionary(x => x.Id);
+        var appliedIds = rates.Values.Where(x => x.UploadFrom == "2" && x.AppliedYieldRuleId.HasValue)
+            .Select(x => x.AppliedYieldRuleId!.Value).ToHashSet();
+        model.YieldLegendRules = rulesById.Values.Where(x => x.IsActive || appliedIds.Contains(x.Id)).ToList();
 
         // Resolve only SYNTHETIC defaults for missing days. An actual datesrates
         // row must retain its stored selling price, even when a legacy row has
@@ -222,6 +229,9 @@ public sealed class AvailabilityService : IAvailabilityService
                 foreach (var header in model.Dates)
                 {
                     rates.TryGetValue((category.CategoryId, plan.PlanId, header.Date), out var rate);
+                    YieldRuleListItem? appliedRule = null;
+                    if (rate?.UploadFrom == "2" && rate.AppliedYieldRuleId is int ruleId)
+                        rulesById.TryGetValue(ruleId, out appliedRule);
                     rateRow.Cells.Add(new AvailabilityGridCell
                     {
                         Date = header.Date,
@@ -234,6 +244,8 @@ public sealed class AvailabilityService : IAvailabilityService
                         Exists = rate != null,
                         EffectiveStopSell = rate?.EffectiveStopSell ?? false,
                         ManualStopSell = rate?.StopSell ?? false,
+                        AppliedYieldRule = appliedRule,
+                        PreYieldRate = appliedRule == null ? null : rate?.StoredPreYieldRate,
                         VisualState = RateVisualState(rate)
                     });
                 }
@@ -2149,6 +2161,47 @@ WHERE hotel_id=@hotel
         return result;
     }
 
+    // Read display metadata separately so a missing colour migration does not break Inventory.
+    // No caching: colour edits are visible on the next grid refresh.
+    private async Task<List<YieldRuleListItem>?> LoadYieldLegendAsync(string hotelId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var connection = new SqlConnection(_connectionString);
+            await connection.OpenAsync(cancellationToken);
+            const string sql = @"
+SELECT ID,RuleName,RuleColour,RuleType,ChangeType,ChangeValue,ChangeUnit,
+       ThresholdMin,ThresholdMax,OccupancyMin,OccupancyMax,TimeFrom,TimeTo,IsActive
+FROM dbo.YieldRulesTB WHERE hotel_id=@hotel ORDER BY ISNULL(Priority,0),ID;";
+            await using var command = new SqlCommand(sql, connection) { CommandTimeout = 20 };
+            command.Parameters.Add("@hotel", SqlDbType.NVarChar, 50).Value = hotelId;
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            var result = new List<YieldRuleListItem>();
+            string Text(string name) => Convert.ToString(reader[name], CultureInfo.InvariantCulture) ?? string.Empty;
+            decimal? Number(string name) => reader[name] == DBNull.Value ? null : ToDecimal(reader[name]);
+            TimeSpan? Time(string name) => reader[name] is TimeSpan t ? t : TimeSpan.TryParse(Text(name), CultureInfo.InvariantCulture, out var parsed) ? parsed : null;
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                result.Add(new YieldRuleListItem
+                {
+                    Id = Convert.ToInt32(reader["ID"], CultureInfo.InvariantCulture),
+                    RuleName = Text("RuleName"), RuleColour = YieldRulePresentation.Normalize(Text("RuleColour")),
+                    RuleType = Text("RuleType"), ChangeType = Text("ChangeType"), ChangeUnit = Text("ChangeUnit"),
+                    ChangeValue = Number("ChangeValue"), OccupancyMin = Number("OccupancyMin"), OccupancyMax = Number("OccupancyMax"),
+                    ThresholdMin = ToNullableInt(reader["ThresholdMin"]), ThresholdMax = ToNullableInt(reader["ThresholdMax"]),
+                    TimeFrom = Time("TimeFrom"), TimeTo = Time("TimeTo"), IsActive = ToBool(reader["IsActive"])
+                });
+            }
+            return result;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Yield colour metadata unavailable for hotel {HotelId}.", hotelId);
+            return null;
+        }
+    }
+
     private async Task<Dictionary<(string CategoryId, string PlanId, DateTime Date), AvailabilityDbRate>> LoadRatesAsync(
         SqlConnection connection,
         string hotelId,
@@ -2175,6 +2228,7 @@ WHERE hotel_id=@hotel
            dr.upload,
            dr.baserate,
            dr.uploadfrom,
+           TRY_CONVERT(int,dr.yeildruleid) AS applied_yield_rule_id,
            CASE WHEN TRY_CONVERT(int,dr.uploadfrom) IN (1,2,3)
                    OR NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(50),dr.yeildruleid))),N'') IS NOT NULL
                 THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS is_price_override,
@@ -2195,7 +2249,7 @@ WHERE hotel_id=@hotel
       AND dr.[date]>=@start AND dr.[date]<DATEADD(day,1,@end)
       AND dr.category_id IN ({inClause})
 )
-SELECT category_id,planid,[date],rate,upload,baserate,uploadfrom,is_price_override,
+SELECT category_id,planid,[date],rate,upload,baserate,uploadfrom,is_price_override,applied_yield_rule_id,
        stop_sell,cutoff_stop_sell
        {outerRestrictionColumns}
 FROM RankedRates
@@ -2221,6 +2275,8 @@ WHERE rn=1;";
                 UploadFrom = Convert.ToString(reader["uploadfrom"], CultureInfo.InvariantCulture) ?? string.Empty,
                 IsExplicitPriceOverride = reader["is_price_override"] != DBNull.Value && Convert.ToBoolean(reader["is_price_override"], CultureInfo.InvariantCulture),
                 BaseRate = ToDecimal(reader["baserate"]),
+                AppliedYieldRuleId = ToNullableInt(reader["applied_yield_rule_id"]),
+                StoredPreYieldRate = reader["baserate"] == DBNull.Value ? null : ToDecimal(reader["baserate"]),
                 StopSell = ToBool(reader["stop_sell"]),
                 CutoffStopSell = ToBool(reader["cutoff_stop_sell"]),
                 MinStayArrival = includeRestrictionDetails ? ToNullableInt(reader["min_los"]) : null,

@@ -63,6 +63,7 @@ SELECT
     y.ID,
     ISNULL(y.Priority,0) AS Priority,
     ISNULL(y.RuleName,'') AS RuleName,
+    y.RuleColour,
     y.StayFrom,
     y.StayTo,
     ISNULL(y.ApplicableDaysCsv,'') AS ApplicableDaysCsv,
@@ -132,7 +133,7 @@ ORDER BY ISNULL(y.Priority,0), y.ID DESC;";
             return null;
 
         const string sql = @"
-SELECT ID,ISNULL(Priority,0) AS Priority,ISNULL(RuleName,'') AS RuleName,
+SELECT ID,ISNULL(Priority,0) AS Priority,ISNULL(RuleName,'') AS RuleName,RuleColour,
        StayFrom,StayTo,ISNULL(ApplicableDaysCsv,'') AS ApplicableDaysCsv,
        ISNULL(RuleType,'') AS RuleType,ISNULL(ChangeType,'') AS ChangeType,
        ChangeValue,ISNULL(ChangeUnit,'') AS ChangeUnit,ThresholdMin,ThresholdMax,
@@ -165,6 +166,7 @@ FROM dbo.YieldRuleRoomTypesTB WHERE RuleID=@id;";
             Id = Convert.ToInt32(reader["ID"], CultureInfo.InvariantCulture),
             Priority = ToInt(reader["Priority"]),
             RuleName = DbText(reader["RuleName"]),
+            RuleColour = YieldRulePresentation.Normalize(DbText(reader["RuleColour"])),
             StayFrom = ToDate(reader["StayFrom"])?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
             StayTo = ToDate(reader["StayTo"])?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty,
             Days = days,
@@ -244,12 +246,12 @@ INSERT INTO dbo.YieldRulesTB
 (hotel_id,Priority,RuleName,StayFrom,StayTo,ApplicableDaysCsv,RuleType,
  ChangeType,ChangeValue,ChangeUnit,ThresholdMin,ThresholdMax,
  OccupancyMin,OccupancyMax,TimeFrom,TimeTo,IsActive,
- ApplyToRatePlan,ApplyToBulkUpdate,ApplyToCellEdit,CreatedBy)
+ ApplyToRatePlan,ApplyToBulkUpdate,ApplyToCellEdit,CreatedBy,RuleColour)
 VALUES
 (@hotel,@priority,@name,@from,@to,@days,@ruleType,
  @changeType,@changeValue,@changeUnit,@thMin,@thMax,
  @occMin,@occMax,@timeFrom,@timeTo,@active,
- @applyPlan,@applyBulk,@applyCell,@createdBy);
+ @applyPlan,@applyBulk,@applyCell,@createdBy,COALESCE(@ruleColour,N'#D28B24'));
 SELECT CAST(SCOPE_IDENTITY() AS int);";
 
                 await using var command = new SqlCommand(insertSql, connection, transaction);
@@ -266,7 +268,7 @@ SET Priority=@priority,RuleName=@name,StayFrom=@from,StayTo=@to,
     ThresholdMax=@thMax,OccupancyMin=@occMin,OccupancyMax=@occMax,
     TimeFrom=@timeFrom,TimeTo=@timeTo,IsActive=@active,
     ApplyToRatePlan=@applyPlan,ApplyToBulkUpdate=@applyBulk,
-    ApplyToCellEdit=@applyCell
+    ApplyToCellEdit=@applyCell,RuleColour=COALESCE(@ruleColour,RuleColour)
 WHERE ID=@id AND hotel_id=@hotel;
 SELECT @@ROWCOUNT;";
 
@@ -343,6 +345,65 @@ IF OBJECT_ID('dbo.YieldRuleExcludedRangesTB','U') IS NOT NULL
                 request.IsActive,
                 cleanup.ClearedRows + (evaluation?.RestoredRows ?? 0),
                 cleanup.ChannelQueued || (evaluation?.ChannelUploadQueued ?? false));
+        }
+        catch
+        {
+            try { await transaction.RollbackAsync(cancellationToken); } catch { }
+            throw;
+        }
+    }
+
+    // Display metadata only. Never evaluate rates, restore rates, or queue channel uploads.
+    public async Task<YieldOperationResult> UpdateRuleColourAsync(
+        string hotelId, string userName, string ip, int ruleId, string? ruleColour,
+        CancellationToken cancellationToken = default)
+    {
+        hotelId = Clean(hotelId, 50);
+        if (hotelId.Length == 0 || ruleId <= 0 || !YieldRulePresentation.IsValid(ruleColour))
+            return new YieldOperationResult(false, "Invalid yield rule or colour.", ruleId);
+
+        var colour = YieldRulePresentation.Normalize(ruleColour);
+        await using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            string name, previous;
+            await using (var read = new SqlCommand(@"
+SELECT ISNULL(RuleName,'') AS RuleName, RuleColour
+FROM dbo.YieldRulesTB WITH (UPDLOCK, HOLDLOCK)
+WHERE ID=@id AND hotel_id=@hotel;", connection, transaction))
+            {
+                read.Parameters.Add("@id", SqlDbType.Int).Value = ruleId;
+                read.Parameters.Add("@hotel", SqlDbType.NVarChar, 50).Value = hotelId;
+                await using var reader = await read.ExecuteReaderAsync(cancellationToken);
+                if (await reader.ReadAsync(cancellationToken))
+                {
+                    name = DbText(reader["RuleName"]);
+                    previous = YieldRulePresentation.Normalize(DbText(reader["RuleColour"]));
+                }
+                else
+                {
+                    await reader.CloseAsync();
+                    await transaction.RollbackAsync(cancellationToken);
+                    return new YieldOperationResult(false, "Yield rule was not found for this hotel.", ruleId);
+                }
+            }
+            if (!string.Equals(previous, colour, StringComparison.OrdinalIgnoreCase))
+            {
+                await using var command = new SqlCommand(@"
+UPDATE dbo.YieldRulesTB SET RuleColour=@colour
+WHERE ID=@id AND hotel_id=@hotel;", connection, transaction);
+                command.Parameters.Add("@colour", SqlDbType.NVarChar, 7).Value = colour;
+                command.Parameters.Add("@id", SqlDbType.Int).Value = ruleId;
+                command.Parameters.Add("@hotel", SqlDbType.NVarChar, 50).Value = hotelId;
+                await command.ExecuteNonQueryAsync(cancellationToken);
+                await TryInsertLogAsync(connection, transaction, hotelId, userName, ip,
+                    $"UPDATE YieldRule Colour | id={ruleId} | name={name} | previous={previous} | new={colour}",
+                    cancellationToken);
+            }
+            await transaction.CommitAsync(cancellationToken);
+            return new YieldOperationResult(true, "Rule colour updated.", ruleId);
         }
         catch
         {
@@ -1832,6 +1893,8 @@ SELECT category_id,planid,effective_rate FROM x WHERE rn=1;";
         timeTo = null;
 
         if (request == null) return "Invalid yield rule request.";
+        if (request.RuleColour != null && !YieldRulePresentation.IsValid(request.RuleColour))
+            return "Select a valid rule colour (#RRGGBB).";
         if (string.IsNullOrWhiteSpace(request.RuleName)) return "Rule name is required.";
         if (request.RuleName.Trim().Length > 50) return "Rule name cannot exceed 50 characters.";
         if (request.Priority < 0 || request.Priority > 999) return "Priority must be between 0 and 999.";
@@ -1897,6 +1960,7 @@ SELECT category_id,planid,effective_rate FROM x WHERE rn=1;";
         TimeSpan? timeTo)
     {
         command.Parameters.Add("@hotel", SqlDbType.NVarChar, 50).Value = hotelId;
+        command.Parameters.Add("@ruleColour", SqlDbType.NVarChar, 7).Value = request.RuleColour == null ? DBNull.Value : (object)YieldRulePresentation.Normalize(request.RuleColour);
         command.Parameters.Add("@priority", SqlDbType.Int).Value = request.Priority;
         command.Parameters.Add("@name", SqlDbType.NVarChar, 50).Value = request.RuleName.Trim();
         command.Parameters.Add("@from", SqlDbType.Date).Value = stayFrom.Date;
@@ -1991,6 +2055,7 @@ END", connection, transaction);
             Id = ToInt(reader["ID"]),
             Priority = ToInt(reader["Priority"]),
             RuleName = DbText(reader["RuleName"]),
+            RuleColour = YieldRulePresentation.Normalize(DbText(reader["RuleColour"])),
             StayFrom = ToDate(reader["StayFrom"]) ?? DateTime.MinValue,
             StayTo = ToDate(reader["StayTo"]) ?? DateTime.MinValue,
             ApplicableDaysCsv = DbText(reader["ApplicableDaysCsv"]),

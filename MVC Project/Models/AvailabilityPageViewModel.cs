@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 
 namespace Orapmshms.Models;
 
@@ -23,6 +23,8 @@ public sealed class AvailabilityPageViewModel
     public List<AvailabilityCategoryOption> CategoryOptions { get; set; } = new();
     public List<AvailabilityGridCategory> Categories { get; set; } = new();
     public List<AvailabilityDateHeader> Dates { get; set; } = new();
+    public List<YieldRuleListItem> YieldLegendRules { get; set; } = new();
+    public bool YieldLegendUnavailable { get; set; }
 
     public int Days => (EndDate.Date - StartDate.Date).Days + 1;
 }
@@ -64,6 +66,8 @@ public sealed class AvailabilityGridRow
 
 public sealed class AvailabilityGridCell
 {
+    public YieldRuleListItem? AppliedYieldRule { get; set; }
+    public decimal? PreYieldRate { get; set; }
     public DateTime Date { get; set; }
     public string Value { get; set; } = string.Empty;
     public string Upload { get; set; } = string.Empty;
@@ -156,6 +160,8 @@ internal sealed class AvailabilityDbPlan
 
 internal sealed class AvailabilityDbRate
 {
+    public int? AppliedYieldRuleId { get; set; }
+    public decimal? StoredPreYieldRate { get; set; }
     public decimal Rate { get; set; }
     public string Upload { get; set; } = string.Empty;
     public string UploadFrom { get; set; } = string.Empty;

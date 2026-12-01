@@ -12,6 +12,7 @@
 <div id="yieldManagementPage"
      class="yieldm-root"
      data-rule-url-template="@Url.Action("Rule", "YieldManagement", new { id = "__ID__" })"
+     data-colour-url-template="@Url.Action("Colour", "YieldManagement", new { id = "__ID__" })"
      data-save-url="@Url.Action("Save", "YieldManagement")"
      data-toggle-url-template="@Url.Action("Toggle", "YieldManagement", new { id = "__ID__" })"
      data-delete-url-template="@Url.Action("Delete", "YieldManagement", new { id = "__ID__" })"
@@ -131,6 +132,19 @@
                     <span id="yieldActiveText">Active</span>
                 </label>
             </div>
+        </div>
+
+        <div class="yieldm-colour-setting">
+            <label for="yieldRuleColour"><i class="fa-solid fa-palette" aria-hidden="true"></i> Rule Colour</label>
+            <div class="yieldm-colour-options">
+                @foreach (var colour in new[] { "#D28B24", "#3886B6", "#29936B", "#8A65BC", "#C65D68", "#278C91", "#64748B", "#BF7A44" })
+                {
+                    <button type="button" class="yieldm-colour-swatch" data-yield-colour="@colour" style="background:@colour" aria-label="Choose @colour" aria-pressed="false" title="@colour"></button>
+                }
+                <input type="color" id="yieldRuleColour" value="#D28B24" aria-label="Custom rule colour" title="Custom rule colour" />
+                <output id="yieldRuleColourText" for="yieldRuleColour">#D28B24</output>
+            </div>
+            <div class="yieldm-colour-preview"><span id="yieldColourSample">120.00</span><small>Inventory rate colour preview</small></div>
         </div>
 
         <div class="yieldm-editor-section">
@@ -377,9 +391,11 @@
                                         : "—";
                             var actionClass = rule.ChangeType == "INCREASE" ? "is-up" : rule.ChangeType == "DECREASE" ? "is-down" : "is-set";
                             var actionSymbol = rule.ChangeUnit == "PERCENT" ? "%" : "";
-                            <tr data-rule-row="@rule.Id" data-search="@(rule.RuleName + " " + rule.RuleTypeLabel + " " + triggerText + " " + rule.ChangeType)">
+                            var rowColour = Orapmshms.Models.YieldRulePresentation.Normalize(rule.RuleColour);
+                            <tr style="--yield-row-colour:@rowColour;--yield-row-tint:@(rowColour + "24");--yield-row-hover:@(rowColour + "38")" data-rule-row="@rule.Id" data-search="@(rule.RuleName + " " + rule.RuleTypeLabel + " " + triggerText + " " + rule.ChangeType)">
                                 <td><span class="yieldm-priority">@rule.Priority</span></td>
                                 <td>
+                                    <span class="yieldm-list-colour" title="@rowColour" aria-hidden="true"></span>
                                     <button type="button" class="yieldm-rule-name" data-edit-rule="@rule.Id">@rule.RuleName</button>
                                     <small> · @rule.RuleTypeLabel</small>
                                 </td>
@@ -396,6 +412,10 @@
                                     <div class="yieldm-row-actions">
                                         <button type="button" title="Edit" data-edit-rule="@rule.Id"><i class="fa-solid fa-pen"></i></button>
                                         <button type="button" title="Delete" class="is-danger" data-delete-rule="@rule.Id" data-rule-name="@rule.RuleName"><i class="fa-solid fa-trash"></i></button>
+                                        <label class="yieldm-row-colour-action" title="Change rule colour">
+                                            <i class="fa-solid fa-palette" aria-hidden="true"></i>
+                                            <input type="color" data-row-colour="@rule.Id" value="@rowColour" aria-label="Change colour for @rule.RuleName" />
+                                        </label>
                                     </div>
                                 </td>
                             </tr>

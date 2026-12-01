@@ -144,6 +144,40 @@ public sealed class YieldManagementController : Controller
         }
     }
 
+    public sealed class RuleColourRequest
+    {
+        public string? RuleColour { get; set; }
+    }
+
+    [HttpPost("Colour/{id:int}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Colour(int id, [FromBody] RuleColourRequest? request, CancellationToken cancellationToken)
+    {
+        var hotelId = SessionValue("hotel");
+        if (hotelId.Length == 0)
+            return Unauthorized(new { ok = false, message = "Your login session is missing." });
+
+        if (!YieldRulePresentation.IsValid(request?.RuleColour))
+            return BadRequest(new { ok = false, message = "Select a valid rule colour." });
+
+        try
+        {
+            var result = await _yieldService.UpdateRuleColourAsync(hotelId, SessionValue("UserName"),
+                ClientIp(), id, request!.RuleColour, cancellationToken);
+            return StatusCode(result.Success ? 200 : 400,
+                new { ok = result.Success, message = result.Message, ruleId = result.RuleId });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new EmptyResult();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Updating Yield Rule colour {RuleId} failed for hotel {HotelId}.", id, hotelId);
+            return StatusCode(500, new { ok = false, message = "Unable to update the rule colour." });
+        }
+    }
+
     [HttpPost("Toggle/{id:int}")]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Toggle(int id, CancellationToken cancellationToken)

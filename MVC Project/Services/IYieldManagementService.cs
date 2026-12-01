@@ -22,6 +22,10 @@ public interface IYieldManagementService
         YieldRuleEditorModel request,
         CancellationToken cancellationToken = default, string pcName = "");
 
+    Task<YieldOperationResult> UpdateRuleColourAsync(
+        string hotelId, string userName, string ip, int ruleId, string? ruleColour,
+        CancellationToken cancellationToken = default);
+
     Task<YieldOperationResult> ToggleRuleAsync(
         string hotelId,
         string userId,

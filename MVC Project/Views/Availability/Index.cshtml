@@ -121,6 +121,9 @@
                 </button>
                 <button type="button" class="inventory-nav-btn" data-shift-days="@navigationDays"
                         title="Next 15 days" aria-label="Next 15 days">»</button>
+                <button type="button" id="inventoryYieldInfo" class="inv-yield-info" aria-label="Rate colour legend" aria-expanded="false" aria-controls="inventoryYieldLegend" title="Rate colour legend">
+                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                </button>
             </div>
         </form>
     </section>
@@ -128,6 +131,13 @@
     <div id="inventoryGridHost" class="inventory-grid-host" aria-live="polite">
         <partial name="_Grid" model="Model" />
     </div>
+
+    <aside id="inventoryYieldLegend" class="inv-yield-floating inv-yield-legend" aria-label="Rate colour legend" hidden>
+        <header><strong>Rate Colour Legend</strong><button type="button" id="inventoryYieldLegendClose" aria-label="Close legend">×</button></header>
+        <div id="inventoryYieldLegendBody" class="inv-yield-legend-body"></div>
+       
+    </aside>
+    <div id="inventoryYieldTooltip" class="inv-yield-floating inv-yield-tooltip" role="tooltip" hidden></div>
 
     <div id="availabilityToast" class="inventory-toast" role="status" aria-live="polite"></div>
 
@@ -229,4 +239,5 @@
 
 @section Scripts {
     <script src="~/js/availability.js" asp-append-version="true"></script>
+    <script src="~/js/availability-yield-display.js" asp-append-version="true"></script>
 }

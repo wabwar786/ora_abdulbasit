@@ -35,6 +35,7 @@ public sealed class YieldCategoryOccupancyItem
 
 public sealed class YieldRuleListItem
 {
+    public string RuleColour { get; set; } = YieldRulePresentation.DefaultColour;
     public int Id { get; set; }
     public int Priority { get; set; }
     public string RuleName { get; set; } = string.Empty;
@@ -59,6 +60,9 @@ public sealed class YieldRuleListItem
 
 public sealed class YieldRuleEditorModel
 {
+    // Null permits older clients to save without resetting an existing colour.
+    [RegularExpression("^#[0-9A-Fa-f]{6}$")]
+    public string? RuleColour { get; set; }
     public int Id { get; set; }
 
     [Required, StringLength(50)]

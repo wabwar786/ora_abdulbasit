@@ -197,6 +197,7 @@
     const urls = {
         rule: id => (root.dataset.ruleUrlTemplate || "").replace("__ID__", encodeURIComponent(id)),
         save: root.dataset.saveUrl || "",
+        colour: id => (root.dataset.colourUrlTemplate || "").replace("__ID__", encodeURIComponent(id)),
         toggle: id => (root.dataset.toggleUrlTemplate || "").replace("__ID__", encodeURIComponent(id)),
         del: id => (root.dataset.deleteUrlTemplate || "").replace("__ID__", encodeURIComponent(id))
     };
@@ -309,12 +310,27 @@
         }
     }
 
+    // Cosmetic metadata only; no changes to rule calculations.
+    const ruleColourInput = q("#yieldRuleColour");
+    function setRuleColour(value) {
+        const colour = /^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value).toUpperCase() : "#D28B24";
+        if (ruleColourInput) ruleColourInput.value = colour;
+        setText("#yieldRuleColourText", colour);
+        const sample = q("#yieldColourSample");
+        if (sample) { sample.style.backgroundColor = colour + "38"; sample.style.borderColor = colour; }
+        qa("[data-yield-colour]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.yieldColour === colour)));
+    }
+    qa("[data-yield-colour]").forEach(button => button.addEventListener("click", () => setRuleColour(button.dataset.yieldColour)));
+    ruleColourInput?.addEventListener("input", () => setRuleColour(ruleColourInput.value));
+    setRuleColour(ruleColourInput?.value);
+
     function resetEditor() {
         // Keep New Rule resilient: optional/missing fields must never prevent
         // the editor from opening. This also makes the page tolerant of
         // browser cache / partial-view differences while deploying updates.
         setValue("#yieldRuleId", 0);
         setValue("#yieldRuleName", "");
+        setRuleColour("#D28B24");
         setValue("#yieldPriority", 0);
         setValue("#yieldStayFrom", today);
         setValue("#yieldStayTo", today);
@@ -446,6 +462,7 @@
             const r = data.rule || {};
             setValue("#yieldRuleId", r.id || r.Id || id);
             setValue("#yieldRuleName", r.ruleName ?? r.RuleName ?? "");
+            setRuleColour(r.ruleColour ?? r.RuleColour);
             setValue("#yieldPriority", r.priority ?? r.Priority ?? 0);
             setValue("#yieldStayFrom", r.stayFrom ?? r.StayFrom ?? "");
             setValue("#yieldStayTo", r.stayTo ?? r.StayTo ?? "");
@@ -520,6 +537,7 @@
         return {
             id: Number(q("#yieldRuleId").value || 0),
             ruleName: q("#yieldRuleName").value.trim(),
+            ruleColour: ruleColourInput?.value || null,
             priority: Number(q("#yieldPriority").value || 0),
             stayFrom: q("#yieldStayFrom").value,
             stayTo: q("#yieldStayTo").value,
@@ -634,6 +652,46 @@
             }
         );
     }));
+
+    // Commit only colour metadata; do not use Save (which re-evaluates rates).
+    function paintRuleRow(row, colour) {
+        row.style.setProperty("--yield-row-colour", colour);
+        row.style.setProperty("--yield-row-tint", colour + "24");
+        row.style.setProperty("--yield-row-hover", colour + "38");
+        const swatch = q(".yieldm-list-colour", row);
+        if (swatch) swatch.title = colour;
+    }
+    qa("[data-row-colour]").forEach(input => {
+        let saved = input.value.toUpperCase();
+        const row = input.closest("[data-rule-row]");
+        input.addEventListener("change", async () => {
+            const colour = input.value.toUpperCase();
+            if (!row || colour === saved || input.disabled) return;
+            // Avoid overwriting a colour from an open editor for the same rule.
+            if (editor && !editor.hidden && String(q("#yieldRuleId")?.value) === input.dataset.rowColour) {
+                input.value = saved;
+                toast("Finish or cancel editing this rule before changing its colour here.", true);
+                return;
+            }
+            const controls = qa("button", row).filter(button => !button.disabled);
+            input.disabled = true;
+            controls.forEach(button => button.disabled = true);
+            try {
+                const data = await api(urls.colour(input.dataset.rowColour), {
+                    method: "POST", body: JSON.stringify({ ruleColour: colour })
+                });
+                saved = colour;
+                paintRuleRow(row, saved);
+                toast(data.message || "Rule colour updated.");
+            } catch (e) {
+                input.value = saved;
+                toast(e.message || "Unable to update rule colour.", true);
+            } finally {
+                input.disabled = false;
+                controls.forEach(button => button.disabled = false);
+            }
+        });
+    });
 
     function filterRules() {
         const term = (q("#yieldRuleSearch")?.value || "").trim().toLowerCase();

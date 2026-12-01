@@ -2834,3 +2834,45 @@ body.availability-log-open, body.inventory-modal-open {
     background: transparent;
     border-color: transparent;
 }
+
+/* Yield colours are cosmetic; stop sell, negative and unsaved edits retain priority. */
+.inventory-page .inventory-grid td.rate-value-cell.has-applied-yield:not(.is-blocked):not([data-effective-stop-sell="1"]):not(.state-stop-sell):not(.state-negative):not(.rate-dirty-cell),
+.inventory-page .inventory-grid td.rate-value-cell.has-applied-yield:not(.is-blocked):not([data-effective-stop-sell="1"]):not(.state-stop-sell):not(.state-negative):not(.rate-dirty-cell) .rate-cell-input {
+    background:var(--applied-yield-tint, var(--inv-yield)) !important;
+}
+.inventory-page .inventory-grid td.rate-value-cell.inv-yield-highlight:not(.is-blocked):not([data-effective-stop-sell="1"]):not(.state-stop-sell):not(.state-negative):not(.rate-dirty-cell) {
+    box-shadow:inset 0 0 0 2px var(--applied-yield-colour) !important;
+}
+/* Restore the existing dirty-edit pink background above the legacy yield background. */
+.inventory-page .inventory-grid td.rate-value-cell.rate-dirty-cell:not(.is-blocked):not([data-effective-stop-sell="1"]):not(.state-stop-sell),
+.inventory-page .inventory-grid td.rate-value-cell.rate-dirty-cell:not(.is-blocked):not([data-effective-stop-sell="1"]):not(.state-stop-sell) .rate-cell-input { background:#ffe8e8 !important; }
+.inv-yield-info { flex:0 0 34px; width:34px; height:34px; border:1px solid #cbd9e7; border-radius:7px; background:#fff; color:#29537d; cursor:pointer; font-size:16px; display:inline-flex; align-items:center; justify-content:center; }
+.inv-yield-info:hover,.inv-yield-info[aria-expanded="true"] { background:#eaf2fb; border-color:#9db8d4; }
+.inv-yield-info:focus-visible,.inv-yield-legend-rule:focus-visible { outline:2px solid #29537d; outline-offset:2px; }
+.inv-yield-floating { position:fixed; z-index:1100; background:#fff; color:#203247; border:1px solid #d5e1ed; border-radius:9px; box-shadow:0 8px 28px rgba(20,42,70,.16); font-size:12px; text-align:left; line-height:1.4; }
+.inv-yield-floating[hidden] { display:none!important; }
+.inv-yield-legend { width:350px; max-width:calc(100vw - 16px); display:flex; flex-direction:column; overflow:hidden; }
+.inv-yield-legend header { display:flex; justify-content:space-between; align-items:center; padding:10px 12px; border-bottom:1px solid #e3eaf2; color:#193c5a; }
+.inv-yield-legend header button { border:0; background:none; color:#52677d; font-size:20px; line-height:1; cursor:pointer; padding:2px 5px; }
+.inv-yield-legend-body { overflow:auto; max-height:min(400px,calc(100vh - 160px)); padding:5px 8px; }
+.inv-yield-legend-rule { display:flex; gap:9px; align-items:flex-start; width:100%; text-align:left; border:0; border-bottom:1px solid #edf1f5; background:#fff; color:#203247; padding:9px 5px; cursor:pointer; font-size:12px; }
+.inv-yield-legend-rule:hover,.inv-yield-legend-rule[aria-pressed="true"] { background:#edf4fa; border-radius:5px; }
+.inv-yield-rule-copy { flex:1; min-width:0; overflow-wrap:anywhere; }
+.inv-yield-rule-copy strong,.inv-yield-rule-copy small { display:block; }
+.inv-yield-rule-copy small { color:#536b82; font-size:11px; margin-top:3px; }
+.inv-yield-adjustment { color:#193c5a; max-width:105px; text-align:right; font-size:11px; overflow-wrap:anywhere; }
+.inv-yield-swatch { width:13px; height:13px; flex:0 0 13px; border-radius:3px; border:1px solid rgba(0,0,0,.12); margin-top:2px; }
+.inv-yield-stop { background:var(--inv-block,#ffc9c4); }
+.inv-yield-legacy { background:var(--inv-yield,#fff7d0); }
+.inv-yield-standard { background:#fff; }
+.inv-yield-legend-standard { display:flex; align-items:center; gap:8px; padding:6px 5px; color:#41576c; }
+.inv-yield-legend footer { padding:8px 12px; background:#f8fafc; border-top:1px solid #e3eaf2; color:#52677d; font-size:11px; }
+.inv-yield-empty { padding:8px 5px; color:#64748b; margin:0; }
+.inv-yield-tooltip { width:255px; max-width:calc(100vw - 16px); padding:11px; pointer-events:none; }
+.inv-yield-tooltip .inv-yield-tooltip-title { display:flex; align-items:center; gap:7px; font-weight:700; color:#193c5a; overflow-wrap:anywhere; }
+.inv-yield-tooltip .inv-yield-tooltip-trigger { color:#52677d; font-size:11px; margin:4px 0 8px; }
+.inv-yield-tooltip .inv-yield-tooltip-line { display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:4px 0; }
+.inv-yield-tooltip .inv-yield-tooltip-line span { color:#52677d; }
+.inv-yield-tooltip .inv-yield-tooltip-line strong { text-align:right; overflow-wrap:anywhere; }
+.inv-yield-tooltip .inv-yield-tooltip-line:last-child { border-top:1px solid #e1e9f2; margin-top:5px; padding-top:7px; }
+.inv-yield-tooltip .inv-yield-tooltip-blocked { color:#9f2922; font-weight:600; margin:5px 0; }
