@@ -465,9 +465,9 @@ VALUES(@source,@hotel,@user,@system,@ip);", cn))
         request.Source = (request.Source ?? string.Empty).Trim();
         request.PaymentLinkEmail = (request.PaymentLinkEmail ?? string.Empty).Trim();
         if (request.FirstName.Length is < 1 or > 60) return FailCreate("First name is required and cannot exceed 60 characters.");
-        if (request.LastName.Length is < 1 or > 60) return FailCreate("Last name is required and cannot exceed 60 characters.");
-        if (!IsValidPhone(request.Phone)) return FailCreate("Enter a valid phone number.");
-        if (!IsValidEmail(request.Email)) return FailCreate("Enter a valid email address.");
+        if (request.LastName.Length > 60) return FailCreate("Last name cannot exceed 60 characters.");
+        if (request.Phone.Length > 0 && !IsValidPhone(request.Phone)) return FailCreate("Enter a valid phone number.");
+        if (request.Email.Length > 120 || (request.Email.Length > 0 && !IsValidEmail(request.Email))) return FailCreate("Enter a valid email address.");
         if (request.Source.Length is < 2 or > 80) return FailCreate("Booking source is required and must be 2 to 80 characters.");
         if (request.DepartureDate.Date <= request.ArrivalDate.Date) return FailCreate("Departure date must be later than arrival date.");
         if ((request.DepartureDate.Date - request.ArrivalDate.Date).TotalDays > 730) return FailCreate("Stay cannot exceed 730 nights.");
@@ -677,7 +677,7 @@ WHEN NOT MATCHED THEN
         {
             // The reservation is COMMITTED: never return HTTP 500 for an email error.
             _logger.LogError(ex, "Reservation {RegId} saved but confirmation notifications failed.", regId);
-            notifications = ("Failed (check server logs)", "Failed (check server logs)");
+            notifications = (string.IsNullOrWhiteSpace(request.Email) ? "Skipped (recipient email missing)" : "Failed (check server logs)", "Failed (check server logs)");
         }
         return new CreateReservationResult
         {
@@ -1472,6 +1472,8 @@ ORDER BY CASE WHEN CONVERT(varchar(50),hotel_id)=@hotel THEN 0 ELSE 1 END, ID DE
     {
         // Always save the booking first. Email failures are independent of the
         // reservation transaction and must not make a saved booking look failed.
+        string guestEmail = request.Email ?? string.Empty;
+        string guestPhone = request.Phone ?? string.Empty;
         string hotelEmail = string.Empty;
         string hotelName = string.IsNullOrWhiteSpace(suppliedHotelName) ? "Hotel" : suppliedHotelName;
         string currency = "GBP";
@@ -1540,8 +1542,8 @@ WHERE CONVERT(varchar(50),hotel_id)=@hotel;", cn);
         {
             var reason = lookupFailure ?? "No usable SMTP configuration was found.";
             _logger.LogWarning("Reservation {RegId}: notifications not sent: {Reason}", regId, reason);
-            await RecordCreationEmailFailuresAsync(hotelId, regId, request.Email, hotelEmail, reason);
-            return ($"Failed ({reason})", $"Failed ({reason})");
+            await RecordCreationEmailFailuresAsync(hotelId, regId, guestEmail, hotelEmail, reason);
+            return (string.IsNullOrWhiteSpace(guestEmail) ? "Skipped (recipient email missing)" : $"Failed ({reason})", $"Failed ({reason})");
         }
 
         var guestName = (request.FirstName + " " + request.LastName).Trim();
@@ -1572,10 +1574,10 @@ WHERE CONVERT(varchar(50),hotel_id)=@hotel;", cn);
             hotelName, guestName, regId, stayDates, currency, total,
             guestRoomRows, request.IsProvisional);
         var hotelHtml = BuildHotelReservationHtml(
-            hotelName, guestName, request.Email, request.Phone, regId,
+            hotelName, guestName, guestEmail, guestPhone, regId,
             stayDates, currency, total, hotelRoomRows, request.IsProvisional);
         var guestTask = SendCreationEmailAsync(hotelId, regId, "BOOKING_GUEST",
-            request.Email, guestSubject, guestHtml, settings);
+            guestEmail, guestSubject, guestHtml, settings);
         var hotelTask = SendCreationEmailAsync(hotelId, regId, "BOOKING_HOTEL",
             hotelEmail, hotelSubject, hotelHtml, settings);
         await Task.WhenAll(guestTask, hotelTask);
@@ -1817,7 +1819,8 @@ WHERE CONVERT(varchar(50),hotel_id)=@hotel;", cn);
         string guestEmail, string hotelEmail, string reason)
     {
         await TryWriteCreationEmailLogAsync(hotelId, regId, "BOOKING_GUEST", guestEmail,
-            "Failed", reason, claim: true);
+            string.IsNullOrWhiteSpace(guestEmail) ? "Skipped" : "Failed",
+            string.IsNullOrWhiteSpace(guestEmail) ? "Recipient address missing" : reason, claim: true);
         await TryWriteCreationEmailLogAsync(hotelId, regId, "BOOKING_HOTEL", hotelEmail,
             "Failed", reason, claim: true);
     }

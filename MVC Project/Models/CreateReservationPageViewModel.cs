@@ -72,9 +72,9 @@ public sealed class CreateReservationRequest
     [Required] public DateTime ArrivalDate { get; set; }
     [Required] public DateTime DepartureDate { get; set; }
     [Required, StringLength(60, MinimumLength=1)] public string FirstName { get; set; } = string.Empty;
-    [Required, StringLength(60, MinimumLength=1)] public string LastName { get; set; } = string.Empty;
-    [Required, StringLength(20, MinimumLength=7), RegularExpression(@"^[+()\-\s0-9]{7,20}$", ErrorMessage = "Enter a valid phone number.")] public string Phone { get; set; } = string.Empty;
-    [Required, EmailAddress, StringLength(120)] public string Email { get; set; } = string.Empty;
+    [StringLength(60)] public string? LastName { get; set; }
+    [StringLength(20)] public string? Phone { get; set; }
+    [StringLength(120)] public string? Email { get; set; }
     [StringLength(150)] public string Country { get; set; } = string.Empty;
     [StringLength(150)] public string City { get; set; } = string.Empty;
     [StringLength(200)] public string Address { get; set; } = string.Empty;
@@ -86,7 +86,8 @@ public sealed class CreateReservationRequest
     public bool IsProvisional { get; set; }
     public DateTime? PaymentDeadline { get; set; }
     public bool SendPaymentLink { get; set; }
-    [EmailAddress, StringLength(120)] public string PaymentLinkEmail { get; set; } = string.Empty;
+    // The separate SendPaymentLink endpoint requires and validates its recipient.
+    [StringLength(120)] public string? PaymentLinkEmail { get; set; }
     [StringLength(20)] public string ShuffleType { get; set; } = "Manual";
     [StringLength(20)] public string ReservationMode { get; set; } = "Individual";
     public bool GroupSameDates { get; set; } = true;

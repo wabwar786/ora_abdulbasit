@@ -231,7 +231,20 @@
   function resetRateOverride(){
     rateEdited=false;
     $('rRate').value='';
+    $('rTotal').value='0.00';
+    quoteSequence++;
     if(rateQuoteTimer)clearTimeout(rateQuoteTimer);
+  }
+  // Immediate display only. The server quote remains authoritative for all saved amounts.
+  function previewRoomTotal(){
+    const rate=number($('rRate').value);
+    if(rate<=0||!Number.isFinite(rate)){$('rTotal').value='0.00';return;}
+    const roundMoney=value=>Math.round((value+Number.EPSILON)*100)/100;
+    const discount=hasDiscount?Math.min(rate,Math.max(0,number($('rDiscount')?.value))):0;
+    const taxable=Math.max(0,rate-discount);
+    const gst=hasGst&&$('rVat')?.checked?roundMoney(taxable*number(page.dataset.gstPercent)/100):0;
+    const bed=hasBedTax&&$('rBed')?.checked?roundMoney(taxable*number(page.dataset.bedPercent)/100):0;
+    $('rTotal').value=roundMoney(Math.max(0,taxable+gst+bed)).toFixed(2);
   }
   async function quote(){
     const sequence=++quoteSequence;
@@ -247,7 +260,8 @@
       error($('roomError'),'Enter a valid room rate greater than zero.');
       return null;
     }
-    const body={categoryId:cat,planId:plan,rooms:getShuffle()==='Auto'?Math.min(20,Math.max(1,number($('rCount').value))):1,arrivalDate:a,departureDate:d,monthlyRate:isMonthWise?number($('rMonthlyRate').value):0,rateOverride:editedRate,discount:hasDiscount?number($('rDiscount')?.value):0,applyGst:hasGst&&!!$('rVat')?.checked,applyBedTax:hasBedTax&&!!$('rBed')?.checked};
+    previewRoomTotal();
+    const body={categoryId:cat,planId:plan,rooms:getShuffle()==='Auto'?Math.min(20,Math.max(1,Math.floor(number($('rCount').value)))):1,arrivalDate:a,departureDate:d,monthlyRate:isMonthWise?number($('rMonthlyRate').value):0,rateOverride:editedRate,discount:hasDiscount?number($('rDiscount')?.value):0,applyGst:hasGst&&!!$('rVat')?.checked,applyBedTax:hasBedTax&&!!$('rBed')?.checked};
     try{
       const q=await postJson('/CreateReservation/Quote',body);
       if(sequence!==quoteSequence)return null;
@@ -319,10 +333,9 @@
     const phoneValue=phone.value.trim(),digits=(phoneValue.match(/\d/g)||[]).length;
     if(!first.value.trim()){msg='First name is required.';bad=first;}
     else if(first.value.trim().length>60){msg='First name cannot exceed 60 characters.';bad=first;}
-    else if(!last.value.trim()){msg='Last name is required.';bad=last;}
     else if(last.value.trim().length>60){msg='Last name cannot exceed 60 characters.';bad=last;}
-    else if(!/^[+()\-\s0-9]{7,20}$/.test(phoneValue)||digits<7||digits>15){msg='Enter a valid phone number (7-15 digits).';bad=phone;}
-    else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())||email.value.trim().length>120){msg='Enter a valid email address.';bad=email;}
+    else if(phoneValue && (!/^[+()\-\s0-9]{7,20}$/.test(phoneValue)||digits<7||digits>15)){msg='Enter a valid phone number (7-15 digits).';bad=phone;}
+    else if(email.value.trim() && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())||email.value.trim().length>120)){msg='Enter a valid email address.';bad=email;}
     else if(!source.value||source.value==='__add_new__'){msg='Select a booking source.';bad=source;}
     if(msg){bad?.classList.add('invalid');error($('guestError'),msg);return false;}
     error($('guestError'),'');return true;
@@ -542,6 +555,7 @@
     rateEdited=$('rRate').value.trim()!=='';
     // Invalidate any earlier response immediately, before the short debounce.
     quoteSequence++;
+    previewRoomTotal();
     if(rateQuoteTimer)clearTimeout(rateQuoteTimer);
     rateQuoteTimer=setTimeout(quote,220);
   });

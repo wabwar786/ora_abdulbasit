@@ -114,9 +114,9 @@
 
                     <div class="grid booking-grid">
                         <div><label class="lbl" for="FirstName">First name<span class="req">*</span></label><input id="FirstName" class="inp" maxlength="60" required /></div>
-                        <div><label class="lbl" for="LastName">Last name<span class="req">*</span></label><input id="LastName" class="inp" maxlength="60" required /></div>
-                        <div><label class="lbl" for="Phone">Phone number<span class="req">*</span></label><input id="Phone" type="tel" class="inp" maxlength="20" inputmode="tel" placeholder="+44 7700 900123" required /></div>
-                        <div><label class="lbl" for="Email">Email<span class="req">*</span></label><input id="Email" type="email" class="inp" maxlength="120" placeholder="guest@example.com" required /></div>
+                        <div><label class="lbl" for="LastName">Last name</label><input id="LastName" class="inp" maxlength="60" /></div>
+                        <div><label class="lbl" for="Phone">Phone number</label><input id="Phone" type="tel" class="inp" maxlength="20" inputmode="tel" placeholder="+44 7700 900123" /></div>
+                        <div><label class="lbl" for="Email">Email</label><input id="Email" type="email" class="inp" maxlength="120" placeholder="guest@example.com" /></div>
 
                         <div>
                             <label class="lbl" for="Country">Country</label>
@@ -228,7 +228,8 @@
                                 <div class="room-plan-field"><label class="lbl" for="rMonthlyRate">Monthly rate (@Model.Currency)<span class="req">*</span></label><input id="rMonthlyRate" type="number" min="0.01" max="10000000" step="0.01" class="inp" placeholder="0.00" /></div>
                             }
                             <div class="room-rate-field"><label class="lbl" for="rRate">Rate (@Model.Currency)<span class="req">*</span></label><input id="rRate" class="inp" type="number" min="0.01" max="10000000" step="0.01" inputmode="decimal" placeholder="0.00" title="Rate for the selected room(s) and entire stay, before taxes or discount" /></div>
-                            <div class="room-total-field"><label class="lbl" for="rTotal">Total (@Model.Currency)<span class="req">*</span></label><input id="rTotal" class="inp" value="0.00" readonly /></div>
+                        </div>
+                        <div class="grid room-fields-grid room-pricing-grid">
                             @if (Model.HasDiscountPermission)
                             {
                                 <div class="room-discount-field"><label class="lbl" for="rDiscount">Discount (@Model.Currency)</label><input id="rDiscount" type="number" min="0" max="10000000" step="0.01" value="0" class="inp" /></div>
@@ -249,6 +250,7 @@
                                     </div>
                                 </div>
                             }
+                            <div class="room-total-field"><label class="lbl" for="rTotal">Total (@Model.Currency)<span class="req">*</span></label><input id="rTotal" class="inp" value="0.00" readonly title="Final room total after discount and selected taxes" /></div>
                         </div>
 
                         <div class="addrow room-secondary-row">
