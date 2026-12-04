@@ -1,7 +1,7 @@
 @* Shared compact adjustment / historical manual-payment dialog. *@
 <div id="oraPaymentCorrection" class="ora-pc-overlay orp-payment-overlay" hidden aria-hidden="true"
-     data-past-url="@Url.Action("AddPastPayment", "CheckIn")"
-     data-adjust-url="@Url.Action("AdjustRecordedPayment", "CheckIn")"
+     data-past-url="@Url.Action("AddPastPayment", ViewData["CalendarPaymentRoutes"] is true ? "FrontDeskCalendar" : "CheckIn")"
+     data-adjust-url="@Url.Action("AdjustRecordedPayment", ViewData["CalendarPaymentRoutes"] is true ? "FrontDeskCalendar" : "CheckIn")"
      data-methods-url="@Url.Action("PaymentMethods", "CheckIn")">
     <section class="ora-pc-dialog orp-payment-modal" role="dialog" aria-modal="true" aria-labelledby="oraPcTitle">
         <header class="orp-payment-header">

@@ -4,7 +4,7 @@ namespace Orapmshms.Services;
 
 public interface ICheckInService
 {
-    Task<CheckInPageViewModel> GetPageAsync(string hotelId, string hotelName, string userId, string userName, string? lookup, CancellationToken ct = default);
+    Task<CheckInPageViewModel> GetPageAsync(string hotelId, string hotelName, string userId, string userName, string? lookup, CancellationToken ct = default, bool isCouncil = false);
     Task<CheckInPageViewModel> GetReservationStateAsync(string hotelId, string hotelName, string userId, string userName, string lookup, CancellationToken ct = default);
     Task<CheckInRoomSecurityState> GetRoomSecurityStateAsync(string hotelId, string userId, string regId, CancellationToken ct = default);
     Task<IReadOnlyList<CheckInSearchResult>> SearchAsync(string hotelId, string term, CancellationToken ct = default);
@@ -12,18 +12,18 @@ public interface ICheckInService
     Task<GuestCheckInInput?> GetGuestByPhoneOrEmailAsync(string hotelId, string value, CancellationToken ct = default);
     Task<IReadOnlyList<LookupOption>> GetCitiesAsync(string country, CancellationToken ct = default);
     Task<IReadOnlyList<LookupOption>> GetChargeTypesAsync(string hotelId, string description, CancellationToken ct = default);
-    Task<IReadOnlyList<LookupOption>> GetRoomsAsync(string hotelId, string userId, string category, DateTime arrival, DateTime departure, string? regId, CancellationToken ct = default);
-    Task<IReadOnlyList<LookupOption>> GetRatePlansAsync(string hotelId, string category, CancellationToken ct = default);
+    Task<IReadOnlyList<LookupOption>> GetRoomsAsync(string hotelId, string userId, string category, DateTime arrival, DateTime departure, string? regId, CancellationToken ct = default, bool isCouncil = false);
+    Task<IReadOnlyList<LookupOption>> GetRatePlansAsync(string hotelId, string category, CancellationToken ct = default, string? councilUserId = null);
     Task<RateQuoteResult> GetRateQuoteAsync(string hotelId, RateQuoteRequest request, CancellationToken ct = default);
     Task<CheckInOperationResult> SaveGuestAsync(string hotelId, string userId, string userName, string ip, SaveGuestRequest request, CancellationToken ct = default);
     Task<CheckInOperationResult> UpdateGuestAsync(string hotelId, string userId, string userName, string ip, UpdateGuestRequest request, CancellationToken ct = default);
     Task<CheckInOperationResult> UpdateGuestNameAsync(string hotelId, string userId, string userName, string ip, UpdateGuestNameRequest request, CancellationToken ct = default);
-    Task<CheckInOperationResult> AddChargeAsync(string hotelId, string hotelName, string userId, string userName, string ip, AddCheckInChargeRequest request, CancellationToken ct = default);
+    Task<CheckInOperationResult> AddChargeAsync(string hotelId, string hotelName, string userId, string userName, string ip, AddCheckInChargeRequest request, CancellationToken ct = default, bool isCouncil = false);
     Task<CheckInOperationResult> DeleteChargeAsync(string hotelId, string hotelName, string userId, string userName, string ip, string regId, int paymentId, CancellationToken ct = default);
     Task<CheckInOperationResult> UpdateChargeRateAsync(string hotelId, string userId, string userName, string ip, UpdateChargeRateRequest request, CancellationToken ct = default);
     Task<CheckInOperationResult> UpdateChargeGuestNameAsync(string hotelId, string userId, string userName, string ip, UpdateChargeGuestNameRequest request, CancellationToken ct = default);
-    Task<IReadOnlyList<LookupOption>> GetRoomChangeOptionsAsync(string hotelId, string userId, int paymentId, CancellationToken ct = default);
-    Task<CheckInOperationResult> ChangeRoomAsync(string hotelId, string hotelName, string userId, string userName, string ip, ChangeRoomRequest request, CancellationToken ct = default);
+    Task<IReadOnlyList<LookupOption>> GetRoomChangeOptionsAsync(string hotelId, string userId, int paymentId, CancellationToken ct = default, bool isCouncil = false);
+    Task<CheckInOperationResult> ChangeRoomAsync(string hotelId, string hotelName, string userId, string userName, string ip, ChangeRoomRequest request, CancellationToken ct = default, bool isCouncil = false);
     Task<IReadOnlyList<LookupOption>> GetPaymentMethodsAsync(string hotelId, CancellationToken ct = default);
     Task<CheckInOperationResult> RecordPaymentAsync(string hotelId, string userId, string userName, string ip, RecordCheckInPaymentRequest request, CancellationToken ct = default);
     Task<CheckInOperationResult> AddPastPaymentAsync(string hotelId, string userId, string userName, string ip, AddPastPaymentRequest request, CancellationToken ct = default);

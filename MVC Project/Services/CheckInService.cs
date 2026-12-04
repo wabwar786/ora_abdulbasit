@@ -60,7 +60,7 @@ public sealed class CheckInService : ICheckInService
         string userId,
         string userName,
         string? lookup,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool isCouncil = false)
     {
         EnsureSession(hotelId, userId);
         var now = _hotelClock.GetHotelNow(hotelId);
@@ -70,6 +70,7 @@ public sealed class CheckInService : ICheckInService
             HotelName = hotelName,
             UserId = userId,
             UserName = userName,
+            IsCouncil = isCouncil,
             HotelToday = now.Date,
             Guest = new GuestCheckInInput
             {
@@ -97,6 +98,11 @@ public sealed class CheckInService : ICheckInService
         model.ChargeDescriptions = (await LoadSimpleLookupAsync(cn,
             "SELECT DISTINCT category FROM dbo.create_room WHERE hotel_id=@hotel ORDER BY category", "category", hotelId, ct)).ToList();
         model.Categories = (await LoadRoomCategoriesAsync(cn, hotelId, ct)).ToList();
+        if (isCouncil)
+        {
+            var allowed = await CouncilRoomAccess.LoadAsync(cn, null, hotelId, userId, ct, categories: true);
+            model.Categories = model.Categories.Where(x => allowed.Contains(x.Text)).ToList();
+        }
         model.PromoCodes = (await LoadPromoCodesAsync(cn, hotelId, ct)).ToList();
         model.StripeReaders = (await LoadStripeReadersAsync(cn, hotelId, ct)).ToList();
 
@@ -526,7 +532,7 @@ ORDER BY description;";
         DateTime arrival,
         DateTime departure,
         string? regId,
-        CancellationToken ct = default)
+        CancellationToken ct = default, bool isCouncil = false)
     {
         var list = new List<LookupOption>();
         category = (category ?? string.Empty).Trim();
@@ -536,6 +542,7 @@ ORDER BY description;";
         await cn.OpenAsync(ct);
         var permissions = await LoadPermissionsAsync(cn, hotelId, userId, ct);
         var allowDirty = permissions.HasAction("AllowDirty");
+        var councilRooms = isCouncil ? await CouncilRoomAccess.LoadAsync(cn, null, hotelId, userId, ct) : null;
 
         // Match the WebForms room-number behaviour, while also accepting either
         // category name or local/category id from the MVC category selector.
@@ -625,7 +632,7 @@ ORDER BY TRY_CONVERT(int,c.room_no),c.room_no;";
         while (await rd.ReadAsync(ct))
         {
             var room = S(rd, "room_no");
-            if (room.Length == 0) continue;
+            if (room.Length == 0 || (councilRooms != null && !councilRooms.Contains(room))) continue;
             list.Add(new LookupOption
             {
                 Value = room,
@@ -637,12 +644,12 @@ ORDER BY TRY_CONVERT(int,c.room_no),c.room_no;";
         return list;
     }
 
-    public async Task<IReadOnlyList<LookupOption>> GetRatePlansAsync(string hotelId, string category, CancellationToken ct = default)
+    public async Task<IReadOnlyList<LookupOption>> GetRatePlansAsync(string hotelId, string category, CancellationToken ct = default, string? councilUserId = null)
     {
         var list = new List<LookupOption>();
         await using var cn = new SqlConnection(_connectionString);
         await cn.OpenAsync(ct);
-        const string sql = @"
+        var sql = @"
 SELECT localplanid, planname,
        ISNULL(category_id,'') AS category_id,
        ISNULL(category,'') AS category,
@@ -655,7 +662,13 @@ WHERE hotel_id=@hotel
         OR LTRIM(RTRIM(ISNULL(CONVERT(varchar(100),category_id),'')))=@category
       )
 ORDER BY category, planname;";
+        if (councilUserId != null)
+            sql = sql.Replace("ORDER BY category, planname;", @"AND EXISTS (SELECT 1 FROM dbo.UserRatePlanAccess ura
+              WHERE ura.hotel_id=category_plan.hotel_id AND ura.LocalPlanId=category_plan.localplanid
+                AND CONVERT(varchar(100),ura.UserId)=@councilUser)
+ORDER BY category, planname;");
         await using var cmd = new SqlCommand(sql, cn);
+        if (councilUserId != null) cmd.Parameters.Add("@councilUser", SqlDbType.VarChar, 100).Value = councilUserId;
         var cleanCategory = category?.Trim() ?? string.Empty;
         cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
         cmd.Parameters.Add("@category", SqlDbType.VarChar, 150).Value = cleanCategory;
@@ -1264,7 +1277,7 @@ WHERE hotel_id=@hotel AND reg_id=@reg;", cn, tx);
 
     public async Task<CheckInOperationResult> AddChargeAsync(
         string hotelId, string hotelName, string userId, string userName, string ip,
-        AddCheckInChargeRequest request, CancellationToken ct = default)
+        AddCheckInChargeRequest request, CancellationToken ct = default, bool isCouncil = false)
     {
         if (request == null || string.IsNullOrWhiteSpace(request.RegId))
             return CheckInOperationResult.Fail("Save or load the guest before adding a room/service.");
@@ -1381,6 +1394,14 @@ WHERE hotel_id=@hotel AND reg_id=@reg;", cn, tx);
         try
         {
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, request.RegId, ct);
+            if (isCouncil && isRoomRent)
+            {
+                var allowedRooms = await CouncilRoomAccess.LoadAsync(cn, tx, hotelId, userId, ct, category: request.Category);
+                if (!allowedRooms.Contains(request.RoomNo.Trim()))
+                    return CheckInOperationResult.Fail("The selected room is not assigned to your council account.");
+                if (!monthWise && !await CouncilRoomAccess.HasRatePlanAsync(cn, tx, hotelId, userId, request.Category, request.RatePlanId, ct))
+                    return CheckInOperationResult.Fail("You do not have access to the selected rate plan.");
+            }
             var lockedStatus = await GetReservationStatusAsync(cn, tx, hotelId, request.RegId, ct);
             if (IsCheckedOut(lockedStatus) != wasCheckedOut)
                 return CheckInOperationResult.Fail("Reservation status changed. Refresh the reservation and try again.");
@@ -1786,7 +1807,7 @@ WHERE ID=@id AND hotel_id=@hotel AND reg_id=@reg
     }
 
     public async Task<IReadOnlyList<LookupOption>> GetRoomChangeOptionsAsync(
-        string hotelId, string userId, int paymentId, CancellationToken ct = default)
+        string hotelId, string userId, int paymentId, CancellationToken ct = default, bool isCouncil = false)
     {
         await using var cn = new SqlConnection(_connectionString);
         await cn.OpenAsync(ct);
@@ -1804,13 +1825,16 @@ WHERE ID=@id AND hotel_id=@hotel AND reg_id=@reg
         var allowDirty = permissions.HasAction("AllowDirty");
         var arrival = row.ArrivalDate ?? _hotelClock.GetHotelToday(hotelId);
         var departure = row.DepartureDate ?? arrival.AddDays(1);
-        return await GetRoomChangeOptionsInternalAsync(cn, null, hotelId, regId, paymentId,
+        var options = await GetRoomChangeOptionsInternalAsync(cn, null, hotelId, regId, paymentId,
             row.Category, row.RoomNo, arrival, departure, allowDirty, ct);
+        if (!isCouncil) return options;
+        var allowed = await CouncilRoomAccess.LoadAsync(cn, null, hotelId, userId, ct);
+        return options.Where(x => allowed.Contains(x.Value)).ToList();
     }
 
     public async Task<CheckInOperationResult> ChangeRoomAsync(
         string hotelId, string hotelName, string userId, string userName, string ip,
-        ChangeRoomRequest request, CancellationToken ct = default)
+        ChangeRoomRequest request, CancellationToken ct = default, bool isCouncil = false)
     {
         if (request == null || request.PaymentId <= 0 || string.IsNullOrWhiteSpace(request.RegId) || string.IsNullOrWhiteSpace(request.NewRoomNo))
             return CheckInOperationResult.Fail("Please select an available room.");
@@ -1839,6 +1863,8 @@ WHERE ID=@id AND hotel_id=@hotel AND reg_id=@reg
             var allowDirty = permissions.HasAction("AllowDirty");
             var available = await GetRoomChangeOptionsInternalAsync(cn, tx, hotelId, request.RegId, request.PaymentId,
                 row.Category, row.RoomNo, arrival, departure, allowDirty, ct);
+            if (isCouncil && !(await CouncilRoomAccess.LoadAsync(cn, tx, hotelId, userId, ct)).Contains(selectedRoom))
+                return CheckInOperationResult.Fail("The selected room is not assigned to your council account.");
             if (!available.Any(x => x.Value.Equals(selectedRoom, StringComparison.OrdinalIgnoreCase)))
                 return CheckInOperationResult.Fail("That room is no longer available. Please select another room.");
 

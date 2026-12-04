@@ -14,6 +14,7 @@ namespace Orapmshms.Controllers;
 public sealed class FrontDeskCalendarController : Controller
 {
     private readonly IFrontDeskCalendarService _calendar;
+    private readonly ICheckInService _checkIn;
     private readonly IAppLogger _logger;
     private readonly FrontDeskCalendarDbLogger _dbLogger;
     private readonly IDataProtector _invoiceShareProtector;
@@ -63,7 +64,7 @@ public sealed class FrontDeskCalendarController : Controller
         var connectionString = _connectionString;
         _dbLogger = new FrontDeskCalendarDbLogger(connectionString, hotelClock, _logger);
 
-        ICheckInService checkInService = new CheckInService(
+        ICheckInService checkInService = _checkIn = new CheckInService(
             configuration,
             hotelClock,
             httpClientFactory,
@@ -218,6 +219,7 @@ WHERE hotel_id = @hotel_id;", connection);
     {
         if (!HasSession())
             return Unauthorized(new { ok = false, message = "Your login session has expired. Sign in again." });
+        if (!await AllowsCalendarAction("ReservationDragDrop", ct)) return StatusCode(403, new { ok = false, message = "Calendar permission is required." });
         regId = (regId ?? string.Empty).Trim();
         if (regId.Length == 0 || regId.Length > 100)
             return BadRequest(new { ok = false, message = "A valid reservation ID is required." });
@@ -373,6 +375,15 @@ ORDER BY category_name,plan_name,plan_id;", cn))
         }
     }
 
+    [HttpGet("CalendarBookingDetails")]
+    public async Task<IActionResult> CalendarBookingDetails(string regId, int paymentId, CancellationToken cancellationToken)
+    {
+        if (!HasSession()) return Unauthorized(new { ok = false, message = "Your login session has expired." });
+        if (!await AllowsCalendarAction("ReservationViewDetails", cancellationToken))
+            return StatusCode(403, new { ok = false, message = "View Reservation Details permission is required." });
+        return await BookingDetails(regId, paymentId, cancellationToken);
+    }
+
     [HttpGet("BookingDetails")]
     public async Task<IActionResult> BookingDetails(string regId, int paymentId, CancellationToken cancellationToken)
     {
@@ -394,6 +405,7 @@ ORDER BY category_name,plan_name,plan_id;", cn))
     public async Task<IActionResult> GuestHistory(string regId, CancellationToken cancellationToken)
     {
         if (!HasSession()) return Unauthorized(new { ok = false, message = "Your login session has expired." });
+        if (!await AllowsCalendarAction("GuestHistory", cancellationToken)) return StatusCode(403, new { ok = false, message = "Calendar permission is required." });
         try
         {
             var row = await _calendar.GetGuestHistoryAsync(SessionValue("hotel"), regId ?? "", cancellationToken);
@@ -411,58 +423,63 @@ ORDER BY category_name,plan_name,plan_id;", cn))
     public async Task<IActionResult> GuestHistoryPage(string regId, CancellationToken cancellationToken)
     {
         if (!HasSession()) return RedirectToAction("Index", "LoginHMS");
+        if (!await AllowsCalendarAction("GuestHistory", cancellationToken)) return StatusCode(403, new { ok = false, message = "Calendar permission is required." });
         var row = await _calendar.GetGuestHistoryAsync(SessionValue("hotel"), regId ?? string.Empty, cancellationToken);
         if (row == null) return NotFound("Guest history was not found.");
         return View("GuestHistory", row);
     }
 
     [HttpPost("SaveNote"), ValidateAntiForgeryToken]
-    public Task<IActionResult> SaveNote([FromBody] FrontDeskNoteRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> SaveNote([FromBody] FrontDeskNoteRequest request, CancellationToken ct) => Mutate("lbNotebookReservation", ct, 
         () => _calendar.SaveNoteAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("MarkRoomClean"), ValidateAntiForgeryToken]
-    public Task<IActionResult> MarkRoomClean([FromBody] FrontDeskRoomCleanRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> MarkRoomClean([FromBody] FrontDeskRoomCleanRequest request, CancellationToken ct) => Mutate("RoomClean", ct, 
         () => _calendar.MarkRoomCleanAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("BlockRoom"), ValidateAntiForgeryToken]
-    public Task<IActionResult> BlockRoom([FromBody] FrontDeskRoomBlockRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> BlockRoom([FromBody] FrontDeskRoomBlockRequest request, CancellationToken ct) => Mutate("BlockRoom", ct, 
         () => _calendar.BlockRoomAsync(SessionValue("hotel"), SessionValue("HotelName"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("UpdateBlock"), ValidateAntiForgeryToken]
-    public Task<IActionResult> UpdateBlock([FromBody] FrontDeskRoomBlockUpdateRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> UpdateBlock([FromBody] FrontDeskRoomBlockUpdateRequest request, CancellationToken ct) => Mutate("BlockRoom", ct, 
         () => _calendar.UpdateBlockAsync(SessionValue("hotel"), SessionValue("HotelName"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("RemoveBlock"), ValidateAntiForgeryToken]
-    public Task<IActionResult> RemoveBlock([FromBody] FrontDeskBlockActionRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> RemoveBlock([FromBody] FrontDeskBlockActionRequest request, CancellationToken ct) => Mutate("BlockRoom", ct, 
         () => _calendar.RemoveBlockAsync(SessionValue("hotel"), SessionValue("HotelName"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("ActivateRoom"), ValidateAntiForgeryToken]
-    public Task<IActionResult> ActivateRoom([FromBody] FrontDeskBlockActionRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> ActivateRoom([FromBody] FrontDeskBlockActionRequest request, CancellationToken ct) => Mutate("BlockRoom", ct, 
         () => _calendar.ActivateRoomFromTodayAsync(SessionValue("hotel"), SessionValue("HotelName"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("MoveBooking"), ValidateAntiForgeryToken]
-    public Task<IActionResult> MoveBooking([FromBody] FrontDeskBookingMoveRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> MoveBooking([FromBody] FrontDeskBookingMoveRequest request, CancellationToken ct) => Mutate("ReservationDragDrop", ct, 
         () => _calendar.MoveBookingAsync(SessionValue("hotel"), SessionValue("HotelName"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("UpdateRoomOccupancy"), ValidateAntiForgeryToken]
-    public Task<IActionResult> UpdateRoomOccupancy([FromBody] FrontDeskRoomOccupancyRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> UpdateRoomOccupancy([FromBody] FrontDeskRoomOccupancyRequest request, CancellationToken ct) => Mutate(null, ct,
         () => _calendar.UpdateRoomOccupancyAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
+    [HttpPost("CalendarUpdateRoomOccupancy"), ValidateAntiForgeryToken]
+    public Task<IActionResult> CalendarUpdateRoomOccupancy([FromBody] FrontDeskRoomOccupancyRequest request, CancellationToken ct) => Mutate("EditGuestCounts", ct,
+        () => _calendar.UpdateRoomOccupancyAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct, calendarOnly: true));
+
     [HttpPost("DeleteRoomSegment"), ValidateAntiForgeryToken]
-    public Task<IActionResult> DeleteRoomSegment([FromBody] FrontDeskDeleteRoomSegmentRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> DeleteRoomSegment([FromBody] FrontDeskDeleteRoomSegmentRequest request, CancellationToken ct) => Mutate(null, ct, 
         () => _calendar.DeleteRoomSegmentAsync(SessionValue("hotel"), SessionValue("HotelName"),
             SessionValue("UserId"), SessionValue("UserName"), Ip(), request.RegId, request.PaymentId, ct));
 
     [HttpPost("ResizeBooking"), ValidateAntiForgeryToken]
-    public Task<IActionResult> ResizeBooking([FromBody] FrontDeskBookingResizeRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> ResizeBooking([FromBody] FrontDeskBookingResizeRequest request, CancellationToken ct) => Mutate("ReservationExtendShrink", ct, 
         () => _calendar.ResizeBookingAsync(SessionValue("hotel"), SessionValue("HotelName"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("ConfirmReservation"), ValidateAntiForgeryToken]
-    public Task<IActionResult> ConfirmReservation([FromBody] FrontDeskConfirmReservationRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> ConfirmReservation([FromBody] FrontDeskConfirmReservationRequest request, CancellationToken ct) => Mutate("lbConfirmReservation", ct, 
         () => _calendar.ConfirmReservationAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("DirectCheckIn"), ValidateAntiForgeryToken]
-    public Task<IActionResult> DirectCheckIn([FromBody] FrontDeskDirectCheckInRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> DirectCheckIn([FromBody] FrontDeskDirectCheckInRequest request, CancellationToken ct) => Mutate("lbCheckIn", ct, 
         () => _calendar.DirectCheckInAsync(SessionValue("hotel"), SessionValue("HotelName"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("PrepareEmail"), ValidateAntiForgeryToken]
@@ -472,6 +489,7 @@ ORDER BY category_name,plan_name,plan_id;", cn))
     {
         if (!HasSession())
             return Unauthorized(new { ok = false, message = "Your login session has expired." });
+        if (!await AllowsCalendarAction("payEmailWrap", ct)) return StatusCode(403, new { ok = false, message = "Calendar permission is required." });
 
         if (!ModelState.IsValid)
             return BadRequest(new { ok = false, message = "Please check the entered values." });
@@ -552,20 +570,74 @@ ORDER BY category_name,plan_name,plan_id;", cn))
     }
 
     [HttpPost("SendEmail"), ValidateAntiForgeryToken]
-    public Task<IActionResult> SendEmail([FromBody] FrontDeskEmailSendRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> SendEmail([FromBody] FrontDeskEmailSendRequest request, CancellationToken ct) => Mutate("payEmailWrap", ct, 
         () => _calendar.SendEmailAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("NoShow"), ValidateAntiForgeryToken]
-    public Task<IActionResult> NoShow([FromBody] FrontDeskNoShowRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> NoShow([FromBody] FrontDeskNoShowRequest request, CancellationToken ct) => Mutate("NoShow", ct, 
         () => _calendar.NoShowAsync(SessionValue("hotel"), SessionValue("HotelName"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
     [HttpPost("CancelReservation"), ValidateAntiForgeryToken]
-    public Task<IActionResult> CancelReservation([FromBody] FrontDeskCancelReservationRequest request, CancellationToken ct) => Mutate(
+    public Task<IActionResult> CancelReservation([FromBody] FrontDeskCancelReservationRequest request, CancellationToken ct) => Mutate("cancelWrap", ct, 
         () => _calendar.CancelReservationAsync(SessionValue("hotel"), SessionValue("HotelName"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
 
-    private async Task<IActionResult> Mutate(Func<Task<FrontDeskOperationResult>> action)
+    private async Task<bool> AllowsCalendarAction(string action, CancellationToken ct)
+    {
+        var scope = await FrontDeskCalendarActionScope.LoadAsync(_connectionString, SessionValue("hotel"), SessionValue("UserId"), ct);
+        return scope.Allows(action);
+    }
+
+    private async Task<IActionResult> CalendarCheckInAction(string permission, CancellationToken ct, Func<Task<CheckInOperationResult>> action, string? additionalPermission = null)
     {
         if (!HasSession()) return Unauthorized(new { ok = false, message = "Your login session has expired." });
+        var scope = await FrontDeskCalendarActionScope.LoadAsync(_connectionString, SessionValue("hotel"), SessionValue("UserId"), ct);
+        if (!scope.Allows(permission) || (additionalPermission != null && !scope.Allows(additionalPermission)))
+            return StatusCode(403, new { ok = false, message = "Calendar permission is required." });
+        if (!ModelState.IsValid) return BadRequest(new { ok = false, message = "Please check the entered values." });
+        try
+        {
+            var result = await action();
+            return Json(new { ok = result.Success, message = result.Message, regId = result.RegId, id = result.Id, redirectUrl = result.RedirectUrl, data = result.Data });
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "Calendar payment/booking action failed.");
+            return StatusCode(500, new { ok = false, message = "The calendar action could not be completed." });
+        }
+    }
+
+    [HttpPost("RecordPayment"), ValidateAntiForgeryToken]
+    public Task<IActionResult> RecordPayment([FromBody] RecordCheckInPaymentRequest request, CancellationToken ct) =>
+        CalendarCheckInAction("ManualPayment", ct, () => _checkIn.RecordPaymentAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct), additionalPermission: "RecordPayment");
+
+    [HttpPost("UndoCheckIn"), ValidateAntiForgeryToken]
+    public Task<IActionResult> UndoCheckIn([FromBody] CheckInController.RegRequest request, CancellationToken ct) =>
+        CalendarCheckInAction("lbUndoCheckin", ct, () => _checkIn.UndoCheckInAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request.RegId, request.PaymentId, ct));
+
+    [HttpPost("UpdateChargeGuestName"), ValidateAntiForgeryToken]
+    public Task<IActionResult> UpdateChargeGuestName([FromBody] UpdateChargeGuestNameRequest request, CancellationToken ct) =>
+        CalendarCheckInAction("EditGuestName", ct, () => _checkIn.UpdateChargeGuestNameAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
+
+    [HttpPost("CheckOut"), ValidateAntiForgeryToken]
+    public Task<IActionResult> CheckOut([FromBody] CheckOutRequest request, CancellationToken ct) =>
+        CalendarCheckInAction("CheckOut", ct, () => _checkIn.CheckOutAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
+
+    [HttpPost("AddPastPayment"), ValidateAntiForgeryToken]
+    public Task<IActionResult> AddPastPayment([FromBody] AddPastPaymentRequest request, CancellationToken ct) =>
+        CalendarCheckInAction("AddPastPayment", ct, () => _checkIn.AddPastPaymentAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
+
+    [HttpPost("AdjustRecordedPayment"), ValidateAntiForgeryToken]
+    public Task<IActionResult> AdjustRecordedPayment([FromBody] AdjustRecordedPaymentRequest request, CancellationToken ct) =>
+        CalendarCheckInAction("AdjustPayment", ct, () => _checkIn.AdjustRecordedPaymentAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
+
+    [HttpPost("RefundPayment"), ValidateAntiForgeryToken]
+    public Task<IActionResult> RefundPayment([FromBody] RefundPaymentRequest request, CancellationToken ct) =>
+        CalendarCheckInAction("Refund", ct, () => _checkIn.RefundPaymentAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
+
+    private async Task<IActionResult> Mutate(string? permission, CancellationToken ct, Func<Task<FrontDeskOperationResult>> action)
+    {
+        if (!HasSession()) return Unauthorized(new { ok = false, message = "Your login session has expired." });
+        if (permission != null && !await AllowsCalendarAction(permission, ct)) return StatusCode(403, new { ok = false, message = "Calendar permission is required." });
         if (!ModelState.IsValid) return BadRequest(new { ok = false, message = "Please check the entered values." });
         try
         {
@@ -587,6 +659,7 @@ ORDER BY category_name,plan_name,plan_id;", cn))
     {
         if (!HasSession() || string.IsNullOrWhiteSpace(SessionValue("UserId")))
             return Unauthorized(new { message = "Your PMS session has expired." });
+        if (!await AllowsCalendarAction("btnResturentclick", ct)) return StatusCode(403, new { ok = false, message = "Calendar permission is required." });
         if (SessionValue("Role").Contains("Council", StringComparison.OrdinalIgnoreCase))
             return Forbid();
         var regId = request?.RegId?.Trim() ?? "";

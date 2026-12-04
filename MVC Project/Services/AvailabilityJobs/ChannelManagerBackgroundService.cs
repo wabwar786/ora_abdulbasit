@@ -211,7 +211,7 @@ WHERE hotel_id = @hotel_id
 
                         const string councilQuery = @"
 SELECT
-    rt.category_id AS localCategoryId,
+    COALESCE(NULLIF(rt.category_id, ''), rt.localcategoryid) AS localCategoryId,
     d.[date] AS [date],
     COUNT(DISTINCT ura.RoomNo) AS CouncilRooms
 FROM dbo.UserRoomAccess ura
@@ -220,12 +220,15 @@ JOIN dbo.RoomsTB rt
     AND rt.Hotel_id = ura.HotelId
 JOIN dbo.AvailabilityTB d
      ON d.hotel_id = rt.Hotel_id
-    AND d.category_id = rt.category_id
+    AND d.category_id = COALESCE(NULLIF(rt.category_id, ''), rt.localcategoryid)
 WHERE ura.HotelId = @hotelid
   AND ura.FromDate <= d.[date]
+AND ura.AllowChannexInventory = 0
   AND ura.ToDate >= d.[date]
   AND d.[date] BETWEEN @start AND @end
-GROUP BY rt.category_id, d.[date];";
+GROUP BY
+    COALESCE(NULLIF(rt.category_id, ''), rt.localcategoryid),
+    d.[date];";
 
                         using (SqlCommand cmd =
                                new SqlCommand(

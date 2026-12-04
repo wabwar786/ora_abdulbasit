@@ -87,6 +87,11 @@ public sealed class CreateReservationService :  ICreateReservationService
         // Use the exact WebForms room-category source (create_room/localcategoryid) rather than
         // a broader shared lookup, so downstream rate/occupancy queries receive the same key.
         model.Categories = (await LoadRoomCategoriesAsync(cn, hotelId, ct)).ToList();
+        if (model.IsCouncil)
+        {
+            var allowed = await CouncilRoomAccess.LoadAsync(cn, null, hotelId, userId, ct, categories: true);
+            model.Categories = model.Categories.Where(x => allowed.Contains(x.Text)).ToList();
+        }
 
         // Re-read the Reservation.aspx tax/permission settings directly so the MVC page follows
         // the legacy Reservation page exactly (VAT vs GST, Bed Tax visibility, and action permissions).
@@ -173,8 +178,8 @@ ORDER BY cp.planname;";
         string categoryId,
         DateTime arrival,
         DateTime departure,
-        CancellationToken ct = default)
-        => _checkIn.GetRoomsAsync(hotelId, userId, categoryId, arrival, departure, null, ct);
+        CancellationToken ct = default, bool isCouncil = false)
+        => _checkIn.GetRoomsAsync(hotelId, userId, categoryId, arrival, departure, null, ct, isCouncil);
 
     public async Task<RoomOccupancyLimitsResult> GetOccupancyLimitsAsync(
         string hotelId,
@@ -379,6 +384,12 @@ VALUES(@source,@hotel,@user,@system,@ip);", cn))
         await using var cn = new SqlConnection(_connectionString);
         await cn.OpenAsync(ct);
         var settings = await LoadReservationSettingsAsync(cn, hotelId, userId, ct);
+        if (role.Equals("Council", StringComparison.OrdinalIgnoreCase))
+        {
+            var allowed = await CouncilRoomAccess.LoadAsync(cn, null, hotelId, userId, ct, categories: true);
+            var selectedCategory = await ResolveCategoryNameAsync(cn, null, hotelId, request.CategoryId, ct);
+            if (!allowed.Contains(selectedCategory)) return FailQuote("You do not have access to the selected room category.");
+        }
 
         decimal oneRoomRate;
         int stayCount;
@@ -549,6 +560,9 @@ VALUES(@source,@hotel,@user,@system,@ip);", cn))
 
             // Re-check room capacity and physical room availability inside the transaction.
             var selectedAssignments = new List<(string RoomNo, DateTime Arrival, DateTime Departure)>();
+            var isCouncil = role.Equals("Council", StringComparison.OrdinalIgnoreCase);
+            var councilRooms = isCouncil ? await CouncilRoomAccess.LoadAsync(cn, tx, hotelId, userId, ct) : null;
+            var councilCategories = isCouncil ? await CouncilRoomAccess.LoadAsync(cn, tx, hotelId, userId, ct, categories: true) : null;
             foreach (var room in validatedRooms)
             {
                 var occupancy = await GetOccupancyLimitsAsync(cn, tx, hotelId, room.CategoryId, ct);
@@ -559,12 +573,16 @@ VALUES(@source,@hotel,@user,@system,@ip);", cn))
                         $"Adults {room.Adults}/{occupancy.Adults}, Children {room.Children}/{occupancy.Children}, Infants {room.Infants}/{occupancy.Infants}.");
                 }
 
+                if (councilCategories != null && !councilCategories.Contains(room.CategoryName))
+                    return await RollbackFail(tx, $"You do not have access to {room.CategoryName}.");
                 room.AssignedRooms.Clear();
                 if (request.ShuffleType.Equals("Manual", StringComparison.OrdinalIgnoreCase))
                 {
                     var requestedRoom = (room.RoomNo ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? string.Empty;
                     if (requestedRoom.Length == 0)
                         return await RollbackFail(tx, $"Select a room number for {room.CategoryName}.");
+                    if (councilRooms != null && !councilRooms.Contains(requestedRoom))
+                        return await RollbackFail(tx, $"Room {requestedRoom} is not assigned to your council account.");
                     if (selectedAssignments.Any(x =>
                         x.RoomNo.Equals(requestedRoom, StringComparison.OrdinalIgnoreCase) &&
                         x.Arrival < room.DepartureDate && room.ArrivalDate < x.Departure))
@@ -583,7 +601,7 @@ VALUES(@source,@hotel,@user,@system,@ip);", cn))
                         .Where(x => x.Arrival < room.DepartureDate && room.ArrivalDate < x.Departure)
                         .Select(x => x.RoomNo)
                         .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                    var available = await GetAvailableRoomsAsync(cn, tx, hotelId, room.CategoryName, room.ArrivalDate, room.DepartureDate, room.Count, excluded, ct);
+                    var available = await GetAvailableRoomsAsync(cn, tx, hotelId, room.CategoryName, room.ArrivalDate, room.DepartureDate, room.Count, excluded, ct, isCouncil ? userId : null);
                     room.AssignedRooms.AddRange(available);
                     foreach (var assigned in available)
                         selectedAssignments.Add((assigned, room.ArrivalDate, room.DepartureDate));
@@ -1088,9 +1106,9 @@ SELECT CASE WHEN EXISTS
 
     private async Task<List<string>> GetAvailableRoomsAsync(
         SqlConnection cn, SqlTransaction tx, string hotelId, string categoryName,
-        DateTime arrival, DateTime departure, int needed, IReadOnlySet<string> excluded, CancellationToken ct)
+        DateTime arrival, DateTime departure, int needed, IReadOnlySet<string> excluded, CancellationToken ct, string? councilUserId)
     {
-        const string sql = @"
+        var sql = @"
 ;WITH cand AS
 (
  SELECT DISTINCT LTRIM(RTRIM(rt.room_no)) AS room_no
@@ -1124,6 +1142,11 @@ WHERE NOT EXISTS
             TRY_CONVERT(date,NULLIF(p.DepartureDate,''),23),TRY_CONVERT(date,NULLIF(p.DepartureDate,''),110),TRY_CONVERT(date,p.DepartureDate))
 )
 ORDER BY TRY_CONVERT(int,c.room_no),c.room_no;";
+        if (councilUserId != null)
+            sql = sql.Replace("AND rb.BlockID IS NULL", @"AND rb.BlockID IS NULL
+   AND UPPER(LTRIM(RTRIM(ISNULL(rt.room_no,''))))<>'UNASSIGNED'
+   AND EXISTS (SELECT 1 FROM dbo.UserRoomAccess ura WHERE ura.HotelId=rt.Hotel_id
+               AND ura.RoomNo=rt.room_no AND CONVERT(varchar(100),ura.UserId)=@councilUser)");
         var list = new List<string>();
         await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
@@ -1131,6 +1154,7 @@ ORDER BY TRY_CONVERT(int,c.room_no),c.room_no;";
         cmd.Parameters.Add("@arr", SqlDbType.Date).Value = arrival.Date;
         cmd.Parameters.Add("@hotelToday", SqlDbType.Date).Value = _hotelClock.GetHotelToday(hotelId);
         cmd.Parameters.Add("@dep", SqlDbType.Date).Value = departure.Date;
+        if (councilUserId != null) cmd.Parameters.Add("@councilUser", SqlDbType.VarChar, 100).Value = councilUserId;
         cmd.Parameters.Add("@need", SqlDbType.Int).Value = Math.Max(1, needed + (excluded?.Count ?? 0));
         await using var rd = await cmd.ExecuteReaderAsync(ct);
         while (await rd.ReadAsync(ct))
@@ -1195,7 +1219,79 @@ FROM dbo.taxes WHERE CONVERT(varchar(50),hotel_id)=@hotel;", cn);
         settings.HasProvisional = permission.HasAny("divprovisional", "ProvisionalReservation", "Provisional");
         settings.HasRoomShuffle = permission.HasAny("roomShuffleBlock", "RoomShuffle");
         settings.HasReservationType = permission.HasAny("reservationTypeBlock", "ReservationType");
+
+        // Only the four non-tax Create Reservation actions use the new staff policy.
+        // Hotel accounts and main accounts keep the legacy settings above. GST/VAT
+        // and Bed Tax continue to use the original lookup for every account.
+        var staffActions = await LoadStaffReservationActionsAsync(cn, hotelId, userId, ct);
+        if (staffActions != null)
+        {
+            settings.HasDiscount = staffActions.TryGetValue("discountblock", out var discount) && discount;
+            settings.HasProvisional = staffActions.TryGetValue("divprovisional", out var provisional) && provisional;
+            settings.HasRoomShuffle = staffActions.TryGetValue("roomShuffleBlock", out var shuffle) && shuffle;
+            settings.HasReservationType = staffActions.TryGetValue("ReservationMode", out var mode) && mode;
+        }
         return settings;
+    }
+
+    // Null means a confirmed legacy hotel/main account; an empty dictionary means
+    // deny all four actions. Do not use the selected hotel as the account's origin.
+    private async Task<Dictionary<string, bool>?> LoadStaffReservationActionsAsync(
+        SqlConnection cn, string hotelId, string userId, CancellationToken ct)
+    {
+        var actions = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(hotelId) || string.IsNullOrWhiteSpace(userId)) return actions;
+        try
+        {
+            await using (var account = new SqlCommand(@"
+SELECT TOP (1) CONVERT(varchar(100),hotel_id), LOWER(LTRIM(RTRIM(ISNULL(role,''))))
+FROM dbo.Hms_accounts
+WHERE CONVERT(varchar(100),user_id)=@user
+ORDER BY CASE WHEN CONVERT(varchar(100),hotel_id)='-1' THEN 0
+              WHEN CONVERT(varchar(100),hotel_id)=@hotel THEN 1 ELSE 2 END;", cn))
+            {
+                account.Parameters.Add("@user", SqlDbType.VarChar, 100).Value = userId;
+                account.Parameters.Add("@hotel", SqlDbType.VarChar, 100).Value = hotelId;
+                await using var rd = await account.ExecuteReaderAsync(ct);
+                if (!await rd.ReadAsync(ct)) return actions;
+                if (Convert.ToString(rd.GetValue(0)) == "-1" || Convert.ToString(rd.GetValue(1)) == "hotel")
+                    return null;
+            }
+
+            // Menu 821 is ExtendedReservation / New Reservation in PageActionsTB.
+            // No hotel-wide or -1 permission fallback for a hotel-created user.
+            await using var cmd = new SqlCommand(@"
+SELECT pa.action_name, ISNULL(p.is_allowed,0) AS allowed
+FROM dbo.PageActionsTB pa
+OUTER APPLY
+(
+ SELECT TOP (1) u.is_allowed
+ FROM dbo.UserActionPermissionsTB u
+ WHERE u.menuid=pa.menuid AND u.action_id=pa.action_id
+   AND CONVERT(varchar(100),u.user_id)=@user
+   AND CONVERT(varchar(100),u.hotel_id)=@hotel
+   AND LOWER(LTRIM(RTRIM(ISNULL(u.permission_for,''))))<>'hotel'
+   AND ISNULL(u.is_active,0)=1
+ ORDER BY ISNULL(u.updated_date,u.created_date) DESC, u.permission_id DESC
+) p
+WHERE pa.menuid=821 AND ISNULL(pa.is_active,0)=1;", cn);
+            cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 100).Value = hotelId;
+            cmd.Parameters.Add("@user", SqlDbType.VarChar, 100).Value = userId;
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                var name = Convert.ToString(reader.GetValue(0))?.Trim() ?? string.Empty;
+                if (name.Length == 0) continue;
+                var allowed = SafeBool(reader.GetValue(1));
+                actions[name] = allowed && (!actions.TryGetValue(name, out var prior) || prior);
+            }
+            return actions;
+        }
+        catch (SqlException ex)
+        {
+            _logger.LogWarning(ex, "Create Reservation staff permissions could not be loaded; restricted actions denied.");
+            return new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        }
     }
 
     private async Task<PermissionState> LoadReservationPermissionsAsync(

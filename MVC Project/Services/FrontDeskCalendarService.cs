@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using System.Globalization;
 using System.Net;
 using System.Net.Mail;
@@ -402,6 +402,14 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
         }
 
         var permissions = await GetPermissionsAsync(hotelId, userId, role, ct);
+        // Staff calendar refresh must carry effective payment availability, not just
+        // raw action grants. Keep legacy account payload behaviour unchanged.
+        if (permissions.StaffOnly)
+        {
+            var paymentCapabilities = await GetPaymentCapabilitiesAsync(hotelId, ct);
+            permissions.CanOnlineCardPayment &= paymentCapabilities.StripeConfigured;
+            permissions.CanPdqPayment &= paymentCapabilities.StripeConfigured || paymentCapabilities.CloverConfigured;
+        }
 
         if (await rd.NextResultAsync(ct))
         {
@@ -582,6 +590,21 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
                     CanResize = false
                 });
             }
+        }
+
+        // Council rooms are already restricted by UserRoomAccess in the SQL above.
+        // Filter after the master-only fallback so it cannot reintroduce empty categories.
+        if (isCouncil)
+        {
+            var visibleCategoryIds = rooms
+                .Where(r => !string.IsNullOrWhiteSpace(r.RoomNo) && !r.RoomNo.Equals("UNASSIGNED", StringComparison.OrdinalIgnoreCase))
+                .Select(r => r.CategoryId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            categories.RemoveAll(c => !visibleCategoryIds.Contains(c.Id));
+            var visibleRoomNos = rooms.Select(r => r.RoomNo).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            bookings.RemoveAll(b => !visibleCategoryIds.Contains(b.CategoryId) ||
+                (!string.IsNullOrWhiteSpace(b.RoomNo) && !visibleRoomNos.Contains(b.RoomNo)));
+            blocks.RemoveAll(b => !visibleCategoryIds.Contains(b.CategoryId) || !visibleRoomNos.Contains(b.RoomNo));
         }
 
         // Match the legacy WebForms calendar indicators without putting either
@@ -982,6 +1005,16 @@ WHERE hotel_id=@hotel AND reg_id=@reg AND ID=@id
             roomNo = Convert.ToString(await cmd.ExecuteScalarAsync(ct)) ?? string.Empty;
             if (!await HasOtherRoomSegmentAsync(cn, null, hotelId, regId, paymentId, roomNo, ct))
                 return FrontDeskOperationResult.Fail("Delete Room is available only when this reservation has a separate date entry for the same room.");
+        }
+        var scope = await FrontDeskCalendarActionScope.LoadAsync(_connectionString, hotelId, userId, ct);
+        if (!scope.IsLegacyAccount)
+        {
+            var booking = await GetBookingDetailsAsync(hotelId, regId, paymentId, ct);
+            if (booking == null) return FrontDeskOperationResult.Fail("Booking not found.");
+            var status = (booking.Status ?? "").Replace(" ", "").Replace("-", "").ToLowerInvariant();
+            var key = IsCheckedOutStatus(booking.Status) ? "DeleteAfterCheckOut" :
+                (status == "checkin" || status == "checkedin" || status == "inhouse" || status == "o") ? "DeleteAfterCheckIn" : "DeleteRoom";
+            if (!scope.Allows(key)) return FrontDeskOperationResult.Fail("Delete room permission is required.");
         }
         // Use the existing transaction, reservation audit, permissions and charge totals.
         var result = await _checkInService.DeleteChargeAsync(
@@ -1443,7 +1476,7 @@ WHERE hotel_id=@hotel AND reg_id=@reg AND ID=@id AND LTRIM(RTRIM(ISNULL(descr,''
     // This route is shared by the daily calendar and Check-In's double-click cell editor.
     public async Task<FrontDeskOperationResult> UpdateRoomOccupancyAsync(
         string hotelId, string userId, string userName, string ip,
-        FrontDeskRoomOccupancyRequest request, CancellationToken ct = default)
+        FrontDeskRoomOccupancyRequest request, CancellationToken ct = default, bool calendarOnly = false)
     {
         if (request == null || string.IsNullOrWhiteSpace(request.RegId) || request.PaymentId <= 0 ||
             request.Adults < 0 || request.Children < 0 || request.Infants < 0 ||
@@ -1451,8 +1484,8 @@ WHERE hotel_id=@hotel AND reg_id=@reg AND ID=@id AND LTRIM(RTRIM(ISNULL(descr,''
             request.Adults + request.Children + request.Infants == 0)
             return FrontDeskOperationResult.Fail("Enter valid room guest counts (at least one guest).");
         var regId = NormalizeRegId(request.RegId);
-        var permitted = await GetPermissionsAsync(hotelId, userId, string.Empty, ct);
-        if (!permitted.CanViewDetails || (!permitted.CanChangeRoom && !permitted.CanDragDrop))
+        var permitted = await GetPermissionsAsync(hotelId, userId, string.Empty, ct, legacyOnly: !calendarOnly);
+        if (permitted.StaffOnly ? !permitted.Actions.GetValueOrDefault("EditGuestCounts") : (!permitted.CanViewDetails || (!permitted.CanChangeRoom && !permitted.CanDragDrop)))
             return FrontDeskOperationResult.Fail("You do not have permission to edit room occupancy.");
         await using var cn = new SqlConnection(_connectionString);
         await cn.OpenAsync(ct);
@@ -4096,12 +4129,34 @@ END;", cn, tx);
             hotelId, hotelName, userId, userName, ip, start.Date, end.Date, categoryId.Trim()));
     }
 
-    private async Task<FrontDeskCalendarPermissions> GetPermissionsAsync(string hotelId, string userId, string role, CancellationToken ct)
+    private async Task<FrontDeskCalendarPermissions> GetPermissionsAsync(string hotelId, string userId, string role, CancellationToken ct, bool legacyOnly = false)
     {
-        var cacheKey = $"fdc:perm:{hotelId}:{userId}:{role}";
-        if (_cache.TryGetValue(cacheKey, out FrontDeskCalendarPermissions? cached) && cached != null) return cached;
-
-        var permissions = new FrontDeskCalendarPermissions();
+        var scope = legacyOnly ? null : await FrontDeskCalendarActionScope.LoadAsync(_connectionString, hotelId, userId, ct);
+        if (scope != null && !scope.IsLegacyAccount)
+        {
+            bool Has(string action) => scope.Allows(action);
+            return new FrontDeskCalendarPermissions
+            {
+                StaffOnly = true, Actions = scope.Actions,
+                CanViewDetails = Has("ReservationViewDetails"),
+                CanDragDrop = Has("ReservationDragDrop"),
+                CanExtendShrink = Has("ReservationExtendShrink"),
+                CanBlockRoom = Has("BlockRoom"),
+                CanMarkRoomClean = Has("RoomClean"),
+                CanChangeRoom = Has("ReservationDragDrop"),
+                CanOnlineCardPayment = Has("vcPayment"),
+                CanPdqPayment = Has("pdqPayment"),
+                CanManualPayment = Has("ManualPayment"),
+                CanRefund = Has("Refund"),
+                CanAddPastPayment = Has("AddPastPayment"),
+                CanAdjustPayment = Has("AdjustPayment"),
+                CanDeleteReservation = Has("DeleteRoom"),
+                CanDeleteAfterCheckIn = Has("DeleteAfterCheckIn"),
+                CanDeleteAfterCheckOut = Has("DeleteAfterCheckOut")
+            };
+        }
+        // Original hotel/main-account rules, including legacy financial permissions.
+        var permissions = new FrontDeskCalendarPermissions { StaffOnly = false, CanManualPayment = true };
         var hasLegacyManagerRole = role.Equals("hotel", StringComparison.OrdinalIgnoreCase)
             || role.Equals("manager", StringComparison.OrdinalIgnoreCase);
         if (hasLegacyManagerRole)
@@ -4179,7 +4234,6 @@ GROUP BY pa.action_id,pa.action_name;", cn);
             permissions.CanAdjustPayment = false;
             _logger.Debug(ex, "Financial action permission check failed; actions denied.");
         }
-        _cache.Set(cacheKey, permissions, TimeSpan.FromSeconds(60));
         return permissions;
     }
 

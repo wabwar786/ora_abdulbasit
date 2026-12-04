@@ -254,13 +254,51 @@
     els.pdqAction?.scrollIntoView({behavior:'smooth',block:'nearest'});
   }
 
+  // The amount input is shared by manual, Online Card and PDQ flows.
+  // Move it outside the hidden manual section for card-only Calendar users.
+  // Callers that do not pass showManualPayment keep the original layout.
+  function applyManualPaymentVisibility(ctx, manualAllowed){
+    const form=root.querySelector('.orp-payment-form');
+    const amountField=els.amount?.closest('label');
+    let cardAmount=byId('orpCardOnlyAmount');
+    if(form && amountField){
+      if(manualAllowed){
+        if(amountField.parentElement!==form) form.prepend(amountField);
+        if(cardAmount) cardAmount.style.display='none';
+      }else{
+        if(!cardAmount){
+          cardAmount=document.createElement('div');
+          cardAmount.id='orpCardOnlyAmount';
+          cardAmount.className='orp-payment-form';
+          cardAmount.style.margin='0 0 12px';
+          cardAmount.style.gridTemplateColumns='1fr';
+          const options=byId('orpPaymentOptions');
+          (options||form).before(cardAmount);
+        }
+        cardAmount.appendChild(amountField);
+        cardAmount.style.display=(ctx.showOnlineCard===true || ctx.showPdqPayment===true)?'grid':'none';
+      }
+      form.style.display=manualAllowed?'':'none';
+      form.setAttribute('aria-hidden',manualAllowed?'false':'true');
+      const label=amountField.querySelector('span');
+      if(label) label.textContent=manualAllowed?'Amount':'Card payment amount';
+    }
+    [els.method?.closest('label'),els.note?.closest('label'),els.save,root.querySelector('.orp-payment-divider')].forEach(el=>{
+      if(el) el.style.display=manualAllowed?'':'none';
+    });
+    if(!manualAllowed && els.save) els.save.disabled=true;
+  }
+
   async function open(ctx={}){
     current={...ctx};
     const balance=Number(ctx.balance||0);
     els.guest.textContent=[ctx.guestName,ctx.roomNo?`Room ${ctx.roomNo}`:''].filter(Boolean).join(' · ');
     els.balance.textContent=money(balance,ctx.currencySymbol||'£');
     els.amount.value=balance>0?balance.toFixed(2):'0.00';
-    void loadHotelPaymentMethods(ctx.defaultMethod||'Cash');
+    const manualAllowed=ctx.showManualPayment!==false;
+    applyManualPaymentVisibility(ctx, manualAllowed);
+    if(manualAllowed) void loadHotelPaymentMethods(ctx.defaultMethod||'Cash');
+    else { paymentMethodsRequest++; if(els.method){els.method.value='';els.method.disabled=true;} }
     els.note.value='';
     hideOnlineChooser();
     hidePdqChooser();
@@ -278,7 +316,8 @@
     setTimeout(()=>{
       if(preferred==='pdq') els.pdq?.focus();
       else if(preferred==='online') els.online?.focus();
-      else els.amount?.focus();
+      else if(manualAllowed || ctx.showOnlineCard===true || ctx.showPdqPayment===true) els.amount?.focus();
+      else if(isAutoPayEligible(ctx)) els.auto?.focus();
     },0);
     root.dispatchEvent(new CustomEvent('recordpayment:opened',{detail:{...current,preferredMethod:preferred}}));
     if(canManageHolds(ctx)){
@@ -567,6 +606,7 @@
 
   async function manualPayment(){
     if(!current) return;
+    if(current.showManualPayment===false){showToast('Manual Payment permission is required.',true);return;}
     if(els.method.disabled || !els.method.value){showToast('Select a configured payment method.',true);return;}
     const amount=Number(els.amount.value);
     if(!(amount>0)){showToast('Enter a valid amount.',true);els.amount.focus();return;}

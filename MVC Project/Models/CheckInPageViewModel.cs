@@ -24,6 +24,7 @@ public sealed class CheckInPageViewModel
     public string GroupName { get; set; } = string.Empty;
     public bool IsExistingBooking => !string.IsNullOrWhiteSpace(ReservationId);
     public bool IsMonthWise { get; set; }
+    public bool IsCouncil { get; set; }
     public bool CanEditDates { get; set; } = true;
     public bool CanUpdateGuest { get; set; } = true;
     // Explicit Edit Details After Checkout + Update Guest Info permissions for checked-out bookings.

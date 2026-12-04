@@ -56,6 +56,30 @@
     .map(a => [a.name.substring(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase()), a.value]));
 
   const token = document.querySelector('#fdcAntiForgery input[name="__RequestVerificationToken"]')?.value || '';
+
+  function calendarAllows(key, booking=null){
+    if(cfg.staffOnly!=='1') return true;
+    let rights={}; try{rights=JSON.parse(cfg.calendarActions||'{}');}catch{}
+    const has=name=>Object.entries(rights).some(([k,v])=>k.toLowerCase()===name.toLowerCase() && v===true);
+    // The menu action is independent of the permissions for payment methods.
+    if(key==='payment') return has('RecordPayment');
+    if(key==='delete-room-segment') return isCheckedOutStatus(booking?.status||'')?has('DeleteAfterCheckOut'):isCheckedInStatus(booking?.status||'')?has('DeleteAfterCheckIn'):has('DeleteRoom');
+    if(key==='edit') return isCheckedInStatus(booking?.status||'')?has('lbEditCheckin'):has('lbEditReservation');
+    const names={
+      'checkin':'lbCheckIn','checkin-now':'lbCheckIn','edit-unassigned':'lbEditReservation',
+      'guest-name':'EditGuestName','guest-counts':'EditGuestCounts','undo':'lbUndoCheckin',
+      'note':'lbNotebookReservation','security':'RoomSecurity','security-settle':'RoomSecurity',
+      'history':'GuestHistory','invoice':'lbInvoiceReservation','detail-invoice':'lbViewPaymentInvoice',
+      'confirm':'lbConfirmReservation','cancel':'cancelWrap','no-show':'NoShow',
+      'registration-card':'RegistrationCard','sendpaylink':'payEmailWrap','restaurant':'btnResturentclick',
+      'unassign':'ReservationDragDrop','assign':'ReservationDragDrop',
+      'checkout':'CheckOut','new-reservation':'NewReservation','reserve':'NewReservation','block':'BlockRoom',
+      'clean':'RoomClean','view':'ReservationViewDetails','past-payment':'AddPastPayment',
+      'cardpayment':'vcPayment','pdqpayment':'pdqPayment','copy-reg':'ReservationViewDetails'
+    };
+    return !!names[key] && has(names[key]);
+  }
+
   const state = {
     start: dateOnly(cfg.start) || dateOnly(cfg.hotelToday) || todayLocal(),
     days: Math.max(7, Math.min(45, Number(cfg.viewDays || 20))),
@@ -209,6 +233,17 @@
       url.searchParams.set('days', state.days);
       const json = await api(url.toString(), {signal:state.request.signal});
       state.payload = json.data;
+      const fresh=state.payload?.permissions;
+      if(fresh){
+        cfg.staffOnly=fresh.staffOnly?'1':'0';
+        cfg.calendarActions=JSON.stringify(fresh.actions||{});
+        cfg.canManualPayment=fresh.canManualPayment?'1':'0';
+        cfg.canRefund=fresh.canRefund?'1':'0'; cfg.canAddPastPayment=fresh.canAddPastPayment?'1':'0'; cfg.canAdjustPayment=fresh.canAdjustPayment?'1':'0';
+        if(fresh.staffOnly){
+          cfg.canOnlineCard=fresh.canOnlineCardPayment===true?'1':'0';
+          cfg.canPdqPayment=fresh.canPdqPayment===true?'1':'0';
+        }
+      }
       // Room status can change after a calendar reload. Never reuse old choices.
       assignmentOptionsCache.clear();
       state.start = dateOnly(json.data.startDate) || start;
@@ -431,6 +466,7 @@
       ${cell.classList.contains('has-dirty')?'<button type="button" class="fdc-action-card" data-action="clean"><span class="fdc-action-card-icon">✓</span><span><b>Mark Clean</b><small>Set this room back to available.</small></span></button>':''}
     </div>`;
     openModal('Room Action',body,'<button type="button" class="fdc-btn fdc-btn-secondary" data-close-modal>Close</button>','fdc-professional-mode fdc-room-action-mode');
+    modalBody.querySelectorAll('[data-action]').forEach(el=>{if(!calendarAllows(el.dataset.action)) el.remove();});
     modalBody.querySelector('[data-action="new-reservation"]')?.addEventListener('click',e=>{
       setButtonBusy(e.currentTarget,true,'Opening…');
       const u=new URL(cfg.reservationUrl,location.origin); if(!isUnassigned)u.searchParams.set('RN',room);u.searchParams.set('BT',cname);u.searchParams.set('FD',date);u.searchParams.set('NT','1');location.href=u;
@@ -503,6 +539,7 @@
   }
 
   async function openDetails(item){
+    if(!calendarAllows("view",item)) return showToast("View Reservation Details permission is required.",true);
     if(!item?.regId) return;
     closeContext();
     drawer.classList.add('open');
@@ -521,7 +558,7 @@
       // A hold lookup must never stop reservation details from opening.
       // If it fails, keep the normal drawer working and show no hold panel.
       let holds=[];
-      try{holds=await fetchReservationHolds(d.regId||item.regId);}catch(_){holds=[];}
+      try{if(cfg.staffOnly!=="1" || cfg.canOnlineCard==="1" || cfg.canPdqPayment==="1") holds=await fetchReservationHolds(d.regId||item.regId);}catch(_){holds=[];}
       state.currentHolds=holds;
 
       $('fdcAvatar').textContent=initials(d.guestName);
@@ -532,7 +569,7 @@
       $('fdcDrawerSub').textContent=`Room ${d.roomNo||'Unassigned'} · ${checked?'CHECK IN':closed?'CHECKED OUT':'RESERVATION'}`;
       drawerBody.innerHTML=detailsHtml(d,holds);
       if(drawerPay){
-        drawerPay.innerHTML=Number(d.balance||0)>0.005
+        drawerPay.innerHTML=calendarAllows("payment",d) && Number(d.balance||0)>0.005
           ? `<button type="button" class="fdc-pay-now" data-drawer-action="payment">Pay Now · ${money(d.balance)}</button>`
           : '';
       }
@@ -571,7 +608,7 @@
     const holdPanel=paymentHoldsHtml(holds);
     const securityPanel=roomSecurity>0.005?`<div class="fdc-security-summary">
       <div class="fdc-security-summary-copy"><span>Refundable Security</span><strong>${money(roomSecurity)}</strong><small>Room security is held separately from the stay balance.</small></div>
-      <button type="button" data-drawer-action="security-settle">Manage Security</button>
+      ${calendarAllows("security-settle",d)?'<button type="button" data-drawer-action="security-settle">Manage Security</button>':''}
     </div>`:'';
 
     return `${securityPanel}<div class="fdc-panel"><h4>Booking information</h4>
@@ -781,7 +818,7 @@
         showToast('Enter whole-number guest counts with at least one guest.',true);return;
       }
       try{
-        await mutate('/Calendar/UpdateRoomOccupancy',{regId:d.regId,paymentId:Number(d.paymentId),adults,children,infants},'Saving guest counts…',save);
+        await mutate(cfg.updateOccupancyUrl||'/Calendar/CalendarUpdateRoomOccupancy',{regId:d.regId,paymentId:Number(d.paymentId),adults,children,infants},'Saving guest counts…',save);
         closeModal();await loadCalendar(state.start,true);
         await openDetails({regId:d.regId,paymentId:d.paymentId,guestName:d.guestName,roomNo:d.roomNo});
       }catch{}
@@ -827,7 +864,7 @@
     const canNoShow=!checked && !closed && !provisional && arrival && arrival<state.hotelToday;
     const actions=[];
     const trailing=[];
-    const action=(icon,label,key,tone='')=>`<button class="fdc-drawer-action ${tone}" type="button" data-drawer-action="${key}"><span class="fdc-action-icon">${icon}</span><span class="fdc-action-text">${label}</span></button>`;
+    const action=(icon,label,key,tone='')=>!calendarAllows(key,d)?'':`<button class="fdc-drawer-action ${tone}" type="button" data-drawer-action="${key}"><span class="fdc-action-icon">${icon}</span><span class="fdc-action-text">${label}</span></button>`;
     if(checked){
       if(cfg.restaurantEnabled==='1' && !/council/i.test(cfg.role||'') && d.regId && d.roomNo && String(d.roomNo).toUpperCase()!=='UNASSIGNED') actions.push(action('▣','Restaurant','restaurant'));
       actions.push(action('✎','Edit','edit'));
@@ -935,6 +972,7 @@
 
   async function drawerAction(action,button=null){
     const d=state.currentDetails;if(!d)return;
+    if(!calendarAllows(action,d)) return showToast("Calendar permission is required.",true);
     if(action==='restaurant'){ openRestaurantForGuest(d); return; }
     if(action==='checkin-now'){ await directCheckIn(d,button); return; }
     if(action==='edit'){
@@ -1312,6 +1350,9 @@ ${tag}`:tag;
   }
 
   function openPayment(d,button=null,options={}){
+    if(!calendarAllows("payment",d)) return showToast("Payment permission is required.",true);
+    if(cfg.staffOnly==='1' && cfg.canManualPayment!=='1' && cfg.canOnlineCard!=='1' && cfg.canPdqPayment!=='1')
+      return showToast("No permitted payment method is available for this property.",true);
     if(!window.RecordPayment || typeof window.RecordPayment.open!=='function'){
       showToast('Record Payment component is not loaded.',true);
       return;
@@ -1332,7 +1373,8 @@ ${tag}`:tag;
       departure:d.departure||'',
       source:d.source||'NR',
       status:d.status||'',
-      showAutoPay:d.showAutoPay===true,
+      showAutoPay:d.showAutoPay===true && (cfg.staffOnly!=="1" || cfg.canOnlineCard==="1"),
+      showManualPayment:cfg.canManualPayment==="1",
       isVirtualCard:d.isVirtualCard===true,
       // Online Card / PDQ are property + permission specific, resolved server-side.
       showOnlineCard:cfg.canOnlineCard==='1',
@@ -1340,7 +1382,7 @@ ${tag}`:tag;
       channexBookingId:d.channexBookingId||'',
       focusHolds:options?.focusHolds===true,
       urls:{
-        recordPaymentUrl:cfg.paymentUrl||'/CheckIn/RecordPayment',
+        recordPaymentUrl:cfg.paymentUrl||(cfg.staffOnly==='1'?'/Calendar/RecordPayment':'/CheckIn/RecordPayment'),
         pdqUrl:cfg.pdqUrl||'/TerminalCardPayment.aspx',
       },
       onCompleted:()=>{
@@ -1402,6 +1444,7 @@ ${tag}`:tag;
   }
 
   function openBlockDetails(item){
+    if(!calendarAllows("block")) return showToast("Block Room permission is required.",true);
     const endInclusive=addDays(dateOnly(item.endDate),-1);
     const body=`<div class="fdc-pro-summary">
       <div class="fdc-pro-summary-icon">▣</div>
@@ -1425,6 +1468,7 @@ ${tag}`:tag;
     closeContext(true);state.selectedCell?.classList.remove('selected');state.selectedCell=cell;cell.classList.add('selected');
     const room=cell.dataset.room, dirty=cell.classList.contains('has-dirty');
     context.innerHTML=`<button data-ctx="reserve">New Reservation</button>${String(room).toUpperCase()!=='UNASSIGNED'?'<button data-ctx="block">Block Room</button>':''}${dirty?'<button data-ctx="clean">Mark Clean</button>':''}`;
+    context.querySelectorAll('[data-ctx]').forEach(el=>{if(!calendarAllows(el.dataset.ctx)) el.remove();});
     context.style.left=`${Math.min(x,innerWidth-225)}px`;context.style.top=`${Math.min(y,innerHeight-150)}px`;context.classList.add('open');
   }
 
@@ -1444,16 +1488,18 @@ ${tag}`:tag;
 
   function openBookingContext(item,x,y){
     if(!item?.regId) return;
+    const standalone=['assign','edit-unassigned','copy-reg','registration-card','history','checkin','confirm','no-show','undo','unassign'];
+    const allowedMenuItem=(icon,label,key,tone='')=>calendarAllows(key,item)&&(standalone.includes(key)||calendarAllows('view',item))?bookingMenuItem(icon,label,key,tone):'';
     if(item.isMissingRoomRent){
       closeContext(true);
       context.classList.add('booking-menu');
       context.dataset.booking=JSON.stringify(item);
       context.innerHTML=`<div class="fdc-booking-menu-head"><div class="fdc-booking-menu-guest"><b>${esc(item.guestName||item.regId)}</b><small>${esc(item.categoryName||'Unknown')} · Unassigned</small></div></div>
         <div class="fdc-booking-menu-body"><div class="fdc-booking-menu-actions">
-          ${item.canDrag?bookingMenuItem('⇥','Assign room / change category','assign','primary-action'):''}
-          ${bookingMenuItem('✎','Edit Reservation','edit-unassigned')}
-          ${bookingMenuItem('▣','Registration Card','registration-card')}
-          ${bookingMenuItem('⧉','Copy reservation ID','copy-reg')}
+          ${item.canDrag?allowedMenuItem('⇥','Assign room / change category','assign','primary-action'):''}
+          ${allowedMenuItem('✎','Edit Reservation','edit-unassigned')}
+          ${allowedMenuItem('▣','Registration Card','registration-card')}
+          ${allowedMenuItem('⧉','Copy reservation ID','copy-reg')}
         </div></div>`;
       showContextAt(x,y);
       return;
@@ -1472,63 +1518,63 @@ ${tag}`:tag;
     const terminal=[];
 
     if(checked){
-      if(cfg.restaurantEnabled==='1' && !/council/i.test(cfg.role||'') && item.regId && item.roomNo && String(item.roomNo).toUpperCase()!=='UNASSIGNED') actions.push(bookingMenuItem('▣','Restaurant','restaurant'));
-      actions.push(bookingMenuItem('✎','Edit','edit'));
-      actions.push(bookingMenuItem('Aa','Edit Guest Name','guest-name'));
-      actions.push(bookingMenuItem('♙','Edit Guest Counts','guest-counts'));
-      actions.push(bookingMenuItem('↶','Undo Check-in','undo'));
-      actions.push(bookingMenuItem('▤','Note Book','note'));
-      actions.push(bookingMenuItem('◆','Room Security','security'));
-      actions.push(bookingMenuItem('◷','Guest History','history'));
-      actions.push(bookingMenuItem('▧','Invoice','invoice'));
-      actions.push(bookingMenuItem('▤','Detail Invoice','detail-invoice'));
+      if(cfg.restaurantEnabled==='1' && !/council/i.test(cfg.role||'') && item.regId && item.roomNo && String(item.roomNo).toUpperCase()!=='UNASSIGNED') actions.push(allowedMenuItem('▣','Restaurant','restaurant'));
+      actions.push(allowedMenuItem('✎','Edit','edit'));
+      actions.push(allowedMenuItem('Aa','Edit Guest Name','guest-name'));
+      actions.push(allowedMenuItem('♙','Edit Guest Counts','guest-counts'));
+      actions.push(allowedMenuItem('↶','Undo Check-in','undo'));
+      actions.push(allowedMenuItem('▤','Note Book','note'));
+      actions.push(allowedMenuItem('◆','Room Security','security'));
+      actions.push(allowedMenuItem('◷','Guest History','history'));
+      actions.push(allowedMenuItem('▧','Invoice','invoice'));
+      actions.push(allowedMenuItem('▤','Detail Invoice','detail-invoice'));
     }else if(closed){
-      actions.push(bookingMenuItem('◷','Guest History','history'));
-      actions.push(bookingMenuItem('▧','Invoice','invoice'));
-      actions.push(bookingMenuItem('▤','Detail Invoice','detail-invoice'));
+      actions.push(allowedMenuItem('◷','Guest History','history'));
+      actions.push(allowedMenuItem('▧','Invoice','invoice'));
+      actions.push(allowedMenuItem('▤','Detail Invoice','detail-invoice'));
     }else if(provisional){
-      actions.push(bookingMenuItem('✓','Confirm Reservation','confirm'));
-      actions.push(bookingMenuItem('Aa','Edit Guest Name','guest-name'));
-      actions.push(bookingMenuItem('♙','Edit Guest Counts','guest-counts'));
-      actions.push(bookingMenuItem('◆','Room Security','security'));
-      actions.push(bookingMenuItem('◷','Guest History','history'));
-      actions.push(bookingMenuItem('▤','Detail Invoice','detail-invoice'));
-      actions.push(bookingMenuItem('×','Cancel Reservation','cancel','danger-action'));
+      actions.push(allowedMenuItem('✓','Confirm Reservation','confirm'));
+      actions.push(allowedMenuItem('Aa','Edit Guest Name','guest-name'));
+      actions.push(allowedMenuItem('♙','Edit Guest Counts','guest-counts'));
+      actions.push(allowedMenuItem('◆','Room Security','security'));
+      actions.push(allowedMenuItem('◷','Guest History','history'));
+      actions.push(allowedMenuItem('▤','Detail Invoice','detail-invoice'));
+      actions.push(allowedMenuItem('×','Cancel Reservation','cancel','danger-action'));
     }else{
-      actions.push(bookingMenuItem('➜','Check-In Now','checkin','primary-action'));
-      actions.push(bookingMenuItem('▣','Edit','edit'));
-      actions.push(bookingMenuItem('Aa','Edit Guest Name','guest-name'));
-      actions.push(bookingMenuItem('♙','Edit Guest Counts','guest-counts'));
-      actions.push(bookingMenuItem('▤','Note Book','note'));
-      actions.push(bookingMenuItem('◆','Room Security','security'));
-      actions.push(bookingMenuItem('◷','Guest History','history'));
-      actions.push(bookingMenuItem('▧','Invoice','invoice'));
-      actions.push(bookingMenuItem('▤','Detail Invoice','detail-invoice'));
-      if(canNoShow) actions.push(bookingMenuItem('⊘','No Show','no-show','danger-action'));
-      else actions.push(bookingMenuItem('×','Cancel Reservation','cancel','danger-action'));
+      actions.push(allowedMenuItem('➜','Check-In Now','checkin','primary-action'));
+      actions.push(allowedMenuItem('▣','Edit','edit'));
+      actions.push(allowedMenuItem('Aa','Edit Guest Name','guest-name'));
+      actions.push(allowedMenuItem('♙','Edit Guest Counts','guest-counts'));
+      actions.push(allowedMenuItem('▤','Note Book','note'));
+      actions.push(allowedMenuItem('◆','Room Security','security'));
+      actions.push(allowedMenuItem('◷','Guest History','history'));
+      actions.push(allowedMenuItem('▧','Invoice','invoice'));
+      actions.push(allowedMenuItem('▤','Detail Invoice','detail-invoice'));
+      if(canNoShow) actions.push(allowedMenuItem('⊘','No Show','no-show','danger-action'));
+      else actions.push(allowedMenuItem('×','Cancel Reservation','cancel','danger-action'));
     }
 
     if(Number(item.balance||0)>0.005){
-      actions.push(bookingMenuItem('£','Record Payment','payment','payment-action'));
+      actions.push(allowedMenuItem('£','Record Payment','payment','payment-action'));
     }
-    actions.push(bookingMenuItem('▣','Registration Card','registration-card'));
-    actions.push(bookingMenuItem('⧉','Copy reservation ID','copy-reg'));
-    actions.push(bookingMenuItem('✉','Send Email','sendpaylink','payment-action'));
+    actions.push(allowedMenuItem('▣','Registration Card','registration-card'));
+    actions.push(allowedMenuItem('⧉','Copy reservation ID','copy-reg'));
+    actions.push(allowedMenuItem('✉','Send Email','sendpaylink','payment-action'));
     const segments=(state.payload?.bookings||[]).filter(x=>
       String(x.regId||'')===String(item.regId||'') &&
       String(x.roomNo||'').trim()===String(item.roomNo||'').trim() &&
       Number(x.paymentId||0)!==Number(item.paymentId||0) &&
       (String(x.arrival||'')!==String(item.arrival||'') || String(x.departure||'')!==String(item.departure||'')));
     if(!closed && segments.length && item.roomNo && String(item.roomNo).toUpperCase()!=='UNASSIGNED'){
-      actions.push(bookingMenuItem('×','Delete Room Entry','delete-room-segment','danger-action'));
+      actions.push(allowedMenuItem('×','Delete Room Entry','delete-room-segment','danger-action'));
     }
 
 
     if(item.roomNo && String(item.roomNo).toUpperCase()!=='UNASSIGNED'){
-      terminal.push(bookingMenuItem('↧','Move to Unassigned','unassign','assignment-action'));
+      terminal.push(allowedMenuItem('↧','Move to Unassigned','unassign','assignment-action'));
     }
     if(checked){
-      terminal.push(bookingMenuItem('⇥','Check-Out','checkout','checkout-action'));
+      terminal.push(allowedMenuItem('⇥','Check-Out','checkout','checkout-action'));
     }
 
     context.classList.add('booking-menu');
@@ -1547,6 +1593,7 @@ ${tag}`:tag;
   }
 
   async function bookingContextAction(action,item,button=null){
+    if(!calendarAllows(action,item)) return showToast("Calendar permission is required.",true);
     if(!item?.regId) return;
     if(action==='copy-reg') {
       try { await navigator.clipboard.writeText(String(item.regId)); showToast('Reservation ID copied: ' + item.regId); }
@@ -2560,6 +2607,7 @@ ${tag}`:tag;
     }
 
     const b=e.target.closest('[data-ctx]'),cell=state.selectedCell;
+    if(b && !calendarAllows(b.dataset.ctx)) return showToast('Calendar permission is required.',true);
     if(!b||!cell)return;
     closeContext();
     if(b.dataset.ctx==='reserve')openRoomAction(cell);

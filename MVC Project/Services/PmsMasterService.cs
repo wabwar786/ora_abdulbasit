@@ -716,7 +716,6 @@ WHERE location = @Location
 ORDER BY CategoryOrderInt, MenuOrderInt;";
         }
         else if (string.Equals(role, "hotel", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(role, "council", StringComparison.OrdinalIgnoreCase) ||
                  (string.Equals(accountHotelId, "-1", StringComparison.Ordinal) && allowHotelPages))
         {
             sql = @"

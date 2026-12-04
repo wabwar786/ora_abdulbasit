@@ -211,7 +211,6 @@ OUTER APPLY
             (
                 'SuperUser',
                 'hotel',
-                'council',
                 'House Keeper'
             )
             OR r.hotel_id = a.hotel_id

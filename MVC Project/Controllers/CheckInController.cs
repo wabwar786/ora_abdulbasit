@@ -42,7 +42,7 @@ public sealed class CheckInController : Controller
         if (string.IsNullOrWhiteSpace(lookup)) lookup = q?.Trim();
         try
         {
-            var model = await _service.GetPageAsync(HotelId, HotelName, UserId, UserName, lookup, ct);
+            var model = await _service.GetPageAsync(HotelId, HotelName, UserId, UserName, lookup, ct, IsCouncil);
             return View("~/Views/CheckIn/Index.cshtml", model);
         }
         catch (Exception ex)
@@ -137,11 +137,11 @@ public sealed class CheckInController : Controller
 
     [HttpGet("Rooms")]
     public async Task<IActionResult> Rooms(string category, DateTime arrival, DateTime departure, string? regId, CancellationToken ct)
-        => HasSession() ? Json(await _service.GetRoomsAsync(HotelId, UserId, category, arrival, departure, regId, ct)) : UnauthorizedJson();
+        => HasSession() ? Json(await _service.GetRoomsAsync(HotelId, UserId, category, arrival, departure, regId, ct, IsCouncil)) : UnauthorizedJson();
 
     [HttpGet("RatePlans")]
     public async Task<IActionResult> RatePlans(string category, CancellationToken ct)
-        => HasSession() ? Json(await _service.GetRatePlansAsync(HotelId, category, ct)) : UnauthorizedJson();
+        => HasSession() ? Json(await _service.GetRatePlansAsync(HotelId, category, ct, IsCouncil ? UserId : null)) : UnauthorizedJson();
 
     [HttpPost("RateQuote")]
     [ValidateAntiForgeryToken]
@@ -166,7 +166,7 @@ public sealed class CheckInController : Controller
     [HttpPost("AddCharge")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> AddCharge([FromBody] AddCheckInChargeRequest request, CancellationToken ct)
-        => Run(() => _service.AddChargeAsync(HotelId, HotelName, UserId, UserName, ClientIp(), request, ct));
+        => Run(() => _service.AddChargeAsync(HotelId, HotelName, UserId, UserName, ClientIp(), request, ct, IsCouncil));
 
     [HttpPost("DeleteCharge")]
     [ValidateAntiForgeryToken]
@@ -188,13 +188,13 @@ public sealed class CheckInController : Controller
     {
         if (!HasSession()) return UnauthorizedJson();
         // Service applies the user's ChangeRoom permission before committing the move.
-        return Json(await _service.GetRoomChangeOptionsAsync(HotelId, UserId, paymentId, ct));
+        return Json(await _service.GetRoomChangeOptionsAsync(HotelId, UserId, paymentId, ct, IsCouncil));
     }
 
     [HttpPost("ChangeRoom")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> ChangeRoom([FromBody] ChangeRoomRequest request, CancellationToken ct)
-        => Run(() => _service.ChangeRoomAsync(HotelId, HotelName, UserId, UserName, ClientIp(), request, ct));
+        => Run(() => _service.ChangeRoomAsync(HotelId, HotelName, UserId, UserName, ClientIp(), request, ct, IsCouncil));
 
     [HttpGet("PaymentMethods")]
     public async Task<IActionResult> PaymentMethods(CancellationToken ct)
@@ -413,6 +413,7 @@ try {{ if (window.opener) window.opener.postMessage({{ type:'ora-stripe-checkout
         }
     }
 
+    private bool IsCouncil => string.Equals(HttpContext.Session.GetString("Role")?.Trim(), "Council", StringComparison.OrdinalIgnoreCase);
     private bool HasSession() => !string.IsNullOrWhiteSpace(HotelId) && !string.IsNullOrWhiteSpace(UserId);
     private string HotelId => HttpContext.Session.GetString("hotel")?.Trim() ?? string.Empty;
     private string HotelName => HttpContext.Session.GetString("HotelName")?.Trim() ?? string.Empty;

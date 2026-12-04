@@ -48,7 +48,7 @@ public interface IFrontDeskCalendarService
 
     Task<FrontDeskOperationResult> UpdateRoomOccupancyAsync(
         string hotelId, string userId, string userName, string ip,
-        FrontDeskRoomOccupancyRequest request, CancellationToken ct = default);
+        FrontDeskRoomOccupancyRequest request, CancellationToken ct = default, bool calendarOnly = false);
 
     Task<FrontDeskOperationResult> DeleteRoomSegmentAsync(
         string hotelId, string hotelName, string userId, string userName, string ip,

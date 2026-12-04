@@ -26,15 +26,19 @@
      data-user-name="@Model.UserName"
      data-hotel-name="@Model.HotelName"
      data-role="@Model.Role"
+     data-staff-only="@(Model.Permissions.StaffOnly ? "1" : "0")"
+     data-calendar-actions="@System.Text.Json.JsonSerializer.Serialize(Model.Permissions.Actions)"
+     data-can-manual-payment="@(Model.Permissions.CanManualPayment ? "1" : "0")"
      data-can-online-card="@(Model.CanOnlineCardPayment ? "1" : "0")"
      data-can-pdq-payment="@(Model.CanPdqPayment ? "1" : "0")"
      data-can-refund="@(Model.Permissions.CanRefund ? "1" : "0")"
      data-can-add-past-payment="@(Model.Permissions.CanAddPastPayment ? "1" : "0")"
      data-can-adjust-payment="@(Model.Permissions.CanAdjustPayment ? "1" : "0")"
      data-data-url="@Url.Action("Data", "FrontDeskCalendar")"
-     data-details-url="@Url.Action("BookingDetails", "FrontDeskCalendar")"
-     data-update-room-guest-url="@Url.Action("UpdateChargeGuestName", "CheckIn")"
+     data-details-url="@Url.Action("CalendarBookingDetails", "FrontDeskCalendar")"
+     data-update-room-guest-url="@Url.Action("UpdateChargeGuestName", "FrontDeskCalendar")"
      data-history-url="@Url.Action("GuestHistory", "FrontDeskCalendar")"
+     data-update-occupancy-url="@Url.Action("CalendarUpdateRoomOccupancy", "FrontDeskCalendar")"
      data-note-url="@Url.Action("SaveNote", "FrontDeskCalendar")"
      data-clean-url="@Url.Action("MarkRoomClean", "FrontDeskCalendar")"
      data-block-url="@Url.Action("BlockRoom", "FrontDeskCalendar")"
@@ -45,9 +49,9 @@
      data-resize-url="@Url.Action("ResizeBooking", "FrontDeskCalendar")"
      data-no-show-url="@Url.Action("NoShow", "FrontDeskCalendar")"
      data-cancel-url="@Url.Action("CancelReservation", "FrontDeskCalendar")"
-     data-undo-url="@Url.Action("UndoCheckIn", "CheckIn")"
-     data-checkout-url="@Url.Action("CheckOut", "CheckIn")"
-     data-payment-url="@Url.Action("RecordPayment", "CheckIn")"
+     data-undo-url="@Url.Action("UndoCheckIn", "FrontDeskCalendar")"
+     data-checkout-url="@Url.Action("CheckOut", "FrontDeskCalendar")"
+     data-payment-url="@Url.Action("RecordPayment", "FrontDeskCalendar")"
      data-checkin-url="@Url.Action("Index", "CheckIn")"
      data-reservation-url="@Url.Action("Index", "CreateReservation")"
      data-confirm-reservation-url="@Url.Action("ConfirmReservation", "FrontDeskCalendar")"
@@ -121,8 +125,8 @@
 
 @await Html.PartialAsync("~/Views/Shared/_RecordPaymentModal.cshtml")
 @await Html.PartialAsync("~/Views/Shared/_RoomSecurityModal.cshtml")
-@await Html.PartialAsync("~/Views/Shared/_RefundPaymentModal.cshtml")
-@await Html.PartialAsync("~/Views/Shared/_PaymentAdjustmentModal.cshtml")
+@await Html.PartialAsync("~/Views/Shared/_RefundPaymentModal.cshtml", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["CalendarPaymentRoutes"] = true })
+@await Html.PartialAsync("~/Views/Shared/_PaymentAdjustmentModal.cshtml", new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["CalendarPaymentRoutes"] = true })
 
 @section Scripts {
     <script src="~/js/record-payment.js" asp-append-version="true"></script>

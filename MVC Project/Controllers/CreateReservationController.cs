@@ -52,7 +52,7 @@ public sealed class CreateReservationController : Controller
     }
 
     [HttpGet("Rooms")]
-    public async Task<IActionResult> Rooms(string categoryId, DateTime arrival, DateTime departure, CancellationToken ct) => HasSession() ? Json(await _service.GetRoomsAsync(HotelId, UserId, categoryId, arrival, departure, ct)) : UnauthorizedJson();
+    public async Task<IActionResult> Rooms(string categoryId, DateTime arrival, DateTime departure, CancellationToken ct) => HasSession() ? Json(await _service.GetRoomsAsync(HotelId, UserId, categoryId, arrival, departure, ct, Role.Equals("Council", StringComparison.OrdinalIgnoreCase))) : UnauthorizedJson();
 
     [HttpGet("OccupancyLimits")]
     public async Task<IActionResult> OccupancyLimits(string categoryId, CancellationToken ct) => HasSession() ? Json(await _service.GetOccupancyLimitsAsync(HotelId, categoryId, ct)) : UnauthorizedJson();

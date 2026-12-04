@@ -23,6 +23,9 @@ public sealed class FrontDeskCalendarPageViewModel
 
 public sealed class FrontDeskCalendarPermissions
 {
+    public bool StaffOnly { get; set; } = true;
+    public bool CanManualPayment { get; set; }
+    public Dictionary<string, bool> Actions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public bool CanViewDetails { get; set; } = true;
     public bool CanDragDrop { get; set; } = true;
     public bool CanExtendShrink { get; set; } = true;

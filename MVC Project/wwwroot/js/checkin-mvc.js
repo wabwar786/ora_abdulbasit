@@ -2183,7 +2183,10 @@
                 const freedCategory = String(r.data?.category || '').trim();
                 const roomSelect = byId('chargeRoom');
                 const currentCategory = String(byId('chargeCategory')?.value || '').trim();
-                if (freedRoom && roomSelect && currentCategory === freedCategory && ![...roomSelect.options].some(o => o.value === freedRoom)) {
+                if (app.dataset.council === '1' && freedRoom && roomSelect && currentCategory === freedCategory) {
+                    // Council room access must be rechecked by the server, never locally inferred.
+                    await loadAvailableRooms({ preserveSelection: true });
+                } else if (freedRoom && roomSelect && currentCategory === freedCategory && ![...roomSelect.options].some(o => o.value === freedRoom)) {
                     const option = document.createElement('option');
                     option.value = freedRoom;
                     option.textContent = freedRoom;

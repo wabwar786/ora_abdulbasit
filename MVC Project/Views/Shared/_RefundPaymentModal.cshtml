@@ -3,7 +3,7 @@
      class="orf-overlay"
      hidden
      aria-hidden="true"
-     data-refund-url="@Url.Action("RefundPayment", "CheckIn")">
+     data-refund-url="@Url.Action("RefundPayment", ViewData["CalendarPaymentRoutes"] is true ? "FrontDeskCalendar" : "CheckIn")">
     <section class="orf-dialog" role="dialog" aria-modal="true" aria-labelledby="orfTitle">
         <header class="orf-head">
             <div class="orf-head-copy">

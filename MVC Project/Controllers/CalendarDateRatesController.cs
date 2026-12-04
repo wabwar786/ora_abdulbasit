@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using Orapmshms.Services;
 
 namespace Orapmshms.Controllers;
@@ -14,13 +15,15 @@ public sealed class CalendarDateRatesController : Controller
 {
     private readonly IAvailabilityService _availability;
     private readonly ILogger<CalendarDateRatesController> _logger;
+    private readonly IConfiguration _configuration;
 
     public CalendarDateRatesController(
         IAvailabilityService availability,
-        ILogger<CalendarDateRatesController> logger)
+        ILogger<CalendarDateRatesController> logger, IConfiguration configuration)
     {
         _availability = availability;
         _logger = logger;
+        _configuration = configuration;
     }
 
     [HttpGet("ForDate")]
@@ -45,7 +48,17 @@ public sealed class CalendarDateRatesController : Controller
                 selectedDate.Date, selectedDate.Date,
                 categoryId: null, cancellationToken: cancellationToken);
 
-            var categories = model.Categories.Select(category =>
+            var visibleCategories = model.Categories.AsEnumerable();
+            if (string.Equals(HttpContext.Session.GetString("Role")?.Trim(), "Council", StringComparison.OrdinalIgnoreCase))
+            {
+                var userId = HttpContext.Session.GetString("UserId")?.Trim() ?? string.Empty;
+                await using var cn = new SqlConnection(_configuration.GetConnectionString("con")
+                    ?? throw new InvalidOperationException("ConnectionStrings:con is missing."));
+                await cn.OpenAsync(cancellationToken);
+                var allowed = await CouncilRoomAccess.LoadAsync(cn, null, hotelId, userId, cancellationToken, categories: true);
+                visibleCategories = visibleCategories.Where(category => allowed.Contains(category.Name.Trim()));
+            }
+            var categories = visibleCategories.Select(category =>
             {
                 var plans = category.Rows
                     .Where(row => string.Equals(row.RowType, "rate", StringComparison.OrdinalIgnoreCase))
