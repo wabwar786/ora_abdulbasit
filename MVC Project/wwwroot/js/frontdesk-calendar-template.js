@@ -435,7 +435,7 @@
     delete context.dataset.booking;
   }
   function closeTip(){ tip.classList.remove('open'); }
-  const modalModeClasses=['fdc-cancel-mode','fdc-category-rate-mode','fdc-professional-mode','fdc-room-action-mode','fdc-block-form-mode','fdc-block-details-mode','fdc-resize-mode','fdc-assign-mode','fdc-occupancy-mode'];
+  const modalModeClasses=['fdc-cancel-mode','fdc-category-rate-mode','fdc-professional-mode','fdc-room-action-mode','fdc-block-form-mode','fdc-block-details-mode','fdc-resize-mode','fdc-extend-mode','fdc-assign-mode','fdc-occupancy-mode'];
   function openModal(title, body, foot='', mode='') {
     overlay.classList.remove(...modalModeClasses);
     String(mode||'').split(/\s+/).filter(Boolean).forEach(x=>overlay.classList.add(x));
@@ -2361,6 +2361,8 @@ ${tag}`:tag;
     const hint=isExtend?'Review the added nights and rate before confirming.':'Review the reduced stay and new rate before confirming.';
     const rateLabel=isExtend?'New Rate / Night (Extended Nights)':'New Rate / Night';
     const totalLabel=isExtend?'Total Amount of Extended Days':'New Room Amount';
+    // Use the selected Room Rent row, not the reservation-wide discount.
+    const existingDiscount=Math.max(0,Number(item.rowDiscount||0));
     openModal(title,`<div class="fdc-resize-confirm">
       <div class="fdc-resize-sub">${hint}</div>
       <div class="fdc-resize-grid">
@@ -2377,19 +2379,32 @@ ${tag}`:tag;
           <div class="fdc-resize-rate-label">${rateLabel}</div>
           <div class="fdc-crm-inputwrap"><span class="fdc-crm-prefix">${esc(state.currency||'£')}</span><input id="resizeRate" type="number" min="0" step="0.01" value="${currentPerNight.toFixed(2)}"></div>
         </div>
-        ${isExtend?'<label class="fdc-tax-check"><input id="resizeTax" type="checkbox"> Tax applicable on extended nights</label>':''}
+        ${isExtend?'<label class="fdc-tax-check" for="resizeTax"><input id="resizeTax" type="checkbox"> Tax applicable on extended nights</label>':''}
       </div>
+      <div class="fdc-resize-grid">
+        <div style="grid-column:1 / -1"><span>Discount</span><b${isExtend?'':' id="resizeDiscount"'}>${esc(money(existingDiscount))}</b></div>
+      </div>
+      ${isExtend?'<div class="fdc-resize-sub">Discount is retained on the original stay.</div>':''}
       <div class="fdc-resize-total"><span>${totalLabel}</span><b id="resizeTotal"></b></div>
-    </div>`,`<button class="fdc-btn fdc-btn-secondary" data-close-modal>Cancel</button><button class="fdc-btn primary" id="confirmResize">${isExtend?'Confirm Extend':'Confirm Shrink'}</button>`,'fdc-professional-mode fdc-resize-mode');
+    </div>`,`${isExtend?'<label class="fdc-resize-split-footer" for="resizeSplit"><input id="resizeSplit" type="checkbox"> <span>Split reservation on extend</span></label>':''}<button class="fdc-btn fdc-btn-secondary" data-close-modal>Cancel</button><button class="fdc-btn primary" id="confirmResize">${isExtend?'Confirm Extend':'Confirm Shrink'}</button>`,isExtend?'fdc-professional-mode fdc-resize-mode fdc-extend-mode':'fdc-professional-mode fdc-resize-mode');
 
-    const rateInput=$('resizeRate'),taxInput=$('resizeTax'),totalEl=$('resizeTotal');
+    const rateInput=$('resizeRate'),taxInput=$('resizeTax'),splitInput=$('resizeSplit'),totalEl=$('resizeTotal'),discountEl=$('resizeDiscount');
+    if(splitInput) splitInput.checked=false;
     const updateTotal=()=>{
       const rate=Math.max(0,Number(rateInput?.value||0));
       let amount=isExtend?rate*changedNights:rate*newNights;
+      let appliedDiscount=0;
       if(isExtend&&taxInput?.checked&&oldNights>0){
         amount += (Number(item.gst||0)/oldNights)*changedNights;
         amount += (Number(item.bed||0)/oldNights)*changedNights;
       }
+      if(!isExtend){
+        const roundMoney=n=>Math.round((n+Number.EPSILON)*100)/100;
+        const base=roundMoney(amount);
+        appliedDiscount=Math.min(existingDiscount,base);
+        amount=base-appliedDiscount+roundMoney(Number(item.gst||0)/oldNights*newNights)+roundMoney(Number(item.bed||0)/oldNights*newNights);
+      }
+      if(discountEl) discountEl.textContent=money(appliedDiscount);
       totalEl.textContent=money(amount);
     };
     rateInput?.addEventListener('input',updateTotal);taxInput?.addEventListener('change',updateTotal);updateTotal();
@@ -2397,7 +2412,7 @@ ${tag}`:tag;
       const btn=e.currentTarget;
       const rate=Math.max(0,Number(rateInput?.value||0));
       try{
-        await mutate(cfg.resizeUrl,{regId:item.regId,paymentId:item.paymentId,newArrival:iso(a),newDeparture:iso(newD),nightlyRateOverride:rate,includeTaxOnExtension:!!taxInput?.checked},isExtend?'Extending…':'Shrinking…',btn);
+        await mutate(cfg.resizeUrl,{regId:item.regId,paymentId:item.paymentId,newArrival:iso(a),newDeparture:iso(newD),nightlyRateOverride:rate,includeTaxOnExtension:!!taxInput?.checked,splitReservationOnExtend:isExtend&&!!splitInput?.checked},isExtend?'Extending…':'Shrinking…',btn);
         closeModal();
         await loadCalendar(state.start,true);
       }catch{ render(); }

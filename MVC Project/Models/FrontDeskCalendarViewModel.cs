@@ -119,6 +119,7 @@ public sealed class FrontDeskBookingDto
     public decimal Rate { get; set; }
     public decimal Gst { get; set; }
     public decimal Bed { get; set; }
+    public decimal RowDiscount { get; set; }
     public decimal Total { get; set; }
     public decimal Paid { get; set; }
     public decimal Balance { get; set; }
@@ -335,6 +336,8 @@ public sealed class FrontDeskBookingResizeRequest
     public decimal? NightlyRateOverride { get; set; }
     // WebForms extension popup defaults tax on added nights to off and lets the user opt in.
     public bool IncludeTaxOnExtension { get; set; }
+    // Optional per-extension choice; omitted or false keeps the selected payment row.
+    public bool SplitReservationOnExtend { get; set; }
 }
 
 public sealed class FrontDeskConfirmReservationRequest

@@ -1533,6 +1533,7 @@ WHERE Hotel_id=@hotel AND room_no=@room;", cn, tx);
                 addedRow.CanSelectForCheckIn = addedRow.Description.Equals("Room Rent", StringComparison.OrdinalIgnoreCase) && IsReservation(addedRow.ReservationStatus);
                 addedRow.SelectedForCheckIn = addedRow.CanSelectForCheckIn;
                 addedRow.CanEditRate = permissions.HasAction("UpdateRate") && !IsCheckedOut(addedRow.ReservationStatus);
+                addedRow.CanEditDiscount = CanEditRoomDiscount(permissions, addedRow.Description, addedRow.ReservationStatus);
                 addedRow.CanChangeRoom = permissions.HasAny("ChangeRoom", "ChangeReservationRoom", "btnChangeReservationRoom")
                     && addedRow.Description.Equals("Room Rent", StringComparison.OrdinalIgnoreCase)
                     && addedRow.RoomNo.Length > 0
@@ -1762,6 +1763,87 @@ WHERE ID=@id
             await tx.RollbackAsync(ct);
             _logger.LogError(ex, "Rate update failed for {RegId}, payment {PaymentId}.", request.RegId, request.PaymentId);
             return CheckInOperationResult.Fail("Unable to update rate. " + ex.Message);
+        }
+    }
+
+    private static bool CanEditRoomDiscount(PermissionState permissions, string description, string status)
+        => permissions.HasAny("Discount", "discount", "divdiscount")
+           && description.Equals("Room Rent", StringComparison.OrdinalIgnoreCase)
+           && NormalizeStatus(status) is ("reservation" or "reserved" or "provisional" or "checkin" or "checkedin");
+
+    public async Task<CheckInOperationResult> UpdateChargeDiscountAsync(
+        string hotelId, string userId, string userName, string ip, UpdateChargeDiscountRequest request, CancellationToken ct = default)
+    {
+        if (request == null || string.IsNullOrWhiteSpace(request.RegId) || request.PaymentId <= 0 ||
+            !request.Discount.HasValue || request.Discount.Value < 0m)
+            return CheckInOperationResult.Fail("Enter a valid non-negative discount.");
+
+        await using var cn = new SqlConnection(_connectionString);
+        await cn.OpenAsync(ct);
+        var permissions = await LoadPermissionsAsync(cn, hotelId, userId, ct);
+        if (!permissions.HasAny("Discount", "discount", "divdiscount"))
+            return CheckInOperationResult.Fail("You do not have permission to update discounts.");
+
+        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+        try
+        {
+            await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, request.RegId, ct);
+            var row = await GetChargeRowAsync(cn, tx, hotelId, request.RegId, request.PaymentId, ct);
+            if (row == null || !CanEditRoomDiscount(permissions, row.Description, row.ReservationStatus))
+                return CheckInOperationResult.Fail("Only active Room Rent discounts can be edited.");
+            var reservationStatus = await GetReservationStatusAsync(cn, tx, hotelId, request.RegId, ct);
+            if (IsCheckedOut(reservationStatus))
+                return CheckInOperationResult.Fail("Checked-out stays are read-only.");
+
+            // Rate and Charge are full-stay base amounts in this grid. Do not change either.
+            var baseAmount = row.Charge != 0m ? row.Charge : row.Rate;
+            var discount = Math.Round(request.Discount.Value, 2, MidpointRounding.AwayFromZero);
+            if (baseAmount < 0m || discount > baseAmount)
+                return CheckInOperationResult.Fail("Discount cannot exceed the room amount.");
+            if (discount == row.Discount)
+                return CheckInOperationResult.Fail("Discount is unchanged.");
+
+            var oldTaxable = Math.Max(0m, baseAmount - row.Discount);
+            var taxable = baseAmount - discount;
+            // Preserve tax applicability and the row's effective tax percentages, including
+            // payment-method-specific GST. Taxes that were not applied remain zero.
+            var gst = oldTaxable > 0m && row.Gst > 0m
+                ? Math.Round(taxable * row.Gst / oldTaxable, 2, MidpointRounding.AwayFromZero) : 0m;
+            var bed = oldTaxable > 0m && row.BedTax > 0m
+                ? Math.Round(taxable * row.BedTax / oldTaxable, 2, MidpointRounding.AwayFromZero) : 0m;
+            var total = Math.Round(taxable + gst + bed, 2, MidpointRounding.AwayFromZero);
+
+            await using (var cmd = new SqlCommand(@"
+UPDATE dbo.payments SET discount=@discount,GST=@gst,Bed=@bed,totalamount=@total
+WHERE ID=@id AND hotel_id=@hotel AND reg_id=@reg
+  AND LTRIM(RTRIM(ISNULL(descr,'')))='Room Rent'
+  AND LOWER(LTRIM(RTRIM(ISNULL(res_status,''))))=@expectedStatus;", cn, tx))
+            {
+                cmd.Parameters.Add("@discount", SqlDbType.Decimal).Value = discount;
+                cmd.Parameters.Add("@gst", SqlDbType.Decimal).Value = gst;
+                cmd.Parameters.Add("@bed", SqlDbType.Decimal).Value = bed;
+                cmd.Parameters.Add("@total", SqlDbType.Decimal).Value = total;
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = request.PaymentId;
+                cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
+                cmd.Parameters.Add("@reg", SqlDbType.VarChar, 50).Value = request.RegId.Trim();
+                cmd.Parameters.Add("@expectedStatus", SqlDbType.VarChar, 50).Value = row.ReservationStatus.Trim().ToLowerInvariant();
+                if (await cmd.ExecuteNonQueryAsync(ct) != 1)
+                    throw new InvalidOperationException("The discount row changed before save. Please refresh and try again.");
+            }
+            await UpdatePaymentTotalsAsync(cn, tx, hotelId, request.RegId, ct, requireUpdate: true);
+            var totals = await LoadTotalsAsync(cn, tx, hotelId, request.RegId,
+                await IsRoundTotalAsync(cn, tx, hotelId, ct), ct);
+            await InsertReservationActionLogAsync(cn, tx, hotelId, userId, userName, ip, request.RegId, "DISCOUNT CHANGE",
+                $"Room {row.RoomNo}: discount {row.Discount:0.00} → {discount:0.00}; new total: {total:0.00}", ct);
+            await tx.CommitAsync(ct);
+            return CheckInOperationResult.Ok("Discount updated.", request.RegId,
+                data: new { paymentId=request.PaymentId, discount, gst, bedTax=bed, total, totals });
+        }
+        catch (Exception ex)
+        {
+            await tx.RollbackAsync(ct);
+            _logger.LogError(ex, "Discount update failed for {RegId}, payment {PaymentId}.", request.RegId, request.PaymentId);
+            return CheckInOperationResult.Fail("Unable to update discount. " + ex.Message);
         }
     }
 
@@ -5760,6 +5842,7 @@ ORDER BY ID;", cn) { CommandTimeout = 6 };
                     CanSelectForCheckIn = descr.Equals("Room Rent", StringComparison.OrdinalIgnoreCase) && IsReservation(status),
                     SelectedForCheckIn = descr.Equals("Room Rent", StringComparison.OrdinalIgnoreCase) && IsReservation(status),
                     CanEditRate = p.HasAction("UpdateRate") && !IsCheckedOut(status),
+                    CanEditDiscount = CanEditRoomDiscount(p, descr, status),
                     // WebForms parity: Change Reservation Room is exposed only for
                     // Room Rent rows that are still in Reservation status.
                     CanChangeRoom = p.HasAny("ChangeRoom", "ChangeReservationRoom", "btnChangeReservationRoom")
@@ -6362,6 +6445,7 @@ WHERE hotel_id=@hotel AND reg_id=@reg
             row.CanSelectForCheckIn = false;
             row.SelectedForCheckIn = false;
             row.CanEditRate = false;
+            row.CanEditDiscount = false;
             row.CanChangeRoom = false;
             row.CanDelete = false;
             row.DeleteLockTitle = "Checked-out stays are read-only.";

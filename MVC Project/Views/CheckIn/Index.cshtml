@@ -20,7 +20,7 @@
 
 
 
-    var showDiscountColumn = Model.Charges.Any(x => x.Discount != 0m);
+    var showDiscountColumn = Model.Charges.Any(x => x.Discount != 0m || x.CanEditDiscount);
 
 
 
@@ -816,7 +816,7 @@
                                                         : row.Rate;
                                                 }
                                                 <td class="num rate-cell inline-editable-cell" data-value="@ratePerNight.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-can-edit-rate="@(row.CanEditRate && row.Description.Equals("Room Rent", StringComparison.OrdinalIgnoreCase) ? "1" : "0")" title="@(row.CanEditRate && row.Description.Equals("Room Rent", StringComparison.OrdinalIgnoreCase) ? "Double-click to edit rate per night" : "Rate update not permitted")">@Money(ratePerNight)</td>
-                                                <td data-charge-col="discount" data-value="@row.Discount.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="num @(!showDiscountColumn ? "is-column-hidden" : "")">@Money(row.Discount)</td>
+                                                <td data-charge-col="discount" data-value="@row.Discount.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-can-edit-discount="@(row.CanEditDiscount ? "1" : "0")" title="@(row.CanEditDiscount ? "Double-click to edit total room discount" : "Discount update not permitted")" class="num discount-cell @(row.CanEditDiscount ? "inline-editable-cell" : "") @(!showDiscountColumn ? "is-column-hidden" : "")">@Money(row.Discount)</td>
                                                 <td data-charge-col="gst" data-value="@row.Gst.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="num @(!showTaxColumn ? "is-column-hidden" : "")">@Money(row.Gst)</td>
                                                 <td data-charge-col="bedtax" data-value="@row.BedTax.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="num @(!showBedTaxColumn ? "is-column-hidden" : "")">@Money(row.BedTax)</td>
                                                 <td class="num charge-total-cell" data-value="@row.TotalAmount.ToString(System.Globalization.CultureInfo.InvariantCulture)"><b>@Money(row.TotalAmount)</b></td>

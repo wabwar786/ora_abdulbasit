@@ -202,6 +202,7 @@ PaymentRows AS
         ISNULL(TRY_CONVERT(decimal(18,2),p.rate),0) AS row_rate,
         ISNULL(TRY_CONVERT(decimal(18,2),p.GST),0) AS row_gst,
         ISNULL(TRY_CONVERT(decimal(18,2),p.Bed),0) AS row_bed,
+        ISNULL(TRY_CONVERT(decimal(18,2),p.discount),0) AS row_discount,
         ISNULL(p.guestname,'') AS room_guest_name,
         ISNULL(p.room_adults,0) AS room_adults,
         ISNULL(p.room_children,0) AS room_children,
@@ -480,6 +481,7 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
                     Rate = M(rd, "row_rate"),
                     Gst = M(rd, "row_gst"),
                     Bed = M(rd, "row_bed"),
+                    RowDiscount = M(rd, "row_discount"),
                     Total = total,
                     Paid = paid,
                     Balance = balance,
@@ -2238,7 +2240,8 @@ VALUES
 
             if (isExtend)
             {
-                // WebForms parity:
+                var splitExtension = request.SplitReservationOnExtend;
+                // When the user selects split extension in the confirmation popup:
                 // - do NOT modify the original Room Rent payment row;
                 // - create one new Room Rent row for the newly-added nights;
                 // - apply the editable rate only to those added nights;
@@ -2386,42 +2389,72 @@ WHERE hotel_id=@hotel
                 // The production schemas used by ORA PMS are not identical.  Keep the
                 // extension insert to columns that are already required by the calendar,
                 // instead of depending on optional legacy columns such as visit_id.
-                await using (var ins = new SqlCommand(@"
+                if (splitExtension)
+                {
+                    await using (var ins = new SqlCommand(@"
 INSERT INTO dbo.payments
 (
     [Type],room_no,ArrivalDate,DepartureDate,NumberOfRoom,
     rate,charge,Nights,totalamount,reg_id,hotel_id,
     payment_status,currentdate,descr,res_status,
-    rateplan,rateplanname,GST,Bed,category_id,room_adults,room_children,room_infants,guestname
+    rateplan,rateplanname,GST,Bed,category_id,room_adults,room_children,room_infants,guestname,discount
 )
 SELECT
     [Type],room_no,@arrDate,@depDate,ISNULL(NumberOfRoom,1),
     @rate,@charge,@nights,@total,reg_id,hotel_id,
     payment_status,@currentdate,descr,res_status,
-    rateplan,rateplanname,@gst,@bed,category_id,@adults,@children,@infants,guestname
+    rateplan,rateplanname,@gst,@bed,category_id,@adults,@children,@infants,guestname,0
 FROM dbo.payments
 WHERE ID=@parentId
   AND hotel_id=@hotel
   AND reg_id=@reg;", cn, tx))
-                {
-                    ins.Parameters.Add("@arrDate", SqlDbType.VarChar, 20).Value = LegacyDate(rowOldDeparture);
-                    ins.Parameters.Add("@depDate", SqlDbType.VarChar, 20).Value = LegacyDate(newDeparture);
-                    ins.Parameters.Add("@rate", SqlDbType.Decimal).Value = extensionBase;
-                    ins.Parameters.Add("@charge", SqlDbType.Decimal).Value = extensionBase;
-                    ins.Parameters.Add("@nights", SqlDbType.Decimal).Value = addedNights;
-                    ins.Parameters.Add("@total", SqlDbType.Decimal).Value = extensionTotal;
-                    ins.Parameters.Add("@gst", SqlDbType.Decimal).Value = extensionGst;
-                    ins.Parameters.Add("@bed", SqlDbType.Decimal).Value = extensionBed;
-                    ins.Parameters.Add("@adults", SqlDbType.Int).Value = extensionOccupancy.Adults;
-                    ins.Parameters.Add("@children", SqlDbType.Int).Value = extensionOccupancy.Children;
-                    ins.Parameters.Add("@infants", SqlDbType.Int).Value = extensionOccupancy.Infants;
-                    ins.Parameters.Add("@currentdate", SqlDbType.DateTime).Value = _hotelClock.GetHotelNow(hotelId);
-                    ins.Parameters.Add("@parentId", SqlDbType.Int).Value = request.PaymentId;
-                    ins.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
-                    ins.Parameters.Add("@reg", SqlDbType.VarChar, 100).Value = NormalizeRegId(request.RegId);
+                    {
+                        ins.Parameters.Add("@arrDate", SqlDbType.VarChar, 20).Value = LegacyDate(rowOldDeparture);
+                        ins.Parameters.Add("@depDate", SqlDbType.VarChar, 20).Value = LegacyDate(newDeparture);
+                        ins.Parameters.Add("@rate", SqlDbType.Decimal).Value = extensionBase;
+                        ins.Parameters.Add("@charge", SqlDbType.Decimal).Value = extensionBase;
+                        ins.Parameters.Add("@nights", SqlDbType.Decimal).Value = addedNights;
+                        ins.Parameters.Add("@total", SqlDbType.Decimal).Value = extensionTotal;
+                        ins.Parameters.Add("@gst", SqlDbType.Decimal).Value = extensionGst;
+                        ins.Parameters.Add("@bed", SqlDbType.Decimal).Value = extensionBed;
+                        ins.Parameters.Add("@adults", SqlDbType.Int).Value = extensionOccupancy.Adults;
+                        ins.Parameters.Add("@children", SqlDbType.Int).Value = extensionOccupancy.Children;
+                        ins.Parameters.Add("@infants", SqlDbType.Int).Value = extensionOccupancy.Infants;
+                        ins.Parameters.Add("@currentdate", SqlDbType.DateTime).Value = _hotelClock.GetHotelNow(hotelId);
+                        ins.Parameters.Add("@parentId", SqlDbType.Int).Value = request.PaymentId;
+                        ins.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
+                        ins.Parameters.Add("@reg", SqlDbType.VarChar, 100).Value = NormalizeRegId(request.RegId);
 
-                    if (await ins.ExecuteNonQueryAsync(ct) <= 0)
-                        throw new InvalidOperationException("Failed to insert the extension Room Rent row.");
+                        if (await ins.ExecuteNonQueryAsync(ct) <= 0)
+                            throw new InvalidOperationException("Failed to insert the extension Room Rent row.");
+                    }
+
+                }
+                else
+                {
+                    // Keep the same payment ID and calendar bar. Add only extension amounts;
+                    // the original discount, guest details and payment status stay unchanged.
+                    await using var merge = new SqlCommand(@"
+UPDATE dbo.payments
+SET DepartureDate=@departure, Nights=@nights, rate=@rate, charge=@rate,
+    GST=@gst, Bed=@bed, totalamount=@total
+WHERE hotel_id=@hotel AND reg_id=@reg AND ID=@id
+  AND LTRIM(RTRIM(ISNULL(descr,'')))='Room Rent';", cn, tx);
+                    var mergedBase = Math.Round(oldBase + extensionBase, 2, MidpointRounding.AwayFromZero);
+                    var mergedGst = Math.Round(oldGst + extensionGst, 2, MidpointRounding.AwayFromZero);
+                    var mergedBed = Math.Round(oldBed + extensionBed, 2, MidpointRounding.AwayFromZero);
+                    var mergedTotal = Math.Round(Math.Max(0m, mergedBase - current.Discount) + mergedGst + mergedBed, 2, MidpointRounding.AwayFromZero);
+                    merge.Parameters.Add("@departure", SqlDbType.VarChar, 20).Value = LegacyDate(newDeparture);
+                    merge.Parameters.Add("@nights", SqlDbType.Decimal).Value = oldRowNights + addedNights;
+                    merge.Parameters.Add("@rate", SqlDbType.Decimal).Value = mergedBase;
+                    merge.Parameters.Add("@gst", SqlDbType.Decimal).Value = mergedGst;
+                    merge.Parameters.Add("@bed", SqlDbType.Decimal).Value = mergedBed;
+                    merge.Parameters.Add("@total", SqlDbType.Decimal).Value = mergedTotal;
+                    merge.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
+                    merge.Parameters.Add("@reg", SqlDbType.VarChar, 100).Value = NormalizeRegId(request.RegId);
+                    merge.Parameters.Add("@id", SqlDbType.Int).Value = request.PaymentId;
+                    if (await merge.ExecuteNonQueryAsync(ct) != 1)
+                        throw new InvalidOperationException("Reservation row changed before extension. Please refresh and try again.");
                 }
 
                 // Match WebForms: add nightly rate history only for the newly-added dates.
@@ -2466,6 +2499,7 @@ END;", cn, tx);
                     "EXTEND RESERVATION",
                     $"Departure: {rowOldDeparture:dd MMM yyyy} → {newDeparture:dd MMM yyyy}; " +
                     $"Added {addedNights} night(s); nightly rate: {chosenPerNight:0.00}; " +
+                    $"Extension mode: {(splitExtension ? "split" : "same room row")}; " +
                     $"Room {roomNo} guests (Adults {extensionOccupancy.Adults}, Children {extensionOccupancy.Children}, Infants {extensionOccupancy.Infants}).", ct);
 
                 resultTotal = extensionTotal;
@@ -2480,7 +2514,9 @@ END;", cn, tx);
                 var newBase = Math.Round(chosenPerNight * newNights, 2, MidpointRounding.AwayFromZero);
                 var newGst = Math.Round(gstPerNight * newNights, 2, MidpointRounding.AwayFromZero);
                 var newBed = Math.Round(bedPerNight * newNights, 2, MidpointRounding.AwayFromZero);
-                var newTotal = Math.Round(newBase + newGst + newBed, 2, MidpointRounding.AwayFromZero);
+                // Discount is a fixed amount for this payment row, not the booking-wide discount.
+                var newDiscount = Math.Min(Math.Max(0m, current.Discount), newBase);
+                var newTotal = Math.Round(newBase - newDiscount + newGst + newBed, 2, MidpointRounding.AwayFromZero);
 
                 await using (var cmd = new SqlCommand(@"
 UPDATE dbo.payments
@@ -2489,6 +2525,7 @@ SET ArrivalDate=@arrival,
     Nights=@nights,
     rate=@rate,
     charge=@rate,
+    discount=@discount,
     GST=@gst,
     Bed=@bed,
     totalamount=@total
@@ -2501,6 +2538,7 @@ WHERE hotel_id=@hotel
                     cmd.Parameters.Add("@departure", SqlDbType.VarChar, 20).Value = LegacyDate(newDeparture);
                     cmd.Parameters.Add("@nights", SqlDbType.Decimal).Value = newNights;
                     cmd.Parameters.Add("@rate", SqlDbType.Decimal).Value = newBase;
+                    cmd.Parameters.Add("@discount", SqlDbType.Decimal).Value = newDiscount;
                     cmd.Parameters.Add("@gst", SqlDbType.Decimal).Value = newGst;
                     cmd.Parameters.Add("@bed", SqlDbType.Decimal).Value = newBed;
                     cmd.Parameters.Add("@total", SqlDbType.Decimal).Value = newTotal;
@@ -2516,7 +2554,7 @@ WHERE hotel_id=@hotel
                 await InsertLogAsync(cn, tx, hotelId, userId, userName, ip, request.RegId,
                     "SHRINK RESERVATION",
                     $"Departure: {current.Departure:dd MMM yyyy} → {newDeparture:dd MMM yyyy}; " +
-                    $"nightly rate: {chosenPerNight:0.00}", ct);
+                    $"nightly rate: {chosenPerNight:0.00}; discount: {current.Discount:0.00} → {newDiscount:0.00}", ct);
 
                 resultTotal = newTotal;
             }
@@ -3793,6 +3831,7 @@ SELECT TOP (1) p.ID,p.reg_id,ISNULL(p.room_no,'') room_no,ISNULL(p.[Type],'') ro
  ISNULL(TRY_CONVERT(decimal(18,2),p.rate),0) rate,
  ISNULL(TRY_CONVERT(decimal(18,2),p.GST),0) gst,
  ISNULL(TRY_CONVERT(decimal(18,2),p.Bed),0) bed,
+ ISNULL(TRY_CONVERT(decimal(18,2),p.discount),0) discount,
  ISNULL(TRY_CONVERT(decimal(18,2),p.totalamount),0) total
 FROM dbo.payments p WITH ({paymentHint})
 LEFT JOIN dbo.create_room cr {categoryHint} ON cr.hotel_id=p.hotel_id AND cr.description=p.[Type]
@@ -3809,7 +3848,7 @@ WHERE p.hotel_id=@hotel AND p.reg_id=@reg AND p.ID=@id AND LTRIM(RTRIM(ISNULL(p.
             PaymentId = I(rd, "ID"), RegId = S(rd, "reg_id"), RoomNo = S(rd, "room_no"),
             CategoryName = S(rd, "room_category"), CategoryId = S(rd, "category_id"),
             Arrival = a.Value, Departure = d.Value, ActualCheckoutDate = D(rd, "actual_checkout_date"), Status = S(rd, "res_status"),
-            Rate = M(rd, "rate"), Gst = M(rd, "gst"), Bed = M(rd, "bed"), Total = M(rd, "total")
+            Rate = M(rd, "rate"), Gst = M(rd, "gst"), Bed = M(rd, "bed"), Discount = M(rd, "discount"), Total = M(rd, "total")
         };
     }
 
@@ -4625,6 +4664,7 @@ WHERE HotelID=@hotel
         public decimal Rate { get; init; }
         public decimal Gst { get; init; }
         public decimal Bed { get; init; }
+        public decimal Discount { get; init; }
         public decimal Total { get; init; }
     }
 }

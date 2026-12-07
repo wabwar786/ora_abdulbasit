@@ -196,6 +196,7 @@ public sealed class CheckInChargeRow
     public bool CanDelete { get; set; }
     public string DeleteLockTitle { get; set; } = string.Empty;
     public bool CanEditRate { get; set; }
+    public bool CanEditDiscount { get; set; }
     public bool CanChangeRoom { get; set; }
 }
 
@@ -435,6 +436,13 @@ public sealed class UpdateChargeRateRequest
     public string RegId { get; set; } = string.Empty;
     public int PaymentId { get; set; }
     public decimal Rate { get; set; }
+}
+
+public sealed class UpdateChargeDiscountRequest
+{
+    public string RegId { get; set; } = string.Empty;
+    public int PaymentId { get; set; }
+    public decimal? Discount { get; set; }
 }
 
 public sealed class UpdateChargeGuestNameRequest

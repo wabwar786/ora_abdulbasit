@@ -20,6 +20,7 @@ public interface ICheckInService
     Task<CheckInOperationResult> UpdateGuestNameAsync(string hotelId, string userId, string userName, string ip, UpdateGuestNameRequest request, CancellationToken ct = default);
     Task<CheckInOperationResult> AddChargeAsync(string hotelId, string hotelName, string userId, string userName, string ip, AddCheckInChargeRequest request, CancellationToken ct = default, bool isCouncil = false);
     Task<CheckInOperationResult> DeleteChargeAsync(string hotelId, string hotelName, string userId, string userName, string ip, string regId, int paymentId, CancellationToken ct = default);
+    Task<CheckInOperationResult> UpdateChargeDiscountAsync(string hotelId, string userId, string userName, string ip, UpdateChargeDiscountRequest request, CancellationToken ct = default);
     Task<CheckInOperationResult> UpdateChargeRateAsync(string hotelId, string userId, string userName, string ip, UpdateChargeRateRequest request, CancellationToken ct = default);
     Task<CheckInOperationResult> UpdateChargeGuestNameAsync(string hotelId, string userId, string userName, string ip, UpdateChargeGuestNameRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<LookupOption>> GetRoomChangeOptionsAsync(string hotelId, string userId, int paymentId, CancellationToken ct = default, bool isCouncil = false);

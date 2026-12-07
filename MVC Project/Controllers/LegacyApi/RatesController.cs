@@ -1062,6 +1062,199 @@ OPTION (MAXRECURSION 0);";
             }
         }
 
+        // RoomsTB supplies the room list; payments.res_status determines occupancy.
+        public class CheckedInRoomDto
+        {
+            public string HotelName { get; set; } = string.Empty;
+            public string Regid { get; set; } = string.Empty;
+            public string RoomNo { get; set; } = string.Empty;
+            public string RoomCategory { get; set; } = string.Empty;
+            public string RoomStatus { get; set; } = string.Empty;
+            public bool IsCheckedIn { get; set; }
+            public string ArrivalDate { get; set; } = string.Empty;
+            public string DepartureDate { get; set; } = string.Empty;
+            public string GuestName { get; set; } = string.Empty;
+        }
+
+        public class CheckedInRoomsResponse
+        {
+            public string HotelId { get; set; } = string.Empty;
+            public string HotelName { get; set; } = string.Empty;
+            public int Count { get; set; }
+            public int CheckedInCount { get; set; }
+            public List<CheckedInRoomDto> Data { get; set; } = new List<CheckedInRoomDto>();
+        }
+
+        [HttpGet]
+        [Route("fetch-rooms")]
+        public async Task<IActionResult> GetCheckedInRooms([FromQuery] string? hotelId)
+        {
+            Response.Headers["Cache-Control"] = "no-store";
+            Response.Headers["Referrer-Policy"] = "no-referrer";
+            if (string.IsNullOrWhiteSpace(hotelId))
+                return BadRequest("hotelId is required.");
+            hotelId = hotelId.Trim();
+            if (hotelId.Length > 50)
+                return BadRequest("hotelId is too long.");
+
+            CancellationToken cancellationToken = HttpContext.RequestAborted;
+
+            const string sql = @"
+-- Hotel name comes from the same hotel record used by reservation emails.
+SELECT TOP (1)
+    HotelName = LTRIM(RTRIM(ISNULL(h.[name], '')))
+FROM dbo.HotelsSignUpTB h
+WHERE CONVERT(nvarchar(100), h.hotel_id) COLLATE Latin1_General_100_BIN2 = @HotelId;
+
+SELECT
+    RoomNo = LTRIM(RTRIM(ISNULL(r.room_no, ''))),
+    RoomCategory = LTRIM(RTRIM(ISNULL(r.room_category, ''))),
+    RoomStatus = CASE
+        WHEN p.IsCheckedIn = 1 THEN 'Check In'
+        -- Do not report stale occupancy from the physical room record.
+        WHEN LOWER(LTRIM(RTRIM(ISNULL(r.room_status, '')))) IN
+             ('occupied', 'check in', 'check-in', 'checked in', 'checked-in', 'in house', 'in-house')
+            THEN 'Available'
+        ELSE LTRIM(RTRIM(ISNULL(r.room_status, '')))
+    END,
+    IsCheckedIn = CAST(ISNULL(p.IsCheckedIn, 0) AS bit),
+    p.ArrivalDate,
+    p.DepartureDate,
+    GuestName = CASE WHEN p.IsCheckedIn = 1 THEN COALESCE(
+        NULLIF(LTRIM(RTRIM(p.guestname)), ''),
+        LTRIM(RTRIM(ISNULL(gi.GuestName, '') + ' ' + ISNULL(gi.LastName, '')))
+    ) ELSE '' END,
+    p.reg_id
+FROM dbo.RoomsTB r
+OUTER APPLY
+(
+    -- At most one current room-rent record per physical room.
+    SELECT TOP (1)
+        IsCheckedIn = 1,
+        p.reg_id,
+        p.guestname,
+        ArrivalDate = CONVERT(varchar(10), stay.ArrivalDate, 23),
+        DepartureDate = CONVERT(varchar(10), stay.DepartureDate, 23)
+    FROM dbo.payments p
+    CROSS APPLY
+    (
+        SELECT
+            ArrivalDate = COALESCE(
+                TRY_CONVERT(date, NULLIF(p.ArrivalDate, ''), 23),
+                TRY_CONVERT(date, NULLIF(p.ArrivalDate, ''), 110),
+                TRY_CONVERT(date, NULLIF(p.ArrivalDate, ''), 101),
+                TRY_CONVERT(date, NULLIF(p.ArrivalDate, ''), 103),
+                TRY_CONVERT(date, NULLIF(p.ArrivalDate, ''))
+            ),
+            DepartureDate = COALESCE(
+                TRY_CONVERT(date, NULLIF(p.DepartureDate, ''), 23),
+                TRY_CONVERT(date, NULLIF(p.DepartureDate, ''), 110),
+                TRY_CONVERT(date, NULLIF(p.DepartureDate, ''), 101),
+                TRY_CONVERT(date, NULLIF(p.DepartureDate, ''), 103),
+                TRY_CONVERT(date, NULLIF(p.DepartureDate, ''))
+            )
+    ) stay
+    WHERE CONVERT(nvarchar(100), p.hotel_id) COLLATE Latin1_General_100_BIN2 = @HotelId
+      AND LTRIM(RTRIM(p.room_no)) = LTRIM(RTRIM(r.room_no))
+      AND LTRIM(RTRIM(ISNULL(p.descr, ''))) = 'Room Rent'
+      AND LOWER(LTRIM(RTRIM(ISNULL(p.res_status, '')))) IN
+          ('check in', 'check-in', 'checked in', 'checked-in')
+      AND NULLIF(LTRIM(RTRIM(ISNULL(p.room_no, ''))), '') IS NOT NULL
+      AND UPPER(LTRIM(RTRIM(p.room_no))) <> 'UNASSIGNED'
+      -- Only show checked-in guests whose scheduled stay includes today.
+      -- Departure day is inclusive; overdue and invalid/missing dates are excluded.
+      AND stay.ArrivalDate <= CAST(GETDATE() AS date)
+      AND stay.DepartureDate >= CAST(GETDATE() AS date)
+    ORDER BY p.ID DESC
+) p
+OUTER APPLY
+(
+    SELECT TOP (1) g.GuestName, g.LastName
+    FROM dbo.GuestInformationLogTB g
+    WHERE p.IsCheckedIn = 1
+      AND CONVERT(nvarchar(100), g.hotel_id) COLLATE Latin1_General_100_BIN2 = @HotelId
+      AND g.reg_id = p.reg_id
+    ORDER BY g.CreatedAt DESC
+) gi
+WHERE CONVERT(nvarchar(100), r.Hotel_id) COLLATE Latin1_General_100_BIN2 = @HotelId
+ORDER BY TRY_CONVERT(int, r.room_no), r.room_no, r.room_id;";
+
+            try
+            {
+                var rooms = new List<CheckedInRoomDto>();
+                string hotelName = string.Empty;
+                int checkedInCount = 0;
+                using (var conn = new SqlConnection(_connString))
+                {
+                    await conn.OpenAsync(cancellationToken);
+                    using (var cmd = new SqlCommand(sql, conn))
+                    {
+                        cmd.CommandType = CommandType.Text;
+                        cmd.CommandTimeout = SqlTimeoutSeconds;
+                        cmd.Parameters.Add("@HotelId", SqlDbType.NVarChar, 50).Value = hotelId;
+                        using (var reader = await cmd.ExecuteReaderAsync(cancellationToken))
+                        {
+                            if (await reader.ReadAsync(cancellationToken))
+                                hotelName = AsString(reader["HotelName"]);
+
+                            if (await reader.NextResultAsync(cancellationToken))
+                            {
+                                while (await reader.ReadAsync(cancellationToken))
+                                {
+                                    bool isCheckedIn = reader.GetBoolean(reader.GetOrdinal("IsCheckedIn"));
+                                    if (isCheckedIn)
+                                        checkedInCount++;
+                                    rooms.Add(new CheckedInRoomDto
+                                    {
+                                        HotelName = hotelName,
+                                        RoomNo = AsString(reader["RoomNo"]),
+                                        RoomCategory = AsString(reader["RoomCategory"]),
+                                        RoomStatus = AsString(reader["RoomStatus"]),
+                                        IsCheckedIn = isCheckedIn,
+                                        ArrivalDate = AsString(reader["ArrivalDate"]),
+                                        DepartureDate = AsString(reader["DepartureDate"]),
+                                        GuestName = AsString(reader["GuestName"]),
+                                        Regid = AsString(reader["reg_id"])
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+
+                return Ok(new CheckedInRoomsResponse
+                {
+                    HotelId = hotelId,
+                    HotelName = hotelName,
+                    Count = rooms.Count,
+                    CheckedInCount = checkedInCount,
+                    Data = rooms
+                });
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                return new EmptyResult();
+            }
+            catch (SqlException ex) when (ex.Number == -2 || ex.Number == 1205)
+            {
+                return RetryableFailure("Checked-in rooms are temporarily busy. Please retry shortly.");
+            }
+            catch (Exception ex)
+            {
+                HttpContext.RequestServices.GetService<ILoggerFactory>()?
+                    .CreateLogger<RatesController>().LogError(
+                        "Checked-in rooms lookup failed. ErrorType={ErrorType}", ex.GetType().Name);
+                return CheckedInRoomsError(500, "An error has occurred.");
+            }
+        }
+
+        private static IActionResult CheckedInRoomsError(int status, string message) => new ContentResult
+        {
+            Content = JsonConvert.SerializeObject(new { Message = message }),
+            ContentType = "application/json; charset=utf-8",
+            StatusCode = status
+        };
+
         private IActionResult RetryableFailure(string message)
         {
             Response.Headers["Retry-After"] = "2";

@@ -30,6 +30,7 @@
         addCharge: '/CheckIn/AddCharge',
         deleteCharge: '/CheckIn/DeleteCharge',
         updateRate: '/CheckIn/UpdateChargeRate',
+        updateDiscount: '/CheckIn/UpdateChargeDiscount',
         updateGuestName: '/CheckIn/UpdateChargeGuestName',
         roomChangeOptions: '/CheckIn/RoomChangeOptions',
         changeRoom: '/CheckIn/ChangeRoom',
@@ -341,6 +342,11 @@
             if (rateCell) {
                 rateCell.dataset.canEditRate = '0';
                 rateCell.title = 'Checked-out stay is read-only';
+            }
+            const discountCell = row.querySelector('.discount-cell');
+            if (discountCell) {
+                discountCell.dataset.canEditDiscount = '0';
+                discountCell.title = 'Checked-out stay is read-only';
             }
         });
 
@@ -961,7 +967,7 @@
         ['discount', 'gst', 'bedtax'].forEach(name => {
             const cells = $$(`[data-charge-col="${name}"]`);
             if (!cells.length) return;
-            const hasValue = cells.some(cell => cell.tagName === 'TD' && Math.abs(toNumber(cell.dataset.value)) > 0.000001);
+            const hasValue = cells.some(cell => cell.tagName === 'TD' && (Math.abs(toNumber(cell.dataset.value)) > 0.000001 || (name === 'discount' && cell.dataset.canEditDiscount === '1')));
             cells.forEach(cell => cell.classList.toggle('is-column-hidden', !hasValue));
         });
     }
@@ -990,7 +996,7 @@
     function applyInlineRateResult(row, data) {
         if (!row || !data) return;
         const rateCell = row.querySelector('.rate-cell');
-        if (rateCell) {
+        if (rateCell && data.rate != null) {
             rateCell.dataset.value = String(data.rate ?? 0);
             rateCell.textContent = money(data.rate);
         }
@@ -1951,6 +1957,7 @@
         const canDelete = charge.canDelete === true;
         const deleteLockTitle = String(charge.deleteLockTitle || '');
         const canEditRate = charge.canEditRate === true && isRoom;
+        const canEditDiscount = charge.canEditDiscount === true && isRoom;
 
         const row = document.createElement('tr');
         row.dataset.chargeId = String(id);
@@ -1990,7 +1997,7 @@
             <td>${visibleStay}</td>
             <td>${esc(planName)}</td>
             <td class="num rate-cell inline-editable-cell" data-value="${ratePerNight}" data-can-edit-rate="${canEditRate ? '1' : '0'}" title="${canEditRate ? 'Double-click to edit rate per night' : 'Rate update not permitted'}">${money(ratePerNight)}</td>
-            <td data-charge-col="discount" data-value="${toNumber(charge.discount)}" class="num">${money(charge.discount)}</td>
+            <td data-charge-col="discount" data-value="${toNumber(charge.discount)}" data-can-edit-discount="${canEditDiscount ? '1' : '0'}" title="${canEditDiscount ? 'Double-click to edit total room discount' : 'Discount update not permitted'}" class="num discount-cell ${canEditDiscount ? 'inline-editable-cell' : ''}">${money(charge.discount)}</td>
             <td data-charge-col="gst" data-value="${toNumber(charge.gst)}" class="num">${money(charge.gst)}</td>
             <td data-charge-col="bedtax" data-value="${toNumber(charge.bedTax)}" class="num">${money(charge.bedTax)}</td>
             <td class="num charge-total-cell" data-value="${toNumber(charge.totalAmount)}"><b>${money(charge.totalAmount)}</b></td>
@@ -2054,14 +2061,15 @@
         if (!row) return;
         const paymentId = Number(row.dataset.chargeId || 0);
         if (!paymentId) return;
-        const cell = mode === 'rate' ? row.querySelector('.rate-cell') : row.querySelector('.guest-cell');
+        const numeric = mode === 'rate' || mode === 'discount';
+        const cell = mode === 'rate' ? row.querySelector('.rate-cell') : mode === 'discount' ? row.querySelector('.discount-cell') : row.querySelector('.guest-cell');
         if (!cell || cell.querySelector('.inline-cell-editor')) return;
 
         const originalHtml = cell.innerHTML;
-        const originalValue = cell.dataset.value || (mode === 'rate' ? '0' : (cell.textContent.trim() === '—' ? '' : cell.textContent.trim()));
+        const originalValue = cell.dataset.value || (numeric ? '0' : (cell.textContent.trim() === '—' ? '' : cell.textContent.trim()));
         const editor = document.createElement('div');
         editor.className = 'inline-cell-editor';
-        editor.innerHTML = `<input class="inline-cell-input" ${mode === 'rate' ? 'type="number" min="0" step="0.01"' : 'type="text" maxlength="100"'}><button type="button" class="inline-cell-save" title="Save"><i class="fa-solid fa-check"></i></button><button type="button" class="inline-cell-cancel" title="Cancel"><i class="fa-solid fa-xmark"></i></button>`;
+        editor.innerHTML = `<input class="inline-cell-input" ${numeric ? 'type="number" min="0" step="0.01"' : 'type="text" maxlength="100"'}><button type="button" class="inline-cell-save" title="Save"><i class="fa-solid fa-check"></i></button><button type="button" class="inline-cell-cancel" title="Cancel"><i class="fa-solid fa-xmark"></i></button>`;
         cell.innerHTML = '';
         cell.appendChild(editor);
         const input = editor.querySelector('input');
@@ -2072,15 +2080,16 @@
         const cancel = () => { cell.innerHTML = originalHtml; };
         const save = async () => {
             const value = input.value.trim();
-            if (mode === 'rate' && toNumber(value) < 0) return message('Enter a valid rate.', 'error');
+            if (numeric && (!value || !input.validity.valid || !Number.isFinite(Number(value)) || Number(value) < 0)) return message(`Enter a valid ${mode}.`, 'error');
             if (mode === 'guest-name' && !value) return message('Guest name cannot be empty.', 'error');
-            showBusy(mode === 'rate' ? 'Updating rate…' : 'Updating room guest…');
+            showBusy(mode === 'rate' ? 'Updating rate…' : mode === 'discount' ? 'Updating discount…' : 'Updating room guest…');
             try {
                 const result = mode === 'rate'
                     ? await api(urls.updateRate, { method: 'POST', body: { regId, paymentId, rate: toNumber(value) } })
+                    : mode === 'discount' ? await api(urls.updateDiscount, { method: 'POST', body: { regId, paymentId, discount: Number(value) } })
                     : await api(urls.updateGuestName, { method: 'POST', body: { regId, paymentId, guestName: value } });
                 if (!result.ok) return message(result.message, 'error');
-                if (mode === 'rate') {
+                if (numeric) {
                     applyInlineRateResult(row, result.data);
                 } else {
                     cell.dataset.value = value;
@@ -3586,7 +3595,9 @@
         const guestCell = e.target.closest('.guest-cell');
         if (guestCell && guestCell.dataset.canEditGuest === '1') { startInlineChargeEdit(row, 'guest-name'); return; }
         const rateCell = e.target.closest('.rate-cell');
-        if (rateCell && rateCell.dataset.canEditRate === '1') startInlineChargeEdit(row, 'rate');
+        if (rateCell && rateCell.dataset.canEditRate === '1') { startInlineChargeEdit(row, 'rate'); return; }
+        const discountCell = e.target.closest('.discount-cell');
+        if (discountCell && discountCell.dataset.canEditDiscount === '1') startInlineChargeEdit(row, 'discount');
     });
     byId('roomChangeSave')?.addEventListener('click', saveRoomChange);
 
