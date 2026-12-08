@@ -1,4 +1,4 @@
-using System.Data;
+﻿using System.Data;
 using System.Globalization;
 using Microsoft.Data.SqlClient;
 using Orapmshms.Models;
@@ -120,6 +120,35 @@ ORDER BY ISNULL(y.Priority,0), y.ID DESC;";
         }
 
         model.ActiveRules = model.Rules.Count(x => x.IsActive);
+        await reader.DisposeAsync();
+        // Nightly occupancy, not the front desk's physical occupancy (due-outs included).
+        var today = _hotelClock.GetHotelToday(hotelId).Date;
+        var (property, categories) = await LoadLiveOccupancyAsync(connection, hotelId, today, today, cancellationToken);
+        if (property.TryGetValue(today, out var point))
+        {
+            model.TodaySellableRooms = point.Sellable;
+            model.TodayRoomsSold = point.Sold;
+            model.TodayAvailableRooms = point.Sellable - point.Sold;
+            model.TodayBlockedRooms = point.Blocked;
+            model.TodayOccupancy = Math.Round(point.Percent, 1, MidpointRounding.AwayFromZero);
+        }
+        model.CategoryOccupancy = model.RoomOptions
+            .GroupBy(x => x.Value, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .Select(option =>
+            {
+                categories.TryGetValue(OccupancyCategoryKey(today, option.Value), out var cp);
+                return new YieldCategoryOccupancyItem
+                {
+                    Category = option.Text,
+                    TotalRooms = cp.Sellable + cp.Blocked,
+                    BlockedRooms = cp.Blocked,
+                    SellableRooms = cp.Sellable,
+                    SoldRooms = cp.Sold,
+                    AvailableRooms = cp.Sellable - cp.Sold,
+                    OccupancyPercent = Math.Round(cp.Percent, 1, MidpointRounding.AwayFromZero)
+                };
+            }).OrderByDescending(x => x.OccupancyPercent).ThenBy(x => x.Category).ToList();
         return model;
     }
 
@@ -752,9 +781,9 @@ WHERE [date]>=@today
         public List<string> CategoryIds { get; } = new();
     }
 
-    private readonly record struct YieldOccupancyPoint(int Sellable, int Sold, decimal Percent);
+    private readonly record struct YieldOccupancyPoint(int Sellable, int Sold, decimal Percent, int Blocked);
     private readonly record struct YieldAppliedScope(DateTime? FromDate, DateTime? ToDate, HashSet<string> PlanIds, HashSet<string> CategoryIds);
-    private sealed record YieldDesiredRate(DateTime Date, string CategoryId, string PlanId, int RuleId, decimal BaseRate, decimal Rate);
+    private sealed record YieldDesiredRate(DateTime Date, string CategoryId, string PlanId, int RuleId, decimal BaseRate, decimal Rate, int? PreviousRuleId, decimal? PreviousRate);
 
     /// <summary>
     /// Monitor hotels with active Yield rules. Rule disable/delete paths
@@ -787,7 +816,7 @@ WHERE ISNULL(IsActive,0)=1
     /// <summary>
     /// Reservation cancellation only: undo Yield-owned daily rates on impacted stay
     /// nights if the current occupancy/rule criteria no longer justify a Yield price.
-    /// Routine background sweeps keep their existing one-time policy unchanged.
+    /// Routine background sweeps retain the last adjusted rate when no rule matches.
     /// No existing rates or manually edited rates outside those nights are touched.
     /// </summary>
     public async Task<int> RestoreAfterReservationCancellationAsync(
@@ -973,7 +1002,7 @@ SELECT @@ROWCOUNT;", cn, tx) { CommandTimeout = 120 };
     /// <summary>
     /// Evaluates active yield rules against live reservation occupancy for every stay date.
     /// The lowest Priority number wins when multiple rules target the same date/room/plan.
-    /// Each date/plan is eligible once. Later sweeps never recalculate marked rows.
+    /// Yield-owned dates are re-evaluated against the current winning rule, using the stored pre-Yield base rate.
     /// Rule disable/delete explicitly restores untouched Yield rows only.
     /// </summary>
     public async Task<YieldEvaluationResult> EvaluateActiveRulesAsync(
@@ -1024,8 +1053,9 @@ SELECT @@ROWCOUNT;", cn, tx) { CommandTimeout = 120 };
         var (propertyOccupancy, categoryOccupancy) = await LoadLiveOccupancyAsync(
             connection, hotelId, evaluationFrom, evaluationTo, cancellationToken);
         var baseRates = await LoadCategoryPlanRatesAsync(connection, hotelId, cancellationToken);
-        // Each saved Availability rate is the base for this stay date. If Yield has
-        // already run, its stored baserate is the pre-Yield rate (not the adjusted rate).
+        // For a first application use the saved daily selling rate. For a new
+        // winning rule on a Yield-owned row, use its CURRENT selling rate instead.
+        // Preserve the original baserate separately for existing restore paths.
         var dateBaseRates = await LoadDateSpecificBaseRatesAsync(
             connection, hotelId, evaluationFrom, evaluationTo, cancellationToken);
         // Source and existing Yield marker are read separately. The SQL MERGE below
@@ -1033,8 +1063,10 @@ SELECT @@ROWCOUNT;", cn, tx) { CommandTimeout = 120 };
         var originStates = await LoadYieldOriginsAsync(
             connection, hotelId, evaluationFrom, evaluationTo, cancellationToken);
 
+        // A valid winner claims the key even when no write is needed.
+        var winningKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var desiredByKey = new Dictionary<string, YieldDesiredRate>(StringComparer.OrdinalIgnoreCase);
-        foreach (var rule in rules.OrderBy(x => x.Priority).ThenBy(x => x.Id))
+        foreach (var rule in rules.OrderBy(x => x.Priority).ThenBy(OccupancyTieOrder).ThenBy(x => x.Id))
         {
             var from = rule.StayFrom.Date < today ? today : rule.StayFrom.Date;
             var to = rule.StayTo.Date > hardLimit ? hardLimit : rule.StayTo.Date;
@@ -1055,41 +1087,76 @@ SELECT @@ROWCOUNT;", cn, tx) { CommandTimeout = 120 };
                     foreach (var planId in rule.PlanIds)
                     {
                         var targetKey = RateTargetKey(date, categoryId, planId);
-                        if (desiredByKey.ContainsKey(targetKey))
+                        if (winningKeys.Contains(targetKey))
                             continue; // lower Priority number already won this target
 
-                        // ONE application per saved rate version. A real manual Cell/Bulk
-                        // price change clears the marker, allowing this rule to apply once
-                        // to the NEW manual rate. Unchanged 10-second sweeps skip it.
+                        // An existing Yield-owned rate is not a manual rate. Re-evaluate
+                        // it using the currently eligible rule, regardless of the old rule's
+                        // scope flags, type, or active/expired state. The original pre-Yield
+                        // source is not stored after uploadfrom becomes 2.
                         originStates.TryGetValue(targetKey, out var state);
-                        if (state != null && (state.AppliedRule || state.Source == "YieldApplied")) continue;
-                        var origin = state?.Source ?? "RatePlan";
-                        var allowed = origin switch
+                        int? previousRuleId = null;
+                        decimal? previousRate = null;
+                        if (state != null && (state.AppliedRule || state.Source == "YieldApplied"))
                         {
-                            "RatePlan" => rule.ApplyToRatePlan,
-                            "BulkUpdate" => rule.ApplyToBulkUpdate,
-                            "CellEdit" => rule.ApplyToCellEdit,
-                            _ => false  // Old unknown manual-origin rows stay protected.
-                        };
-                        if (!allowed) continue;
+                            // Do not overwrite manually owned or incomplete legacy rows.
+                            if (state.Source != "YieldApplied" || !state.RuleId.HasValue ||
+                                !state.CurrentRate.HasValue || !(state.OriginalBase > 0m))
+                                continue;
+                            if (!rule.ApplyToRatePlan && !rule.ApplyToBulkUpdate && !rule.ApplyToCellEdit)
+                                continue;
+                            previousRuleId = state.RuleId.Value;
+                            previousRate = state.CurrentRate;
+                        }
+                        else
+                        {
+                            var origin = state?.Source ?? "RatePlan";
+                            var allowed = origin switch
+                            {
+                                "RatePlan" => rule.ApplyToRatePlan,
+                                "BulkUpdate" => rule.ApplyToBulkUpdate,
+                                "CellEdit" => rule.ApplyToCellEdit,
+                                _ => false
+                            };
+                            if (!allowed) continue;
+                        }
+                        // A winning rule is scoped to this date/category/plan, not
+                        // to the entire rule or hotel. Claim an unchanged winner
+                        // without applying its adjustment again on routine sweeps.
+                        if (previousRuleId == rule.Id)
+                        {
+                            winningKeys.Add(targetKey);
+                            continue;
+                        }
+
                         decimal baseRate;
-                        if (state != null)
+                        if (previousRuleId.HasValue)
                         {
-                            // A datesrates row is authoritative. Never silently fall back
-                            // to category_plan for an existing (possibly invalid) daily row.
+                            // Keep the original pre-Yield baseline for the SQL
+                            // concurrency check and existing restoration logic.
+                            baseRate = state!.OriginalBase!.Value;
+                        }
+                        else if (state != null)
+                        {
+                            // A datesrates row is authoritative; don't silently replace it
+                            // with category_plan if the daily rate is missing or invalid.
                             if (!dateBaseRates.TryGetValue(targetKey, out baseRate))
                                 continue;
                         }
                         else if (!baseRates.TryGetValue(CategoryPlanKey(categoryId, planId), out baseRate))
                         {
-                            // ONLY when the date has no stored row use its plan default.
                             continue;
                         }
                         if (baseRate <= 0m) continue;
 
-                        var newRate = CalculateYieldRate(baseRate, rule.ChangeType, rule.ChangeValue, rule.ChangeUnit);
+                        // A newly winning rule adjusts the latest selling price,
+                        // not the original baserate. First-time Yield still starts
+                        // from the existing daily rate (or plan rate if no row exists).
+                        var calculationRate = previousRate ?? baseRate;
+                        var newRate = CalculateYieldRate(calculationRate, rule.ChangeType, rule.ChangeValue, rule.ChangeUnit);
+                        winningKeys.Add(targetKey);
                         desiredByKey[targetKey] = new YieldDesiredRate(
-                            date, categoryId, planId, rule.Id, baseRate, newRate);
+                            date, categoryId, planId, rule.Id, baseRate, newRate, previousRuleId, previousRate);
                     }
                 }
             }
@@ -1112,6 +1179,8 @@ CREATE TABLE #YieldDesired
     rule_id int NOT NULL,
     base_rate decimal(18,2) NOT NULL,
     new_rate decimal(18,2) NOT NULL,
+    previous_rule_id int NULL,
+    previous_rate decimal(18,2) NULL,
     PRIMARY KEY ([date],category_id,planid)
 );
 -- Scoped to this SQL connection and the current transaction. Captures exactly
@@ -1139,9 +1208,12 @@ CREATE TABLE #YieldAppliedWrites
                 table.Columns.Add("rule_id", typeof(int));
                 table.Columns.Add("base_rate", typeof(decimal));
                 table.Columns.Add("new_rate", typeof(decimal));
+                table.Columns.Add("previous_rule_id", typeof(int));
+                table.Columns.Add("previous_rate", typeof(decimal));
 
                 foreach (var item in desiredByKey.Values)
-                    table.Rows.Add(item.Date, item.CategoryId, item.PlanId, item.RuleId, item.BaseRate, item.Rate);
+                    table.Rows.Add(item.Date, item.CategoryId, item.PlanId, item.RuleId, item.BaseRate, item.Rate,
+                        (object?)item.PreviousRuleId ?? DBNull.Value, (object?)item.PreviousRate ?? DBNull.Value);
 
                 using var bulk = new SqlBulkCopy(connection, SqlBulkCopyOptions.TableLock, transaction)
                 {
@@ -1155,6 +1227,8 @@ CREATE TABLE #YieldAppliedWrites
                 bulk.ColumnMappings.Add("rule_id", "rule_id");
                 bulk.ColumnMappings.Add("base_rate", "base_rate");
                 bulk.ColumnMappings.Add("new_rate", "new_rate");
+                bulk.ColumnMappings.Add("previous_rule_id", "previous_rule_id");
+                bulk.ColumnMappings.Add("previous_rate", "previous_rate");
                 await bulk.WriteToServerAsync(table, cancellationToken);
             }
 
@@ -1168,8 +1242,8 @@ USING #YieldDesired AS S
   AND CONVERT(nvarchar(100),T.category_id)=S.category_id
   AND CONVERT(nvarchar(50),T.planid)=S.planid
 WHEN MATCHED AND
-     -- Do not process any row already touched by Yield.
-     NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(50),T.yeildruleid))), '') IS NULL
+     ((S.previous_rule_id IS NULL
+     AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(50),T.yeildruleid))), '') IS NULL
      AND ISNULL(TRY_CONVERT(int,T.uploadfrom),0) <> 2
      -- Source is checked here, not only in C#, to avoid stale snapshot races.
      AND (
@@ -1186,15 +1260,28 @@ WHEN MATCHED AND
                       WHERE y.ID=S.rule_id AND y.hotel_id=@hotel AND ISNULL(y.IsActive,0)=1
                         AND ISNULL(y.ApplyToCellEdit,0)=1))
      )
-     AND ISNULL(TRY_CONVERT(decimal(18,2),T.rate),-1)=S.base_rate
+     AND ISNULL(TRY_CONVERT(decimal(18,2),T.rate),-1)=S.base_rate)
+     OR (S.previous_rule_id IS NOT NULL
+         AND TRY_CONVERT(int,T.uploadfrom)=2
+         AND TRY_CONVERT(int,T.yeildruleid)=S.previous_rule_id
+         AND TRY_CONVERT(decimal(18,2),T.rate)=S.previous_rate
+         AND TRY_CONVERT(decimal(18,2),T.baserate)=S.base_rate
+         -- A repeat evaluation of the current rule must never compound its price.
+         AND S.previous_rule_id<>S.rule_id
+         AND EXISTS (SELECT 1 FROM dbo.YieldRulesTB y
+                     WHERE y.ID=S.rule_id AND y.hotel_id=@hotel
+                       AND ISNULL(y.IsActive,0)=1
+                       AND (ISNULL(y.ApplyToRatePlan,1)=1
+                         OR ISNULL(y.ApplyToBulkUpdate,0)=1
+                         OR ISNULL(y.ApplyToCellEdit,0)=1))))
 THEN UPDATE SET
      T.rate=CONVERT(varchar(32),S.new_rate),
      T.baserate=CONVERT(varchar(32),S.base_rate),
-     T.upload=0,
-     T.uploadfrom='2', -- Yield owns the stored price until an actual manual edit
+     T.upload=CASE WHEN S.previous_rule_id IS NOT NULL AND TRY_CONVERT(decimal(18,2),T.rate)=S.new_rate THEN T.upload ELSE 0 END,
+     T.uploadfrom='2', -- Yield owns the stored price; the current winning rule may replace it
      T.yeildruleid=CONVERT(nvarchar(50),S.rule_id),
      T.currentdate=GETDATE()
-WHEN NOT MATCHED BY TARGET AND EXISTS (
+WHEN NOT MATCHED BY TARGET AND S.previous_rule_id IS NULL AND EXISTS (
   SELECT 1 FROM dbo.YieldRulesTB y
   WHERE y.ID=S.rule_id AND y.hotel_id=@hotel AND ISNULL(y.IsActive,0)=1
     AND ISNULL(y.ApplyToRatePlan,1)=1)
@@ -1203,7 +1290,9 @@ VALUES (@hotel,S.category_id,S.planid,S.[date],CONVERT(varchar(32),S.new_rate),C
 OUTPUT $action, inserted.planid, inserted.category_id, inserted.[date],
        deleted.rate, inserted.rate, inserted.baserate
 INTO #YieldAppliedWrites ([Action],planid,category_id,[date],previous_rate,new_rate,base_rate);
--- Count only actual rate inserts or changes, not metadata-only updates.
+-- Count all applied rule changes, including same-price tier changes.
+SELECT COUNT(*) FROM #YieldAppliedWrites;
+-- Price changes alone need price history and channel upload.
 SELECT COUNT(*) FROM #YieldAppliedWrites
 WHERE [Action]=N'INSERT'
    OR TRY_CONVERT(decimal(18,4),previous_rate) IS NULL
@@ -1211,18 +1300,25 @@ WHERE [Action]=N'INSERT'
    OR TRY_CONVERT(decimal(18,4),previous_rate) <> TRY_CONVERT(decimal(18,4),new_rate);";
 
             int appliedRows;
+            int priceChangedRows;
             await using (var apply = new SqlCommand(applySql, connection, transaction) { CommandTimeout = 120 })
             {
                 apply.Parameters.Add("@hotel", SqlDbType.NVarChar, 50).Value = hotelId;
-                appliedRows = Convert.ToInt32(await apply.ExecuteScalarAsync(cancellationToken));
+                await using var result = await apply.ExecuteReaderAsync(cancellationToken);
+                if (!await result.ReadAsync(cancellationToken))
+                    throw new InvalidOperationException("Yield write count was not returned.");
+                appliedRows = result.GetInt32(0);
+                if (!await result.NextResultAsync(cancellationToken) || !await result.ReadAsync(cancellationToken))
+                    throw new InvalidOperationException("Yield price-change count was not returned.");
+                priceChangedRows = result.GetInt32(0);
             }
             // Audit only the MERGE OUTPUT, transactionally. Unchanged prices (including
             // metadata-only writes) are excluded even if another service wrote to a
             // different date in the evaluation window between snapshot and save.
-            if (appliedRows > 0)
+            if (priceChangedRows > 0)
                 await WriteAppliedYieldChangesAsync(connection, transaction, appliedAudit, cancellationToken);
 
-            // One-time policy: subsequent automatic sweeps never restore a rate merely
+            // Preserve the existing no-match policy: automatic sweeps never restore a rate merely
             // because occupancy/time conditions changed. Disable/delete is explicit.
             int restoredRows = 0;
 
@@ -1241,9 +1337,9 @@ WHERE hotel_id=@hotel AND batch_id=@batch AND rate IS NOT NULL;", connection, tr
 
             _logger.LogInformation(
                 "Automatic Yield audit committed. Hotel={HotelId}, Batch={BatchId}, " +
-                "Applied={Applied}, Restored={Restored}, HistoryRows={HistoryRows}.",
-                hotelId, audit.BatchId, appliedRows, restoredRows, auditCount);
-            if (auditCount == 0 && (appliedRows > 0 || restoredRows > 0))
+                "Applied={Applied}, PriceChanged={PriceChanged}, RuleOnly={RuleOnly}, Restored={Restored}, HistoryRows={HistoryRows}.",
+                hotelId, audit.BatchId, appliedRows, priceChangedRows, appliedRows - priceChangedRows, restoredRows, auditCount);
+            if (auditCount == 0 && (priceChangedRows > 0 || restoredRows > 0))
             {
                 _logger.LogWarning(
                     "Yield updated rows but no PRICE changes were logged. Hotel={HotelId}, Batch={BatchId}. " +
@@ -1261,7 +1357,7 @@ WHERE hotel_id=@hotel AND batch_id=@batch AND rate IS NOT NULL;", connection, tr
                 foreach (var plan in rule.PlanIds) planIds.Add(plan);
                 foreach (var category in rule.CategoryIds) categoryIds.Add(category);
             }
-            var queued = !DisableYieldChannelSync && planIds.Count > 0 && categoryIds.Count > 0 && _channelQueue.Queue(
+            var queued = (priceChangedRows > 0 || restoredRows > 0) && !DisableYieldChannelSync && planIds.Count > 0 && categoryIds.Count > 0 && _channelQueue.Queue(
                 new AvailabilityChannelSyncJob(
                     AvailabilityChannelSyncKind.YieldRates,
                     hotelId,
@@ -1493,6 +1589,9 @@ WHERE hotel_id=@hotel
         DateTime to,
         CancellationToken cancellationToken)
     {
+        // Same inventory semantics as AvailabilityBackgroundService: assigned rooms
+        // count once per night, each UNASSIGNED payment consumes a room, and blocks
+        // are excluded from sellable stock. Departure day is not a sold night.
         const string sql = @"
 ;WITH D AS
 (
@@ -1502,126 +1601,90 @@ WHERE hotel_id=@hotel
 )
 SELECT d INTO #YieldDates FROM D OPTION (MAXRECURSION 0);
 
-SELECT rt.room_no,
-       LTRIM(RTRIM(ISNULL(rt.room_category,''))) AS category_name,
-       CONVERT(nvarchar(100),Map.localcategoryid) AS localcategoryid
+SELECT DISTINCT CONVERT(nvarchar(100),localcategoryid) AS localcategoryid,
+       LTRIM(RTRIM(ISNULL(description,''))) AS category_name
+INTO #YieldCategories
+FROM dbo.create_room
+WHERE hotel_id=@hotel AND category='Room Rent'
+  AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(100),localcategoryid))), '') IS NOT NULL;
+
+SELECT DISTINCT c.localcategoryid, LTRIM(RTRIM(rt.room_no)) AS room_no
 INTO #YieldRooms
 FROM dbo.RoomsTB rt
-OUTER APPLY
-(
-    SELECT TOP (1) cr.localcategoryid
-    FROM dbo.create_room cr
-    WHERE cr.hotel_id=rt.Hotel_id
-      AND cr.category='Room Rent'
-      AND LTRIM(RTRIM(ISNULL(cr.description,'')))=LTRIM(RTRIM(ISNULL(rt.room_category,'')))
-    ORDER BY cr.localcategoryid
-) Map
-WHERE rt.Hotel_id=@hotel;
+JOIN #YieldCategories c ON c.category_name=LTRIM(RTRIM(ISNULL(rt.room_category,'')))
+WHERE rt.Hotel_id=@hotel
+  AND NULLIF(LTRIM(RTRIM(rt.room_no)), '') IS NOT NULL
+  AND UPPER(LTRIM(RTRIM(rt.room_no)))<>'UNASSIGNED';
 
-SELECT DISTINCT
-       NULLIF(LTRIM(RTRIM(p.reg_id)),'') AS reg_id,
-       NULLIF(LTRIM(RTRIM(p.room_no)),'') AS room_no,
-       CONVERT(nvarchar(100),Map.localcategoryid) AS localcategoryid,
-       COALESCE(
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''),110),
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''),103),
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''))
-       ) AS arrival_date,
-       COALESCE(
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''),110),
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''),103),
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''))
-       ) AS departure_date
-INTO #YieldStays
-FROM dbo.payments p
-OUTER APPLY
-(
-    SELECT TOP (1) cr.localcategoryid
-    FROM dbo.create_room cr
-    WHERE cr.hotel_id=p.hotel_id
-      AND cr.category='Room Rent'
-      AND LTRIM(RTRIM(ISNULL(cr.description,'')))=LTRIM(RTRIM(ISNULL(p.Type,'')))
-    ORDER BY cr.localcategoryid
-) Map
-WHERE p.hotel_id=@hotel
-  AND LTRIM(RTRIM(ISNULL(p.descr,'')))='Room Rent'
-  AND LOWER(LTRIM(RTRIM(ISNULL(p.res_status,'')))) IN ('reservation','check in','check-in','checked in','checked-in')
-  AND COALESCE(
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''),110),
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''),103),
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''))
-      )<=@to
-  AND COALESCE(
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''),110),
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''),103),
-           TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''))
-      )>@from
-  AND
-  (
-      EXISTS (SELECT 1 FROM dbo.GuestInformationLogTB gi WHERE gi.reg_id=p.reg_id AND gi.hotel_id=p.hotel_id)
-      OR EXISTS (SELECT 1 FROM dbo.NewReservationsTB nr WHERE nr.reg_id=p.reg_id AND nr.hotel_id=p.hotel_id)
-  );
-
-SELECT yd.d,COUNT(DISTINCT yr.room_no) AS blocked
-INTO #YieldBlockedProperty
+SELECT DISTINCT yd.d, yr.localcategoryid, yr.room_no
+INTO #YieldBlockedRooms
 FROM #YieldDates yd
 JOIN #YieldRooms yr ON 1=1
-JOIN dbo.RoomBlocksTB rb
-  ON rb.HotelID=@hotel
- AND rb.RoomNo=yr.room_no
- AND rb.IsActive=1
- AND CAST(rb.BlockStartDate AS date)<=yd.d
- AND yd.d<DATEADD(day,1,CAST(ISNULL(rb.BlockEndDate,'9999-12-31') AS date))
-GROUP BY yd.d;
+JOIN dbo.RoomBlocksTB rb ON rb.HotelID=@hotel AND rb.RoomNo=yr.room_no AND rb.IsActive=1
+WHERE COALESCE(TRY_CONVERT(date,rb.BlockStartDate,110),TRY_CONVERT(date,rb.BlockStartDate,23),TRY_CONVERT(date,rb.BlockStartDate,101))<=yd.d
+  AND yd.d<=COALESCE(TRY_CONVERT(date,rb.BlockEndDate,110),TRY_CONVERT(date,rb.BlockEndDate,23),TRY_CONVERT(date,rb.BlockEndDate,101),CONVERT(date,'99991231',112));
 
-SELECT yd.d,COUNT(*) AS sold
-INTO #YieldSoldProperty
-FROM #YieldDates yd
-JOIN #YieldStays ys ON ys.arrival_date<=yd.d AND yd.d<ys.departure_date
-GROUP BY yd.d;
+SELECT c.localcategoryid, LTRIM(RTRIM(ISNULL(p.room_no,''))) AS room_no,
+       stay.arrival_date,stay.departure_date
+INTO #YieldStays
+FROM dbo.payments p
+JOIN #YieldCategories c ON c.category_name=LTRIM(RTRIM(ISNULL(p.Type,'')))
+CROSS APPLY (SELECT
+    COALESCE(TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''),23),
+             TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''),110),
+             TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''),101),
+             TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''),103),
+             TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.ArrivalDate)),''))) AS arrival_date,
+    COALESCE(TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''),23),
+             TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''),110),
+             TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''),101),
+             TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''),103),
+             TRY_CONVERT(date,NULLIF(LTRIM(RTRIM(p.DepartureDate)),''))) AS departure_date
+) stay
+WHERE p.hotel_id=@hotel AND LTRIM(RTRIM(ISNULL(p.descr,'')))='Room Rent'
+  AND LOWER(LTRIM(RTRIM(ISNULL(p.res_status,'')))) IN ('check in','check-in','checked in','checked-in','checkin','reservation','provisional','tentative')
+  AND stay.arrival_date<=@to AND stay.departure_date>@from
+  AND (EXISTS (SELECT 1 FROM dbo.GuestInformationLogTB gi WHERE gi.reg_id=p.reg_id AND gi.hotel_id=p.hotel_id)
+       OR EXISTS (SELECT 1 FROM dbo.NewReservationsTB nr WHERE nr.reg_id=p.reg_id AND nr.hotel_id=p.hotel_id));
 
-DECLARE @totalRooms int=(SELECT COUNT(*) FROM #YieldRooms);
-SELECT yd.d,
-       CASE WHEN @totalRooms-ISNULL(bp.blocked,0)<0 THEN 0 ELSE @totalRooms-ISNULL(bp.blocked,0) END AS sellable,
-       ISNULL(sp.sold,0) AS sold
-FROM #YieldDates yd
-LEFT JOIN #YieldBlockedProperty bp ON bp.d=yd.d
-LEFT JOIN #YieldSoldProperty sp ON sp.d=yd.d
-ORDER BY yd.d;
+;WITH Inventory AS
+(
+    SELECT localcategoryid,COUNT(*) AS total FROM #YieldRooms GROUP BY localcategoryid
+), Blocks AS
+(
+    SELECT d,localcategoryid,COUNT(*) AS blocked FROM #YieldBlockedRooms GROUP BY d,localcategoryid
+), Assigned AS
+(
+    SELECT yd.d,ys.localcategoryid,COUNT(DISTINCT yr.room_no) AS sold
+    FROM #YieldDates yd
+    JOIN #YieldStays ys ON ys.arrival_date<=yd.d AND yd.d<ys.departure_date
+    JOIN #YieldRooms yr ON yr.localcategoryid=ys.localcategoryid AND yr.room_no=ys.room_no
+    WHERE NOT EXISTS (SELECT 1 FROM #YieldBlockedRooms br WHERE br.d=yd.d AND br.localcategoryid=yr.localcategoryid AND br.room_no=yr.room_no)
+    GROUP BY yd.d,ys.localcategoryid
+), Unassigned AS
+(
+    SELECT yd.d,ys.localcategoryid,COUNT(*) AS sold
+    FROM #YieldDates yd
+    JOIN #YieldStays ys ON ys.arrival_date<=yd.d AND yd.d<ys.departure_date
+    WHERE UPPER(ys.room_no)='UNASSIGNED'
+    GROUP BY yd.d,ys.localcategoryid
+)
+SELECT yd.d,c.localcategoryid,
+       ISNULL(i.total,0)-ISNULL(b.blocked,0) AS sellable,
+       CASE WHEN ISNULL(a.sold,0)+ISNULL(u.sold,0)>ISNULL(i.total,0)-ISNULL(b.blocked,0)
+            THEN ISNULL(i.total,0)-ISNULL(b.blocked,0)
+            ELSE ISNULL(a.sold,0)+ISNULL(u.sold,0) END AS sold,
+       ISNULL(b.blocked,0) AS blocked
+INTO #YieldOccupancy
+FROM #YieldDates yd CROSS JOIN (SELECT DISTINCT localcategoryid FROM #YieldCategories) c
+LEFT JOIN Inventory i ON i.localcategoryid=c.localcategoryid
+LEFT JOIN Blocks b ON b.d=yd.d AND b.localcategoryid=c.localcategoryid
+LEFT JOIN Assigned a ON a.d=yd.d AND a.localcategoryid=c.localcategoryid
+LEFT JOIN Unassigned u ON u.d=yd.d AND u.localcategoryid=c.localcategoryid;
 
-SELECT localcategoryid,COUNT(*) AS inventory
-INTO #YieldCategoryInventory
-FROM #YieldRooms
-WHERE NULLIF(localcategoryid,'') IS NOT NULL
-GROUP BY localcategoryid;
-
-SELECT yd.d,yr.localcategoryid,COUNT(DISTINCT yr.room_no) AS blocked
-INTO #YieldBlockedCategory
-FROM #YieldDates yd
-JOIN #YieldRooms yr ON NULLIF(yr.localcategoryid,'') IS NOT NULL
-JOIN dbo.RoomBlocksTB rb
-  ON rb.HotelID=@hotel
- AND rb.RoomNo=yr.room_no
- AND rb.IsActive=1
- AND CAST(rb.BlockStartDate AS date)<=yd.d
- AND yd.d<DATEADD(day,1,CAST(ISNULL(rb.BlockEndDate,'9999-12-31') AS date))
-GROUP BY yd.d,yr.localcategoryid;
-
-SELECT yd.d,ys.localcategoryid,COUNT(*) AS sold
-INTO #YieldSoldCategory
-FROM #YieldDates yd
-JOIN #YieldStays ys ON ys.arrival_date<=yd.d AND yd.d<ys.departure_date
-WHERE NULLIF(ys.localcategoryid,'') IS NOT NULL
-GROUP BY yd.d,ys.localcategoryid;
-
-SELECT yd.d,ci.localcategoryid,
-       CASE WHEN ci.inventory-ISNULL(bc.blocked,0)<0 THEN 0 ELSE ci.inventory-ISNULL(bc.blocked,0) END AS sellable,
-       ISNULL(sc.sold,0) AS sold
-FROM #YieldDates yd
-CROSS JOIN #YieldCategoryInventory ci
-LEFT JOIN #YieldBlockedCategory bc ON bc.d=yd.d AND bc.localcategoryid=ci.localcategoryid
-LEFT JOIN #YieldSoldCategory sc ON sc.d=yd.d AND sc.localcategoryid=ci.localcategoryid
-ORDER BY yd.d,ci.localcategoryid;";
+SELECT yd.d,ISNULL(SUM(o.sellable),0) AS sellable,ISNULL(SUM(o.sold),0) AS sold,ISNULL(SUM(o.blocked),0) AS blocked
+FROM #YieldDates yd LEFT JOIN #YieldOccupancy o ON o.d=yd.d GROUP BY yd.d ORDER BY yd.d;
+SELECT d,localcategoryid,sellable,sold,blocked FROM #YieldOccupancy ORDER BY d,localcategoryid;";
 
         var property = new Dictionary<DateTime, YieldOccupancyPoint>();
         var category = new Dictionary<string, YieldOccupancyPoint>(StringComparer.OrdinalIgnoreCase);
@@ -1633,7 +1696,7 @@ ORDER BY yd.d,ci.localcategoryid;";
         while (await reader.ReadAsync(cancellationToken))
         {
             var date = Convert.ToDateTime(reader["d"], CultureInfo.InvariantCulture).Date;
-            property[date] = MakeOccupancyPoint(ToInt(reader["sellable"]), ToInt(reader["sold"]));
+            property[date] = MakeOccupancyPoint(ToInt(reader["sellable"]), ToInt(reader["sold"]), ToInt(reader["blocked"]));
         }
         await reader.NextResultAsync(cancellationToken);
         while (await reader.ReadAsync(cancellationToken))
@@ -1641,20 +1704,20 @@ ORDER BY yd.d,ci.localcategoryid;";
             var date = Convert.ToDateTime(reader["d"], CultureInfo.InvariantCulture).Date;
             var categoryId = DbText(reader["localcategoryid"]);
             if (categoryId.Length == 0) continue;
-            category[OccupancyCategoryKey(date, categoryId)] = MakeOccupancyPoint(ToInt(reader["sellable"]), ToInt(reader["sold"]));
+            category[OccupancyCategoryKey(date, categoryId)] = MakeOccupancyPoint(ToInt(reader["sellable"]), ToInt(reader["sold"]), ToInt(reader["blocked"]));
         }
         return (property, category);
     }
 
-    private static YieldOccupancyPoint MakeOccupancyPoint(int sellable, int sold)
+    private static YieldOccupancyPoint MakeOccupancyPoint(int sellable, int sold, int blocked)
     {
         sellable = Math.Max(0, sellable);
         sold = Math.Max(0, Math.Min(sold, sellable));
         var percent = sellable <= 0 ? 0m : Math.Round(sold * 100m / sellable, 2, MidpointRounding.AwayFromZero);
-        return new YieldOccupancyPoint(sellable, sold, percent);
+        return new YieldOccupancyPoint(sellable, sold, percent, Math.Max(0, blocked));
     }
 
-    private sealed record YieldOriginState(string Source, bool AppliedRule);
+    private sealed record YieldOriginState(string Source, bool AppliedRule, int? RuleId, decimal? CurrentRate, decimal? OriginalBase);
 
     private static async Task<Dictionary<string, YieldOriginState>> LoadYieldOriginsAsync(
         SqlConnection connection, string hotelId, DateTime from, DateTime to,
@@ -1667,6 +1730,9 @@ ORDER BY yd.d,ci.localcategoryid;";
         CONVERT(nvarchar(50),dr.planid) AS PlanId,
         CASE WHEN NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(50),dr.yeildruleid))), '') IS NULL
              THEN 0 ELSE 1 END AS AppliedRule,
+        TRY_CONVERT(int,dr.yeildruleid) AS RuleId,
+        TRY_CONVERT(decimal(18,2),dr.rate) AS CurrentRate,
+        TRY_CONVERT(decimal(18,2),dr.baserate) AS OriginalBase,
         CASE TRY_CONVERT(int,dr.uploadfrom)
              WHEN 0 THEN N'RatePlan'
              WHEN 1 THEN N'BulkUpdate'
@@ -1680,7 +1746,7 @@ ORDER BY yd.d,ci.localcategoryid;";
  FROM dbo.datesrates dr
  WHERE dr.hotel_id=@hotel AND dr.[date]>=@from AND dr.[date]<DATEADD(day,1,@to)
 )
-SELECT StayDate,CategoryId,PlanId,AppliedRule,RateSource FROM x WHERE rn=1;";
+SELECT StayDate,CategoryId,PlanId,AppliedRule,RateSource,RuleId,CurrentRate,OriginalBase FROM x WHERE rn=1;";
         var result = new Dictionary<string, YieldOriginState>(StringComparer.OrdinalIgnoreCase);
         await using var cmd = new SqlCommand(sql, connection) { CommandTimeout = 60 };
         cmd.Parameters.Add("@hotel", SqlDbType.NVarChar, 50).Value = hotelId;
@@ -1691,7 +1757,8 @@ SELECT StayDate,CategoryId,PlanId,AppliedRule,RateSource FROM x WHERE rn=1;";
         {
             var key = RateTargetKey(Convert.ToDateTime(reader["StayDate"]),
                 DbText(reader["CategoryId"]), DbText(reader["PlanId"]));
-            result[key] = new YieldOriginState(DbText(reader["RateSource"]), ToInt(reader["AppliedRule"]) != 0);
+            result[key] = new YieldOriginState(DbText(reader["RateSource"]), ToInt(reader["AppliedRule"]) != 0,
+                ToNullableInt(reader["RuleId"]), ToNullableDecimal(reader["CurrentRate"]), ToNullableDecimal(reader["OriginalBase"]));
         }
         return result;
     }
@@ -1790,6 +1857,11 @@ SELECT category_id,planid,effective_rate FROM x WHERE rn=1;";
         }
         return result;
     }
+
+    // Preserve numeric priority. On a tie, room-type occupancy is more specific
+    // than property occupancy; other rule types keep their relative ID order.
+    private static int OccupancyTieOrder(ActiveYieldRule rule) =>
+        rule.RuleType.Equals("OCC_PCT_ROOMTYPE", StringComparison.OrdinalIgnoreCase) ? 0 : 1;
 
     private static bool RuleTriggerMatches(
         ActiveYieldRule rule,

@@ -218,7 +218,9 @@ public sealed class AvailabilityController : Controller
             HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
             startDate,
             endDate,
-            request?.CategoryId?.Trim() ?? string.Empty));
+            request?.CategoryId?.Trim() ?? string.Empty,
+            RunReservationYield: true,
+            YieldSource: "InventoryAutoUpdate"));
 
         return Json(new
         {

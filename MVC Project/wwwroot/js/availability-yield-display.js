@@ -79,6 +79,23 @@
     });
     document.addEventListener("keydown", event => { if (event.key === "Escape") { hideLegend(); hideTooltip(); } });
     function hideTooltip() { tooltip.hidden = true; activeCell = null; }
+    // baserate is the original pre-Yield baseline, not the input to the
+    // latest rule. Compute the actual net change from the stored selling rate.
+    function totalYieldAdjustment(baseValue, sellingValue, currency) {
+        const cents = value => {
+            if (value == null || String(value).trim() === "") return null;
+            const number = Number(value);
+            if (!Number.isFinite(number) || number < 0) return null;
+            const result = Math.round(number * 100);
+            return Number.isSafeInteger(result) ? result : null;
+        };
+        const base = cents(baseValue), selling = cents(sellingValue);
+        if (base == null || base <= 0 || selling == null) return "Unavailable";
+        const difference = selling - base;
+        const sign = difference > 0 ? "+" : difference < 0 ? "-" : "";
+        const amount = sign + (Math.abs(difference) / 100).toFixed(2);
+        return [currency, amount].filter(Boolean).join(" ");
+    }
     function showTooltip(cell) {
         if (!legend.hidden || cell.classList.contains("rate-dirty-cell") || cell.classList.contains("state-negative")) return;
         const d = cell.dataset;
@@ -93,7 +110,7 @@
             row.append(node("span", "", label), node("strong", "", value)); tooltip.append(row);
         }
         line("Original rate", money(d.yieldBase));
-        line("Rule adjustment", d.yieldAdjustment || "Unavailable");
+        line("Total Yield Adjustment", totalYieldAdjustment(d.yieldBase, d.yieldSelling, d.yieldCurrency));
         line("Selling rate", money(d.yieldSelling));
         activeCell = cell; tooltip.hidden = false; position(tooltip, cell, false);
     }

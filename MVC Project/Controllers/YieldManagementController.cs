@@ -11,7 +11,6 @@ namespace Orapmshms.Controllers;
 public sealed class YieldManagementController : Controller
 {
     private readonly IYieldManagementService _yieldService;
-    private readonly IDashboardService _dashboardService;
     private readonly IHotelClock _hotelClock;
     private readonly ILogger<YieldManagementController> _logger;
 
@@ -23,21 +22,13 @@ public sealed class YieldManagementController : Controller
         ILoggerFactory loggerFactory,
         ILogger<YieldManagementController> logger)
     {
-        // Do not require any new Program.cs registrations. These two existing service
-        // classes are lightweight and are composed here from services that the project
-        // already registers (IHotelClock, channel queue, memory cache) plus ASP.NET
-        // Core built-ins (IConfiguration and ILoggerFactory).
+        // Reuse existing DI registrations and the shared Yield service.
+        // Keep the constructor signature for compatibility.
         _yieldService = new YieldManagementService(
             configuration,
             hotelClock,
             channelQueue,
             loggerFactory.CreateLogger<YieldManagementService>());
-
-        _dashboardService = new DashboardService(
-            configuration,
-            hotelClock,
-            cache,
-            loggerFactory.CreateLogger<DashboardService>());
 
         _hotelClock = hotelClock;
         _logger = logger;
@@ -54,18 +45,14 @@ public sealed class YieldManagementController : Controller
         var today = _hotelClock.GetHotelToday(hotelId).Date;
         try
         {
-            // Load rule-management data and today's room state in parallel. This keeps
-            // first paint fast and reuses the dashboard's proven room-status logic.
+            // Both the management page and evaluation use nightly Yield occupancy.
             var evaluationTask = _yieldService.EvaluateActiveRulesAsync(hotelId, cancellationToken);
             var pageTask = _yieldService.GetPageAsync(
                 hotelId,
                 SessionValue("HotelName"),
                 cancellationToken);
-            var roomsTask = _dashboardService.GetRoomStatusAsync(hotelId, today, cancellationToken);
-
-            await Task.WhenAll(evaluationTask, pageTask, roomsTask);
+            await Task.WhenAll(evaluationTask, pageTask);
             var model = await pageTask;
-            ApplyOccupancy(model, await roomsTask);
             model.HotelTodayIso = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             return View(model);
         }
@@ -243,40 +230,6 @@ public sealed class YieldManagementController : Controller
         }
     }
 
-    private static void ApplyOccupancy(
-        YieldManagementPageViewModel model,
-        IReadOnlyList<DashboardRoomStatusItem> rooms)
-    {
-        model.TodayBlockedRooms = rooms.Count(x => string.Equals(x.State, "ooo", StringComparison.OrdinalIgnoreCase));
-        model.TodayRoomsSold = rooms.Count(x => x.State is "checkin" or "reservation");
-        model.TodaySellableRooms = Math.Max(0, rooms.Count - model.TodayBlockedRooms);
-        model.TodayAvailableRooms = Math.Max(0, model.TodaySellableRooms - model.TodayRoomsSold);
-        model.TodayOccupancy = model.TodaySellableRooms <= 0
-            ? 0m
-            : Math.Round(model.TodayRoomsSold * 100m / model.TodaySellableRooms, 1);
-
-        model.CategoryOccupancy = rooms
-            .GroupBy(x => string.IsNullOrWhiteSpace(x.Category) ? "Uncategorised" : x.Category.Trim(), StringComparer.OrdinalIgnoreCase)
-            .Select(group =>
-            {
-                var blocked = group.Count(x => string.Equals(x.State, "ooo", StringComparison.OrdinalIgnoreCase));
-                var sold = group.Count(x => x.State is "checkin" or "reservation");
-                var sellable = Math.Max(0, group.Count() - blocked);
-                return new YieldCategoryOccupancyItem
-                {
-                    Category = group.Key,
-                    TotalRooms = group.Count(),
-                    BlockedRooms = blocked,
-                    SellableRooms = sellable,
-                    SoldRooms = sold,
-                    AvailableRooms = Math.Max(0, sellable - sold),
-                    OccupancyPercent = sellable <= 0 ? 0m : Math.Round(sold * 100m / sellable, 1)
-                };
-            })
-            .OrderByDescending(x => x.OccupancyPercent)
-            .ThenBy(x => x.Category)
-            .ToList();
-    }
     private string SessionValue(string key) => HttpContext.Session.GetString(key)?.Trim() ?? string.Empty;
     private string ClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
 }
