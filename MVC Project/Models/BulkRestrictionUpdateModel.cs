@@ -60,3 +60,10 @@ public sealed class BulkRestrictionUpdateModel
     public string DateTo { get; set; } = string.Empty;
     public string ChangesText { get; set; } = string.Empty;
 }
+
+// Current dated restrictions and enabled rate-plan defaults, independent of upload history.
+public sealed record AppliedRestrictionRow(
+    string CategoryId, string PlanId, string RoomType, string RatePlan,
+    string RestrictionKey, int Value, string DateFrom, string DateTo, bool IsPlanDefault = false);
+
+public sealed record AppliedRestrictionPage(int Total, IReadOnlyList<AppliedRestrictionRow> Rows);

@@ -144,6 +144,38 @@ public sealed class BulkUpdateRestrictionsController : Controller
         }
     }
 
+    [HttpGet("Applied")]
+    public async Task<IActionResult> Applied(
+        string? search, string? restrictionKey, int page = 1, int pageSize = 30,
+        CancellationToken cancellationToken = default)
+    {
+        var hotelId = SessionValue("hotel");
+        if (hotelId.Length == 0 || SessionValue("UserId").Length == 0)
+            return Unauthorized(new { ok = false, message = "Your login session is missing. Please sign in again." });
+        try
+        {
+            var result = await _availabilityService.GetAppliedRestrictionsAsync(
+                hotelId, search, restrictionKey, page, pageSize, cancellationToken);
+            return Json(new { ok = true, total = result.Total, rows = result.Rows });
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new EmptyResult();
+        }
+        catch (Exception ex)
+        {
+            var traceId = HttpContext.TraceIdentifier;
+            _logger.LogError(ex, "Applied restrictions failed for hotel {HotelId}. Trace={TraceId}", hotelId, traceId);
+            if (ex is Microsoft.Data.SqlClient.SqlException sqlException)
+            {
+                return StatusCode(500, new { ok = false,
+                    message = $"Unable to load applied restrictions (SQL error {sqlException.Number}).",
+                    traceId });
+            }
+            return StatusCode(500, new { ok = false, message = "Unable to load applied restrictions.", traceId });
+        }
+    }
+
     [HttpGet("History")]
     public async Task<IActionResult> History(
         string? search,

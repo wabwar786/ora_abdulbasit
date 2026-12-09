@@ -1358,3 +1358,25 @@ body.fdc-move-drop-pending .fdc-drag-focus-backdrop{
 @media(max-width:720px){
   #fdcOverlay.fdc-extend-mode .fdc-resize-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+
+/* Daily calendar: compact seven-day navigation alongside the period arrows. */
+.fdc-date-nav-week{flex-shrink:0}
+.fdc-date-nav-week .fdc-week-nav{padding:0 9px;min-width:62px;white-space:nowrap;background:#f0f5fa;color:#23496b;font-weight:500;font-size:11px}
+.fdc-date-nav-week .fdc-week-nav:hover{background:#e1edf8}
+.fdc-date-nav-week .fdc-week-nav:focus-visible{outline:2px solid #4b89f8;outline-offset:-2px}
+@media(max-width:760px){
+  .fdc-timeline:has(.fdc-date-nav-week){height:auto;flex:0 0 auto;min-height:42px;flex-wrap:wrap;padding:6px 8px;row-gap:5px}
+  .fdc-date-nav-week{max-width:100%;margin-left:auto}
+}
+@media(max-width:560px){
+  .fdc-timeline:has(.fdc-date-nav-week) .fdc-tools{order:1}
+  .fdc-date-nav-week{order:2;width:100%;height:auto;display:grid;grid-template-columns:38px auto minmax(0,1fr) 38px;margin:0}
+  .fdc-date-nav-week #fdcPrev{grid-area:1/1}
+  .fdc-date-nav-week #fdcToday{grid-area:1/2}
+  .fdc-date-nav-week #fdcRange{grid-area:1/3;min-width:0;padding:0 3px;font-size:10px}
+  .fdc-date-nav-week #fdcNext{grid-area:1/4}
+  .fdc-date-nav-week #fdcPrev7{grid-area:2/1/3/3}
+  .fdc-date-nav-week #fdcNext7{grid-area:2/3/3/5}
+  .fdc-date-nav-week .fdc-week-nav{border-top:1px solid #dce4ec}
+}

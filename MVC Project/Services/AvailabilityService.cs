@@ -15,6 +15,15 @@ public sealed class AvailabilityService : IAvailabilityService
     private readonly IAvailabilityChannelSyncQueue _channelSyncQueue;
     private readonly IMemoryCache _cache;
     private readonly ILogger<AvailabilityService> _logger;
+    // A save invalidates every cached range for this hotel, including overlapping ranges.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> RestrictionRevisions =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private static long RestrictionRevision(string hotelId) =>
+        RestrictionRevisions.GetOrAdd(hotelId.Trim(), 0);
+
+    private static void InvalidateRestrictionRanges(string hotelId) =>
+        RestrictionRevisions.AddOrUpdate(hotelId.Trim(), 1, (_, revision) => revision + 1);
 
     public AvailabilityService(
         IConfiguration configuration,
@@ -141,6 +150,7 @@ public sealed class AvailabilityService : IAvailabilityService
         var availabilityTask = WithConnectionAsync(
             connection => LoadAvailabilityAsync(connection, hotelId, categoryIds, startDate, endDate, cancellationToken),
             cancellationToken);
+        var restrictionRevision = RestrictionRevision(hotelId);
         var ratesTask = WithConnectionAsync(
             connection => LoadRatesAsync(connection, hotelId, categoryIds, startDate, endDate, cancellationToken, includeRestrictionDetails: true),
             cancellationToken);
@@ -170,7 +180,7 @@ public sealed class AvailabilityService : IAvailabilityService
         // per-plan cache from that same result so expanding restrictions normally needs
         // no additional SQL query. This mirrors the WebForms preload strategy while
         // still creating restriction DOM only when the user opens a plan.
-        PrimeRestrictionRangeCache(hotelId, startDate, endDate, plans, rates);
+        PrimeRestrictionRangeCache(hotelId, startDate, endDate, plans, rates, restrictionRevision);
 
         foreach (var category in visibleCategories)
         {
@@ -1035,7 +1045,7 @@ ORDER BY created_at DESC;";
             return new(false, "No restriction feature is enabled for this hotel.", new(), new());
 
         var restrictionCacheKey = RestrictionRangeCacheKey(
-            hotelId, request.CategoryId.Trim(), request.PlanId.Trim(), start, end);
+            hotelId, request.CategoryId.Trim(), request.PlanId.Trim(), start, end, RestrictionRevision(hotelId));
 
         RestrictionPlanRangeData? planRange = null;
         if (!_cache.TryGetValue<RestrictionPlanRangeData>(restrictionCacheKey, out planRange) || planRange == null)
@@ -1349,8 +1359,7 @@ WHERE hotel_id=@hotel
             AvailabilityChannelSyncKind.Restrictions, hotelId, dates.Min(), syncThrough,
             targets.Select(t => t.Plan.PlanId).ToArray(), new[] { categoryId }));
 
-        foreach (var target in targets)
-            _cache.Remove(RestrictionRangeCacheKey(hotelId, categoryId, target.Plan.PlanId, start, end));
+        InvalidateRestrictionRanges(hotelId);
         return new(true, $"{definition.Value.Label} saved for {dates.Count} day(s) across {targets.Count} plan(s) (including {addedDerived} derived). Channel upload queued.", dates.Count * targets.Count);
     }
 
@@ -1705,7 +1714,7 @@ INNER JOIN #BulkRestrictionRows R
  ON R.hotel_id=dr.hotel_id
  AND R.category_id=CONVERT(nvarchar(50),dr.category_id)
  AND R.planid=CONVERT(nvarchar(50),dr.planid)
- AND R.[date]=dr.[date]
+ AND dr.[date]>=R.[date] AND dr.[date]<DATEADD(day,1,R.[date])
 WHERE R.update_cutoff_days=1;", connection, transaction);
                 var oldValue = await oldCutoffCommand.ExecuteScalarAsync(cancellationToken);
                 if (oldValue is not null && oldValue != DBNull.Value)
@@ -1731,10 +1740,7 @@ WHERE R.update_cutoff_days=1;", connection, transaction);
             return new(false, ex.Message);
         }
 
-        foreach (var range in parsedRanges)
-            foreach (var roomId in roomIds)
-                foreach (var target in allTargets[roomId])
-                    _cache.Remove(RestrictionRangeCacheKey(hotelId, roomId, target.Plan.PlanId, range.Start, range.End));
+        InvalidateRestrictionRanges(hotelId);
 
         var minSelectedDate = selectedDates.First();
         var maxSelectedDate = selectedDates.Last();
@@ -1757,6 +1763,135 @@ WHERE R.update_cutoff_days=1;", connection, transaction);
             "Restrictions_Saved", $"Batch={batchId} | Rows={data.Rows.Count} | DerivedPairs={addedDerived} | Updated={mergeCounts.Updated} | Inserted={mergeCounts.Inserted} | Range={minSelectedDate:yyyy-MM-dd}->{maxSelectedDate:yyyy-MM-dd}", cancellationToken);
 
         return new(true, $"Saved {data.Rows.Count:N0} restriction row(s) across parent and derived plans ({addedDerived} additional derived plan/room combinations). Updated={mergeCounts.Updated:N0}, Inserted={mergeCounts.Inserted:N0}. Channel upload queued.", data.Rows.Count);
+    }
+
+    // Read current restrictions, not historical upload batches. Group consecutive
+    // dates with the same value for each room/plan/restriction independently.
+    public async Task<AppliedRestrictionPage> GetAppliedRestrictionsAsync(
+        string hotelId, string? search, string? restrictionKey, int page, int pageSize,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        hotelId = (hotelId ?? string.Empty).Trim();
+        if (hotelId.Length == 0) throw new ArgumentException("Hotel is required.", nameof(hotelId));
+        page = Math.Clamp(page, 1, 1000000);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var today = _hotelClock.GetHotelToday(hotelId).Date;
+        const string sql = @"
+;WITH Ranked AS
+(
+    SELECT LTRIM(RTRIM(CONVERT(nvarchar(100),dr.category_id))) AS category_id,
+           LTRIM(RTRIM(CONVERT(nvarchar(50),dr.planid))) AS plan_id,
+           TRY_CONVERT(date,dr.[date]) AS stay_date,
+           TRY_CONVERT(int,dr.min_los) AS min_los,
+           TRY_CONVERT(int,dr.min_stay_through) AS min_through,
+           TRY_CONVERT(int,dr.max_los) AS max_los,
+           TRY_CONVERT(int,dr.cutoff_days) AS cutoff_days,
+           ISNULL(TRY_CONVERT(int,dr.closed_to_arrival),0) AS cta,
+           ISNULL(TRY_CONVERT(int,dr.closed_to_departure),0) AS ctd,
+           CASE WHEN ISNULL(TRY_CONVERT(int,dr.stop_sell),0)=1 AND ISNULL(TRY_CONVERT(int,dr.cutoff_stop_sell),0)=0 THEN 1 ELSE 0 END AS manual_stop_sell,
+           ROW_NUMBER() OVER
+           (PARTITION BY LTRIM(RTRIM(CONVERT(nvarchar(100),dr.category_id))),
+                         LTRIM(RTRIM(CONVERT(nvarchar(50),dr.planid))),TRY_CONVERT(date,dr.[date])
+            ORDER BY CASE WHEN TRY_CONVERT(int,dr.uploadfrom) IN (1,2,3)
+                          OR NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(50),dr.yeildruleid))),N'') IS NOT NULL
+                          THEN 0 ELSE 1 END,
+                     CASE WHEN ISNULL(TRY_CONVERT(int,dr.upload),0)=0 THEN 0 ELSE 1 END,dr.ID DESC) AS rn
+    FROM dbo.datesrates dr
+    WHERE dr.hotel_id=@hotel AND TRY_CONVERT(date,dr.[date])>=@today
+), ActiveValues AS
+(
+    SELECT r.category_id,r.plan_id,r.stay_date,v.rule_key,v.rule_value
+    FROM Ranked r
+    CROSS APPLY (VALUES
+       ('min_stay_arrival',CASE WHEN r.min_los>1 THEN r.min_los END),
+       ('min_stay_through',CASE WHEN r.min_through>1 THEN r.min_through END),
+       ('max_stay',CASE WHEN r.max_los>0 THEN r.max_los END),
+       ('booking_cutoff',CASE WHEN r.cutoff_days BETWEEN 0 AND 365 THEN r.cutoff_days END),
+       ('closed_to_arrival',CASE WHEN r.cta=1 THEN 1 END),
+       ('closed_to_departure',CASE WHEN r.ctd=1 THEN 1 END),
+       ('stop_sell',CASE WHEN r.manual_stop_sell=1 THEN 1 END)
+    ) v(rule_key,rule_value)
+    WHERE r.rn=1 AND v.rule_value IS NOT NULL
+      AND (@kind=N'' OR v.rule_key=@kind)
+), Islands AS
+(
+    SELECT *,DATEDIFF(day,CONVERT(date,'19000101'),stay_date)-
+           ROW_NUMBER() OVER(PARTITION BY category_id,plan_id,rule_key,rule_value ORDER BY stay_date) AS grp
+    FROM ActiveValues
+), Ranges AS
+(
+    SELECT category_id,plan_id,rule_key,rule_value,MIN(stay_date) AS date_from,MAX(stay_date) AS date_to
+    FROM Islands
+    GROUP BY category_id,plan_id,rule_key,rule_value,grp
+), DatedRestrictions AS
+(
+SELECT r.category_id,r.plan_id,cp.category AS room_name,p.name AS plan_name,
+       r.rule_key,r.rule_value,r.date_from,r.date_to,CAST(0 AS bit) AS is_plan_default
+FROM Ranges r
+CROSS APPLY (SELECT TOP (1) CONVERT(nvarchar(4000),cp.category) AS category FROM dbo.category_plan cp
+             WHERE cp.hotel_id=@hotel AND LTRIM(RTRIM(CONVERT(nvarchar(100),cp.category_id)))=r.category_id
+               AND LTRIM(RTRIM(CONVERT(nvarchar(50),cp.localplanid)))=r.plan_id ORDER BY cp.ID DESC) cp
+CROSS APPLY (SELECT TOP (1) CONVERT(nvarchar(4000),p.name) AS name FROM dbo.plans p
+             WHERE p.hotel_id=@hotel AND LTRIM(RTRIM(CONVERT(nvarchar(50),p.localplanid)))=r.plan_id
+               AND ISNULL(TRY_CONVERT(int,p.inactive),0)=0 ORDER BY p.id DESC) p
+WHERE @search=N'' OR CHARINDEX(@search,ISNULL(cp.category,N''))>0
+   OR CHARINDEX(@search,ISNULL(p.name,N''))>0
+), RankedPlans AS
+(
+    SELECT LTRIM(RTRIM(CONVERT(nvarchar(50),p.localplanid))) AS plan_id,
+           CONVERT(nvarchar(4000),p.name) AS plan_name,
+           ISNULL(TRY_CONVERT(int,p.inactive),0) AS inactive,
+           ISNULL(TRY_CONVERT(int,p.booking_cutoff_enabled),0) AS cutoff_enabled,
+           TRY_CONVERT(int,p.booking_cutoff_days) AS cutoff_days,
+           ROW_NUMBER() OVER(PARTITION BY LTRIM(RTRIM(CONVERT(nvarchar(50),p.localplanid))) ORDER BY p.id DESC) AS rn
+    FROM dbo.plans p
+    WHERE p.hotel_id=@hotel
+), AllRestrictions AS
+(
+    SELECT category_id,plan_id,room_name,plan_name,rule_key,rule_value,date_from,date_to,is_plan_default
+    FROM DatedRestrictions
+    UNION ALL
+    SELECT CAST(N'' AS nvarchar(100)),p.plan_id,N'All linked room types',p.plan_name,
+           'booking_cutoff',p.cutoff_days,CAST(NULL AS date),CAST(NULL AS date),CAST(1 AS bit)
+    FROM RankedPlans p
+    WHERE p.rn=1 AND p.inactive=0 AND p.cutoff_enabled=1 AND p.cutoff_days BETWEEN 1 AND 365
+      AND NULLIF(p.plan_id,N'') IS NOT NULL
+      AND (@kind=N'' OR @kind=N'booking_cutoff')
+      AND (@search=N'' OR CHARINDEX(@search,ISNULL(p.plan_name,N''))>0
+           OR EXISTS (SELECT 1 FROM dbo.category_plan cp WHERE cp.hotel_id=@hotel
+                      AND LTRIM(RTRIM(CONVERT(nvarchar(50),cp.localplanid)))=p.plan_id
+                      AND CHARINDEX(@search,ISNULL(CONVERT(nvarchar(4000),cp.category),N''))>0))
+)
+SELECT category_id,plan_id,room_name,plan_name,rule_key,rule_value,date_from,date_to,is_plan_default,
+       COUNT(*) OVER() AS total
+FROM AllRestrictions
+ORDER BY is_plan_default DESC,date_from,room_name,plan_name,rule_key,date_to,category_id,plan_id,rule_value
+OFFSET @offset ROWS FETCH NEXT @size ROWS ONLY;";
+        var rows = new List<AppliedRestrictionRow>();
+        var total = 0;
+        await using var connection = new SqlConnection(_connectionString);
+        await using var command = new SqlCommand(sql, connection) { CommandTimeout = 60 };
+        command.Parameters.Add("@hotel", SqlDbType.NVarChar, 50).Value = hotelId;
+        command.Parameters.Add("@today", SqlDbType.Date).Value = today;
+        command.Parameters.Add("@search", SqlDbType.NVarChar, 200).Value = (search ?? string.Empty).Trim();
+        command.Parameters.Add("@kind", SqlDbType.NVarChar, 50).Value = (restrictionKey ?? string.Empty).Trim();
+        command.Parameters.Add("@offset", SqlDbType.Int).Value = (page - 1) * pageSize;
+        command.Parameters.Add("@size", SqlDbType.Int).Value = pageSize;
+        await connection.OpenAsync(cancellationToken);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            total = Convert.ToInt32(reader["total"], CultureInfo.InvariantCulture);
+            rows.Add(new AppliedRestrictionRow(
+                DbText(reader["category_id"]).Trim(), DbText(reader["plan_id"]).Trim(),
+                DbText(reader["room_name"]).Trim(), DbText(reader["plan_name"]).Trim(),
+                DbText(reader["rule_key"]), Convert.ToInt32(reader["rule_value"], CultureInfo.InvariantCulture),
+                reader["date_from"] == DBNull.Value ? string.Empty : Convert.ToDateTime(reader["date_from"], CultureInfo.InvariantCulture).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                reader["date_to"] == DBNull.Value ? string.Empty : Convert.ToDateTime(reader["date_to"], CultureInfo.InvariantCulture).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                Convert.ToBoolean(reader["is_plan_default"], CultureInfo.InvariantCulture)));
+        }
+        return new AppliedRestrictionPage(total, rows);
     }
 
     public async Task<BulkRestrictionUpdateModel> GetBulkRestrictionHistoryAsync(
@@ -1944,22 +2079,26 @@ FROM dbo.HotelsSignUpTB WHERE hotel_id = @hotel";
         string categoryId,
         string planId,
         DateTime start,
-        DateTime end)
-        => $"availability:restriction-range:{hotelId}:{categoryId}:{planId}:{start:yyyyMMdd}:{end:yyyyMMdd}";
+        DateTime end,
+        long revision)
+        => $"availability:restriction-range:{hotelId}:{categoryId}:{planId}:{start:yyyyMMdd}:{end:yyyyMMdd}:{revision}";
 
     private void PrimeRestrictionRangeCache(
         string hotelId,
         DateTime start,
         DateTime end,
         IReadOnlyList<AvailabilityDbPlan> plans,
-        Dictionary<(string CategoryId, string PlanId, DateTime Date), AvailabilityDbRate> rates)
+        Dictionary<(string CategoryId, string PlanId, DateTime Date), AvailabilityDbRate> rates,
+        long revision)
     {
+        // Do not prime the new cache generation with a query started before a save.
+        if (revision != RestrictionRevision(hotelId)) return;
         foreach (var plan in plans)
         {
             if (string.IsNullOrWhiteSpace(plan.CategoryId) || string.IsNullOrWhiteSpace(plan.PlanId))
                 continue;
 
-            var key = RestrictionRangeCacheKey(hotelId, plan.CategoryId, plan.PlanId, start, end);
+            var key = RestrictionRangeCacheKey(hotelId, plan.CategoryId, plan.PlanId, start, end, revision);
             var cutoff = new PlanCutoffDefault(plan.BookingCutoffEnabled, plan.BookingCutoffDays);
             _cache.Set(key, new RestrictionPlanRangeData(rates, cutoff), TimeSpan.FromSeconds(20));
         }
@@ -2365,7 +2504,9 @@ ORDER BY id DESC;
            ROW_NUMBER() OVER
            (
                PARTITION BY hotel_id,CONVERT(nvarchar(100),category_id),CONVERT(nvarchar(50),planid),CONVERT(date,[date])
-               ORDER BY CASE WHEN TRY_CONVERT(int,uploadfrom) IN (1,2,3) THEN 0 ELSE 1 END,
+               ORDER BY CASE WHEN TRY_CONVERT(int,uploadfrom) IN (1,2,3)
+                                  OR NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(50),yeildruleid))),N'') IS NOT NULL
+                              THEN 0 ELSE 1 END,
                         CASE WHEN ISNULL(upload,0)=0 THEN 0 ELSE 1 END,
                         ID DESC
            ) AS rn
@@ -3675,7 +3816,7 @@ USING
 ON T.hotel_id=S.hotel_id
 AND CONVERT(nvarchar(50),T.category_id)=S.category_id
 AND CONVERT(nvarchar(50),T.planid)=S.planid
-AND T.[date]=S.[date]
+AND T.[date]>=S.[date] AND T.[date]<DATEADD(day,1,S.[date])
 WHEN MATCHED THEN UPDATE SET
     T.min_los=CASE WHEN S.update_min_los=1 THEN S.min_los ELSE T.min_los END,
     T.min_stay_through=CASE WHEN S.update_min_stay_through=1 THEN S.min_stay_through ELSE T.min_stay_through END,
@@ -3718,7 +3859,7 @@ INNER JOIN #BulkRestrictionRows R
     ON R.hotel_id=dr.hotel_id
    AND R.category_id=CONVERT(nvarchar(50),dr.category_id)
    AND R.planid=CONVERT(nvarchar(50),dr.planid)
-   AND R.[date]=dr.[date]
+   AND dr.[date]>=R.[date] AND dr.[date]<DATEADD(day,1,R.[date])
 OUTER APPLY
 (
     SELECT TOP 1 ISNULL(p.booking_cutoff_enabled,0) AS enabled,TRY_CONVERT(int,p.booking_cutoff_days) AS days
@@ -3747,7 +3888,7 @@ CROSS APPLY
 ) ec
 CROSS APPLY
 (
-    SELECT CONVERT(bit,CASE WHEN ec.EffectiveDays>0 AND dr.[date]>=@today AND dr.[date]<=DATEADD(DAY,ec.EffectiveDays-1,@today) THEN 1 ELSE 0 END) AS ShouldClose
+    SELECT CONVERT(bit,CASE WHEN ec.EffectiveDays>0 AND dr.[date]>=@today AND dr.[date]<DATEADD(DAY,ec.EffectiveDays,@today) THEN 1 ELSE 0 END) AS ShouldClose
 ) cutoffState
 CROSS APPLY
 (

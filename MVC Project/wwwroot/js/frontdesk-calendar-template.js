@@ -2632,6 +2632,14 @@ ${tag}`:tag;
 
   $('fdcPrev').onclick=()=>{rangePicker.classList.remove('open');loadCalendar(addDays(state.start,-state.days));};
   $('fdcNext').onclick=()=>{rangePicker.classList.remove('open');loadCalendar(addDays(state.start,state.days));};
+  // Move the visible window by one week without changing its length.
+  function moveCalendarWeek(direction){
+    if(state.loading) return;
+    rangePicker.classList.remove('open');
+    return loadCalendar(addDays(state.start,direction*7));
+  }
+  $('fdcPrev7')?.addEventListener('click',()=>moveCalendarWeek(-1));
+  $('fdcNext7')?.addEventListener('click',()=>moveCalendarWeek(1));
   $('fdcToday').onclick=()=>loadCalendar(state.hotelToday);
   $('fdcRefresh').onclick=()=>loadCalendar(state.start,true);
   $('fdcRange').onclick=e=>{e.stopPropagation();openRangePicker();};

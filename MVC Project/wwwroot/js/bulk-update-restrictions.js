@@ -393,7 +393,17 @@
         }
     }
 
+    function notifyInventoryRestrictionChange() {
+        const hotelId = page.dataset.hotel;
+        if (!hotelId) return;
+        try {
+            localStorage.setItem('Availability.RestrictionsChanged.' + hotelId,
+                Date.now() + ':' + Math.random());
+        } catch { /* Storage can be unavailable; manual refresh still works. */ }
+    }
+
     async function saveRestrictions() {
+        if (appliedSaving || saveButton?.disabled) return;
         const request = buildRequest();
         const validation = validateRequest(request, true);
         if (validation) {
@@ -424,8 +434,11 @@
 
         try {
             const data = await postJson(saveUrl, request);
+            if (!data.ok) throw new Error(data.message || "Unable to save restrictions.");
+            notifyInventoryRestrictionChange();
             setStatus(data.message || "Restrictions saved successfully.");
             await runPreview(false);
+            await loadApplied(true);
             if (historyPanel?.open) await loadHistory();
         } catch (error) {
             setStatus(error.message || "Unable to save restrictions.", "error");
@@ -678,6 +691,196 @@
         }
     }
 
+    // Applied list uses the same selective Save endpoint as the existing form.
+    const appliedPanel = document.getElementById("bulkRestrictionAppliedPanel");
+    const appliedBody = document.getElementById("bulkRestrictionAppliedBody");
+    const appliedSearch = document.getElementById("bulkRestrictionAppliedSearch");
+    const appliedKind = document.getElementById("bulkRestrictionAppliedKind");
+    const appliedCount = document.getElementById("bulkRestrictionAppliedCount");
+    const appliedMessage = document.getElementById("bulkRestrictionAppliedMessage");
+    const appliedPrev = document.getElementById("bulkRestrictionAppliedPrev");
+    const appliedNext = document.getElementById("bulkRestrictionAppliedNext");
+    const appliedSize = 30;
+    let appliedPage = 1, appliedTotal = 0, appliedRows = [], appliedEdit = -1;
+    let appliedRequest = 0, appliedTimer = null, appliedSaving = false, appliedLoading = false;
+    const appliedDefinitions = {
+        min_stay_arrival: { label: "Minimum stay on arrival", field: "minStayArrival", min: 1, unit: "night(s)" },
+        min_stay_through: { label: "Minimum stay through", field: "minStayThrough", min: 1, unit: "night(s)" },
+        max_stay: { label: "Maximum stay", field: "maxStay", min: 0, unit: "night(s)" },
+        booking_cutoff: { label: "Booking cutoff", cutoff: true },
+        closed_to_arrival: { label: "Closed to arrival", field: "closedToArrivalStatus", closed: true },
+        closed_to_departure: { label: "Closed to departure", field: "closedToDepartureStatus", closed: true },
+        stop_sell: { label: "Stop sell", field: "sellingStatus", closed: true }
+    };
+
+    function appliedStatus(message, error = false) {
+        if (!appliedMessage) return;
+        appliedMessage.textContent = message || "";
+        appliedMessage.classList.toggle("is-error", error);
+    }
+
+    function appliedValue(row) {
+        const def = appliedDefinitions[row.restrictionKey];
+        if (def.cutoff) return row.isPlanDefault ? `${row.value} day(s) (default)` : row.value === 0 ? "Disabled (override)" : `${row.value} day(s)`;
+        if (def.closed) return "Closed";
+        return `${row.value} ${def.unit}`;
+    }
+
+    function appliedEditor(row) {
+        const def = appliedDefinitions[row.restrictionKey];
+        if (def.cutoff) return `<select data-applied-cutoff aria-label="Booking cutoff mode">
+            <option value="Custom" ${row.value > 0 ? "selected" : ""}>Custom days</option>
+            <option value="Disabled" ${row.value === 0 ? "selected" : ""}>Disabled</option>
+            <option value="PlanDefault">Rate plan default</option></select>
+            <input type="number" data-applied-value aria-label="Cutoff days" min="1" max="365" step="1" value="${Math.max(1, Number(row.value))}" ${row.value === 0 ? "hidden disabled" : ""}>`;
+        if (def.closed) return `<select data-applied-value aria-label="New restriction value"><option value="Closed">Closed</option><option value="Open">Open</option></select>`;
+        return `<input type="number" data-applied-value aria-label="New restriction value" min="${def.min}" step="1" value="${Number(row.value)}"> <span>${def.unit}</span>`;
+    }
+
+    function renderApplied() {
+        if (!appliedBody) return;
+        appliedBody.innerHTML = appliedRows.length ? appliedRows.map((row, i) => {
+            const def = appliedDefinitions[row.restrictionKey];
+            const planDefault = row.isPlanDefault === true;
+            const editing = !planDefault && i === appliedEdit && canUpdate;
+            const planUrl = appliedPanel.dataset.ratePlanUrl;
+            const planAction = planUrl ? `<a class="bulkrate-btn bulkrate-btn-secondary" href="${escapeHtml(planUrl + (planUrl.includes("?") ? "&" : "?") + new URLSearchParams({plan: row.ratePlan}).toString())}">Rate Plan</a>` : "Manage in Rate Plans";
+            return `<tr data-applied-row="${i}">
+                <td>${escapeHtml(row.roomType)}</td><td>${escapeHtml(row.ratePlan)}</td>
+                <td>${escapeHtml(def.label)}${planDefault ? '<br><small class="bulkrestrict-applied-source">Rate plan default</small>' : ""}</td><td>${planDefault ? "—" : escapeHtml(toDisplay(parseIso(row.dateFrom)))}</td>
+                <td>${planDefault ? "Ongoing" : escapeHtml(toDisplay(parseIso(row.dateTo)))}</td>
+                <td class="bulkrestrict-applied-value">${editing ? appliedEditor(row) : escapeHtml(appliedValue(row))}</td>
+                <td>${planDefault ? planAction : canUpdate ? (editing ? `<div class="bulkrestrict-applied-actions"><button type="button" class="bulkrate-btn bulkrate-btn-primary" data-applied-save="${i}">Save</button><button type="button" class="bulkrate-btn bulkrate-btn-secondary" data-applied-cancel>Cancel</button></div>` : `<button type="button" class="bulkrate-btn bulkrate-btn-secondary" data-applied-edit="${i}"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</button>`) : "View only"}</td>
+            </tr>`;
+        }).join("") : `<tr><td colspan="7" class="bulkrate-empty">No applied restrictions found.</td></tr>`;
+        if (appliedCount) appliedCount.textContent = appliedTotal ? `${(appliedPage - 1) * appliedSize + 1}–${Math.min(appliedPage * appliedSize, appliedTotal)} of ${appliedTotal.toLocaleString()} restrictions` : "0 restrictions";
+        if (appliedPrev) appliedPrev.disabled = appliedPage <= 1;
+        if (appliedNext) appliedNext.disabled = appliedPage * appliedSize >= appliedTotal;
+    }
+
+    async function loadApplied(reset = false) {
+        if (!appliedPanel?.dataset.url || !appliedBody || appliedSaving) return;
+        if (reset) appliedPage = 1;
+        appliedEdit = -1;
+        const serial = ++appliedRequest;
+        appliedLoading = true;
+        if (appliedMessage?.classList.contains("is-error")) appliedStatus("");
+        appliedBody.innerHTML = `<tr><td colspan="7" class="bulkrate-empty">Loading applied restrictions...</td></tr>`;
+        if (appliedPrev) appliedPrev.disabled = true;
+        if (appliedNext) appliedNext.disabled = true;
+        try {
+            const params = new URLSearchParams({page: String(appliedPage), pageSize: String(appliedSize), search: appliedSearch?.value.trim() || "", restrictionKey: appliedKind?.value || ""});
+            const response = await fetch(`${appliedPanel.dataset.url}?${params}`, {credentials: "same-origin", cache: "no-store", headers: {Accept: "application/json"}});
+            const data = await response.json().catch(() => null);
+            if (serial !== appliedRequest) return;
+            if (response.redirected && /\/LoginHMS(?:[/?]|$)/i.test(response.url))
+                throw new Error("Your login session has expired. Sign in again.");
+            if (!response.ok || !data?.ok) {
+                const message = data?.message || `Unable to load applied restrictions (HTTP ${response.status}).`;
+                throw new Error(data?.traceId ? `${message} Reference: ${data.traceId}` : message);
+            }
+            if (!Array.isArray(data.rows)) throw new Error("Invalid applied restrictions response.");
+            appliedRows = data.rows.filter(row => Object.hasOwn(appliedDefinitions, row.restrictionKey));
+            appliedTotal = Number(data.total) || 0;
+            if (!appliedRows.length && appliedPage > 1) { appliedPage = 1; return await loadApplied(); }
+            renderApplied();
+        } catch (error) {
+            if (serial !== appliedRequest) return;
+            appliedRows = [];
+            appliedTotal = 0;
+            appliedBody.innerHTML = `<tr><td colspan="7" class="bulkrate-empty">Restrictions could not be loaded. Click Refresh to try again.</td></tr>`;
+            if (appliedCount) appliedCount.textContent = "Not loaded";
+            if (appliedPrev) appliedPrev.disabled = true;
+            if (appliedNext) appliedNext.disabled = true;
+            appliedStatus(error.message || "Unable to load applied restrictions.", true);
+        } finally {
+            if (serial === appliedRequest) appliedLoading = false;
+        }
+    }
+
+    function buildAppliedRequest(row, tr) {
+        if (row.isPlanDefault) throw new Error("Change the default in Rate Plans.");
+        const def = appliedDefinitions[row.restrictionKey];
+        // Do not send any other restriction values or expand into derived plans.
+        const request = { plans: [row.planId], rooms: [row.categoryId],
+            ranges: [{start: row.dateFrom, end: row.dateTo}], days: [0,1,2,3,4,5,6],
+            confirmDerivedUpdate: false, clearAll: false };
+        const input = tr.querySelector("[data-applied-value]");
+        if (def.cutoff) {
+            request.cutoffMode = tr.querySelector("[data-applied-cutoff]").value;
+            if (request.cutoffMode === "Custom") {
+                const value = Number(input.value);
+                if (!input.value.trim() || !Number.isInteger(value) || value < 1 || value > 365) throw new Error("Enter cutoff days from 1 to 365.");
+                request.cutoff = value;
+            }
+        } else if (def.closed) {
+            request[def.field] = input.value;
+        } else {
+            const value = Number(input.value);
+            if (!input.value.trim() || !Number.isInteger(value) || value < def.min || value > 2147483647) throw new Error(`Enter a whole number of ${def.min} or greater.`);
+            request[def.field] = value;
+        }
+        return request;
+    }
+
+    async function saveApplied(index, tr) {
+        if (!canUpdate || appliedSaving || appliedLoading || saveButton?.disabled || index !== appliedEdit) return;
+        const row = appliedRows[index];
+        if (!row || row.isPlanDefault) return;
+        let request;
+        try { request = buildAppliedRequest(row, tr); }
+        catch (error) { appliedStatus(error.message, true); return; }
+        appliedSaving = true;
+        if (saveButton) saveButton.disabled = true;
+        const controls = [...appliedPanel.querySelectorAll("button,input,select")].filter(c => !c.disabled);
+        controls.forEach(c => c.disabled = true);
+        appliedStatus("Saving restriction...");
+        let saved = false;
+        try {
+            const result = await postJson(saveUrl, request);
+            if (!result.ok) throw new Error(result.message || "Unable to save restriction.");
+            saved = true;
+            notifyInventoryRestrictionChange();
+            appliedStatus("Restriction saved. Channel upload queued.");
+        } catch (error) { appliedStatus(error.message || "Unable to save restriction.", true); }
+        finally {
+            controls.forEach(c => c.disabled = false);
+            if (saveButton) saveButton.disabled = !canUpdate;
+            appliedSaving = false;
+        }
+        if (saved) {
+            await loadApplied();
+            if (historyPanel?.open) await loadHistory();
+        }
+    }
+
+    appliedPanel?.addEventListener("click", event => {
+        if (appliedSaving) return;
+        const edit = event.target.closest("[data-applied-edit]");
+        const save = event.target.closest("[data-applied-save]");
+        if (edit && canUpdate && !appliedLoading) {
+            const index = Number(edit.dataset.appliedEdit);
+            if (!appliedRows[index] || appliedRows[index].isPlanDefault) return;
+            appliedEdit = index; appliedStatus(""); renderApplied();
+            appliedBody.querySelector(`[data-applied-row='${appliedEdit}'] [data-applied-value]:not([disabled])`)?.focus();
+        } else if (save) { saveApplied(Number(save.dataset.appliedSave), save.closest("tr")); }
+        else if (event.target.closest("[data-applied-cancel]")) { appliedEdit = -1; appliedStatus(""); renderApplied(); }
+        else if (event.target.closest("#bulkRestrictionAppliedRefresh")) { appliedStatus(""); loadApplied(true); }
+        else if (event.target.closest("#bulkRestrictionAppliedPrev") && appliedPage > 1 && !appliedLoading) { appliedPage--; loadApplied(); }
+        else if (event.target.closest("#bulkRestrictionAppliedNext") && appliedPage * appliedSize < appliedTotal && !appliedLoading) { appliedPage++; loadApplied(); }
+    });
+    appliedPanel?.addEventListener("change", event => {
+        if (event.target === appliedKind) { appliedStatus(""); loadApplied(true); }
+        if (event.target.matches("[data-applied-cutoff]")) {
+            const input = event.target.closest("tr").querySelector("[data-applied-value]");
+            input.hidden = input.disabled = event.target.value !== "Custom";
+        }
+    });
+    appliedSearch?.addEventListener("input", () => {
+        window.clearTimeout(appliedTimer);
+        appliedTimer = window.setTimeout(() => { appliedStatus(""); loadApplied(true); }, 300);
+    });
+
     page.addEventListener("click", event => {
         const multiToggle = event.target.closest("[data-multi-toggle]");
         if (multiToggle) {
@@ -843,10 +1046,51 @@
         if (calendarPopover?.hidden === false) closeCalendar();
     });
 
+    // Tab navigation changes presentation only; keep the form and list state in the DOM.
+    const createTab = document.getElementById("bulkRestrictionCreateTab");
+    const viewTab = document.getElementById("bulkRestrictionViewTab");
+    const createPanel = document.getElementById("bulkRestrictionCreatePanel");
+    const createActions = document.getElementById("bulkRestrictionCreateActions");
+    const tabs = [createTab, viewTab];
+
+    function selectRestrictionTab(tab) {
+        if (!createPanel || !appliedPanel || !createTab || !viewTab || !tab) return;
+        const showApplied = tab === viewTab;
+        if (tab.getAttribute("aria-selected") === "true") return;
+        closeMultiMenus();
+        if (calendarPopover?.hidden === false) closeCalendar();
+        createPanel.hidden = showApplied;
+        if (createActions) createActions.hidden = showApplied;
+        appliedPanel.hidden = !showApplied;
+        tabs.forEach(item => {
+            const selected = item === tab;
+            item.setAttribute("aria-selected", String(selected));
+            item.tabIndex = selected ? 0 : -1;
+        });
+        // Refresh on entry, but do not discard an unfinished inline edit or restart an active save.
+        if (showApplied && appliedEdit === -1 && !appliedSaving && !appliedLoading) loadApplied();
+    }
+
+    tabs.forEach((tab, index) => {
+        tab?.addEventListener("click", () => selectRestrictionTab(tab));
+        tab?.addEventListener("keydown", event => {
+            let next;
+            if (event.key === "ArrowLeft" || event.key === "ArrowRight") next = tabs[1 - index];
+            else if (event.key === "Home") next = tabs[0];
+            else if (event.key === "End") next = tabs[1];
+            else return;
+            if (!next) return;
+            event.preventDefault();
+            selectRestrictionTab(next);
+            next.focus();
+        });
+    });
+
     addRangeRow();
     updateMultiDisplay("plans");
     updateMultiDisplay("rooms");
     resetRestrictions();
     updateSummaryCounts();
     setStatus("");
+    // The applied list loads when the View Restrictions tab is opened.
 })();

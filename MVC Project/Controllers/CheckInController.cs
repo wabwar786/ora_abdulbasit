@@ -178,6 +178,11 @@ public sealed class CheckInController : Controller
     public Task<IActionResult> UpdateChargeRate([FromBody] UpdateChargeRateRequest request, CancellationToken ct)
         => Run(() => _service.UpdateChargeRateAsync(HotelId, UserId, UserName, ClientIp(), request, ct));
 
+    [HttpPost("UpdateChargeDiscount")]
+    [ValidateAntiForgeryToken]
+    public Task<IActionResult> UpdateChargeDiscount([FromBody] UpdateChargeDiscountRequest request, CancellationToken ct)
+        => Run(() => _service.UpdateChargeDiscountAsync(HotelId, UserId, UserName, ClientIp(), request, ct));
+
     [HttpPost("UpdateChargeGuestName")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> UpdateChargeGuestName([FromBody] UpdateChargeGuestNameRequest request, CancellationToken ct)

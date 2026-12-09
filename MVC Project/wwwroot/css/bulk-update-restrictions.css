@@ -520,3 +520,70 @@
     background: transparent;
     border-color: transparent;
 }
+
+/* Applied restrictions: independent from the existing bulk form and history. */
+.bulkrestrict-applied-toolbar,.bulkrestrict-applied-footer,.bulkrestrict-applied-paging,.bulkrestrict-applied-actions {
+    display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.bulkrestrict-applied-toolbar { margin-bottom:10px; }
+.bulkrestrict-applied-toolbar input,.bulkrestrict-applied-toolbar select,.bulkrestrict-applied-table input,.bulkrestrict-applied-table select {
+    border:1px solid #d6e0ea; border-radius:6px; min-height:32px; padding:5px 9px;
+    background:#fff; color:#31475f; font:inherit; font-size:11px;
+}
+.bulkrestrict-applied-toolbar input { flex:1 1 190px; max-width:320px; }
+.bulkrestrict-applied-table-wrap { max-height:430px; overflow:auto; }
+.bulkrestrict-applied-table { min-width:810px; }
+.bulkrestrict-applied-table input[type=number] { width:85px; }
+.bulkrestrict-applied-table select { max-width:175px; }
+.bulkrestrict-applied-table .bulkrate-btn { white-space:nowrap; }
+.bulkrestrict-applied-footer { margin-top:10px; font-size:11px; color:#52677c; }
+.bulkrestrict-applied-paging { margin-left:auto; }
+#bulkRestrictionAppliedMessage { flex:1 1 180px; }
+#bulkRestrictionAppliedMessage.is-error { color:#bf3a3a; }
+.bulkrestrict-applied-value { color:#205f5a; font-weight:500; }
+
+.bulkrestrict-applied-note { margin-top:7px; color:#52677c; font-size:10.5px; }
+
+
+/* Restriction management tabs: scoped to this page. */
+.bulkrestrict-tabs {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 8px;
+    padding: 5px 8px;
+    background: #fff;
+    border: 1px solid #dbe4ed;
+    border-radius: 8px;
+    flex-wrap: wrap;
+}
+.bulkrestrict-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 6px 14px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: #52677c;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.bulkrestrict-tab:hover { background: #f3f7fa; }
+.bulkrestrict-tab[aria-selected="true"] {
+    background: #eaf1f8;
+    border-color: #d3e2f0;
+    color: #214b75;
+    font-weight: 600;
+}
+.bulkrestrict-tab:focus-visible { outline: 2px solid #2c5788; outline-offset: 2px; }
+#bulkRestrictionCreatePanel[hidden],
+#bulkRestrictionAppliedPanel[hidden],
+#bulkRestrictionCreateActions[hidden] { display: none !important; }
+
+.bulkrestrict-applied-source { color:#52677c; font-size:10.5px; font-weight:400; }
+.bulkrestrict-applied-table a.bulkrate-btn { text-decoration:none; }

@@ -110,6 +110,10 @@ public interface IAvailabilityService
         BulkRestrictionUpdateModel request,
         CancellationToken cancellationToken = default);
 
+    Task<AppliedRestrictionPage> GetAppliedRestrictionsAsync(
+        string hotelId, string? search, string? restrictionKey, int page, int pageSize,
+        CancellationToken cancellationToken = default);
+
     Task<BulkRestrictionUpdateModel> GetBulkRestrictionHistoryAsync(
         string hotelId,
         string? search,

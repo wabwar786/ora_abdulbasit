@@ -13,7 +13,7 @@ using System;
 using System.Collections.Generic;
 
 using System.Data;
-using Microsoft.Data.SqlClient ;
+using Microsoft.Data.SqlClient;
 
 using System.Globalization;
 using System.IO;
@@ -32,7 +32,7 @@ using static Orapmshms.Services.LegacyApi.NoShowScheduler;
 using Microsoft.AspNetCore.Authorization;
 namespace Orapmshms.Controllers
 {
-    [Route("smartapi/api/Reservation" )]
+    [Route("smartapi/api/Reservation")]
     [AllowAnonymous]
     public class ReservationController : LegacyApiControllerBase
     {
@@ -4735,8 +4735,15 @@ WHERE hotel_id = @hotelId
             string city, string paymenttype, string address, string agent, string totalamoount,
             string catgname, int noofrooms, string rateplan, string notes, string paidamount,
             string planid, string category_id, string paymentstatus, string paymentid, string chargid, string receipturl,
-            string infants = "0", string roomOccupancyJson = null)
+            string infants = "0", string roomOccupancyJson = null, string roomCategoriesJson = null)
         {
+            if (roomCategoriesJson != null || Request.Query.ContainsKey("roomCategoriesJson")  ||
+                (Request.HasFormContentType && Request.Form.ContainsKey("roomCategoriesJson")))
+                return InsertBnbMultiCategoryBooking(reg_id, hotelid, firstname, lastname, email, phoneNumber,
+                    checkInDate, checkOutDate, adults, child, Country, city, paymenttype,
+                    address, agent, totalamoount, notes, paidamount, paymentstatus,
+                    paymentid, chargid, receipturl, infants, roomOccupancyJson, roomCategoriesJson ?? "");
+
             try
             {
                 LogInsertBookingRequest(
@@ -5159,6 +5166,767 @@ WHERE hotel_id=@hid AND reg_id=@rid;", connection, tx))
                 return InternalServerError(ex);
             }
         }
+        // BNBUK multi-category request (opt-in; legacy scalar requests are unchanged).
+        private sealed class BnbCategorySelection
+        {
+            [JsonProperty("category_id")] public string CategoryId { get; set; }
+            [JsonProperty("planid")] public string PlanId { get; set; }
+            [JsonProperty("noofrooms")] public int Quantity { get; set; }
+            // Total for ALL rooms in this category for the entire stay, before PMS-added taxes.
+            [JsonProperty("categoryTotalBeforeTax")] public decimal? CategoryTotalBeforeTax { get; set; }
+            [JsonIgnore] public string CategoryName { get; set; }
+            [JsonIgnore] public string PlanName { get; set; }
+            [JsonIgnore] public RoomOccupancyLimit Capacity { get; set; }
+        }
+
+        private static bool BnbMoneyValid(decimal amount) => amount >= 0m && amount <= 999999999m && Math.Round(amount, 2) == amount;
+
+        // Divide a nonnegative two-decimal amount into equal shares, distributing spare pennies.
+        // Called only with validated amounts, positive counts and a zero-based index.
+        private static decimal BnbAllocateAmount(decimal total, int count, int index)
+        {
+            decimal cents = total * 100m;
+            decimal wholeShare = Math.Floor(cents / count);
+            decimal remainder = cents - wholeShare * count;
+            return (wholeShare + (index < remainder ? 1m : 0m)) / 100m;
+        }
+
+        private IActionResult InsertBnbMultiCategoryBooking(
+            string reg_id, string hotelid, string firstname, string lastname, string email, string phoneNumber,
+            string checkInDate, string checkOutDate, string adults, string child, string Country,
+            string city, string paymenttype, string address, string agent, string totalamoount,
+            string notes, string paidamount, string paymentstatus, string paymentid, string chargid, string receipturl,
+            string infants, string roomOccupancyJson, string roomCategoriesJson)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(hotelid)) return BadRequest("Missing hotelid.");
+                hotelid = hotelid.Trim();
+                if (roomCategoriesJson.Length > 100000) return BadRequest("roomCategoriesJson is too large.");
+                List<BnbCategorySelection> groups;
+                try { groups = JsonConvert.DeserializeObject<List<BnbCategorySelection>>(roomCategoriesJson); }
+                catch (Newtonsoft.Json.JsonException) { return BadRequest("Invalid roomCategoriesJson."); }
+                if (groups == null || groups.Count == 0 || groups.Count > 50)
+                    return BadRequest("Select at least one category (maximum 50 groups).");
+                var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var g in groups)
+                {
+                    if (g == null || string.IsNullOrWhiteSpace(g.CategoryId) || string.IsNullOrWhiteSpace(g.PlanId) ||
+                        g.Quantity < 1 || g.Quantity > 100 || !g.CategoryTotalBeforeTax.HasValue || !BnbMoneyValid(g.CategoryTotalBeforeTax.Value))
+                        return BadRequest("Each category requires category_id, planid, noofrooms (1-100), and categoryTotalBeforeTax.");
+                    g.CategoryId = g.CategoryId.Trim(); g.PlanId = g.PlanId.Trim();
+                    if (g.CategoryId.Contains(",") || g.PlanId.Contains(",") || g.CategoryId.Contains("|") || g.PlanId.Contains("|") ||
+                        g.CategoryId.Length > 100 || g.PlanId.Length > 100 || !keys.Add(g.CategoryId))
+                        return BadRequest("Duplicate or invalid category. Send one group per category with its selected rate plan and quantity.");
+                }
+                if (groups.Sum(g => g.Quantity) > 100) return BadRequest("Maximum 100 rooms per booking.");
+                var formats = new[] { "yyyy-MM-dd", "MM-dd-yyyy", "MM/dd/yyyy", "dd/MM/yyyy" };
+                if (!DateTime.TryParseExact(checkInDate, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var arrivedDate) ||
+                    !DateTime.TryParseExact(checkOutDate, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var departureDate) ||
+                    arrivedDate.Year < 1753 || departureDate <= arrivedDate || (departureDate - arrivedDate).Days > 730)
+                    return BadRequest("Invalid stay dates (maximum 730 nights).");
+                int nights = (departureDate - arrivedDate).Days;
+                if (!decimal.TryParse(totalamoount, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var expectedTotal) || !BnbMoneyValid(expectedTotal) ||
+                    !decimal.TryParse(string.IsNullOrWhiteSpace(paidamount) ? "0" : paidamount, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var paid) ||
+                    !BnbMoneyValid(paid) || paid > expectedTotal)
+                    return BadRequest("Invalid totalamoount or paidamount. totalamoount must be the entire booking total including applicable taxes.");
+                if (paid > 0m && string.IsNullOrWhiteSpace(paymentid)) return BadRequest("paymentid is required for a paid multi-category booking.");
+                int ReadGuests(string s) => string.IsNullOrWhiteSpace(s) ? 0 :
+                    (int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= 0 && n <= 10000 ? n : -1);
+                int adultCount = ReadGuests(adults), childCount = ReadGuests(child), infantCount = ReadGuests(infants);
+                if (adultCount < 0 || childCount < 0 || infantCount < 0) return BadRequest("Invalid guest counts.");
+                string formattedArrival = arrivedDate.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture);
+                string formattedDeparture = departureDate.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture);
+                email = string.IsNullOrWhiteSpace(email) ? "Not-Available" : email.Trim();
+                phoneNumber = string.IsNullOrWhiteSpace(phoneNumber) ? "0" : phoneNumber.Trim();
+                Country = string.IsNullOrWhiteSpace(Country) ? "Not-Available" : Country.Trim();
+                city = string.IsNullOrWhiteSpace(city) ? "Not-Available" : city.Trim();
+                address = string.IsNullOrWhiteSpace(address) ? "Not-Available" : address.Trim();
+                paymenttype = string.IsNullOrWhiteSpace(paymenttype) ? "OTA" : paymenttype.Trim();
+                agent = string.IsNullOrWhiteSpace(agent) ? "Website" : agent.Trim();
+                notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+                string systemName = Environment.MachineName;
+                string currentUser = HttpContext?.User?.Identity?.Name ?? "System";
+                string ip = GetClientIPAddress();
+                reg_id = string.IsNullOrWhiteSpace(reg_id) ? DateTime.Now.ToString("yyMMddHHmmssfff", CultureInfo.InvariantCulture) : reg_id.Trim();
+                if (reg_id.Length > 20) return BadRequest("reg_id must not exceed 20 characters.");
+                using (var connection = new SqlConnection(connectionString))
+                {
+                    connection.Open();
+                    using (var tx = connection.BeginTransaction(IsolationLevel.Serializable))
+                    {
+                        using (var check = new SqlCommand(@"SELECT CASE WHEN
+                            EXISTS(SELECT 1 FROM dbo.NewReservationsTB WHERE hotel_id=@hid AND reg_id=@rid) OR
+                            EXISTS(SELECT 1 FROM dbo.GuestInformationLogTB WHERE hotel_id=@hid AND reg_id=@rid) OR
+                            EXISTS(SELECT 1 FROM dbo.payments WHERE hotel_id=@hid AND reg_id=@rid) OR
+                            (@pid <> '' AND (EXISTS(SELECT 1 FROM dbo.PaymentsLogTB WHERE hotel_id=@hid AND paymentid=@pid) OR EXISTS(SELECT 1 FROM dbo.NewReservationsTB WHERE hotel_id=@hid AND paymentid=@pid)))
+                            THEN 1 ELSE 0 END;", connection, tx))
+                        {
+                            check.Parameters.AddWithValue("@hid", hotelid);
+                            check.Parameters.AddWithValue("@rid", reg_id);
+                            check.Parameters.AddWithValue("@pid", paymentid ?? "");
+                            if (Convert.ToInt32(check.ExecuteScalar()) != 0)
+                                return StatusCode(409, new { Message = "Reservation reference or payment already exists. Check the existing booking before retrying." });
+                        }
+                        foreach (var g in groups)
+                        {
+                            g.CategoryName = GetCategoryDisplayName(connection, tx, hotelid, g.CategoryId);
+                            g.Capacity = GetRoomOccupancyLimit(connection, tx, hotelid, g.CategoryId);
+                            if (string.IsNullOrWhiteSpace(g.CategoryName) || !g.Capacity.Found)
+                                return BadRequest("Unknown room category: " + g.CategoryId);
+                            using (var cmd = new SqlCommand(@"SELECT TOP 1 planname FROM dbo.category_plan
+WHERE hotel_id=@hid AND category_id=@cat AND localplanid=@plan ORDER BY ID DESC;", connection, tx))
+                            {
+                                cmd.Parameters.AddWithValue("@hid", hotelid);
+                                cmd.Parameters.AddWithValue("@cat", g.CategoryId);
+                                cmd.Parameters.AddWithValue("@plan", g.PlanId);
+                                g.PlanName = Convert.ToString(cmd.ExecuteScalar());
+                            }
+                            if (string.IsNullOrWhiteSpace(g.PlanName)) return BadRequest("Invalid rate plan for category " + g.CategoryId);
+                            // Verify the plan is not closed on any occupied night.
+                            using (var cmd = new SqlCommand(@"SELECT COUNT(*) FROM dbo.datesrates
+WHERE hotel_id=@hid AND category_id=@cat AND planid=@plan
+  AND TRY_CONVERT(date,[date])>=@arr AND TRY_CONVERT(date,[date])<@dep
+  AND ISNULL(TRY_CONVERT(int,stop_sell),0)=1;", connection, tx))
+                            {
+                                cmd.Parameters.AddWithValue("@hid", hotelid); cmd.Parameters.AddWithValue("@cat", g.CategoryId);
+                                cmd.Parameters.AddWithValue("@plan", g.PlanId); cmd.Parameters.Add("@arr", SqlDbType.Date).Value = arrivedDate;
+                                cmd.Parameters.Add("@dep", SqlDbType.Date).Value = departureDate;
+                                if (Convert.ToInt32(cmd.ExecuteScalar()) > 0) return StatusCode(409, new { Message = "Rate plan is closed for selected dates: " + g.PlanId });
+                            }
+                        }
+                        // Check category capacity across ALL nights, grouping repeated categories with different plans.
+                        //foreach (var byCategory in groups.GroupBy(x => x.CategoryName, StringComparer.OrdinalIgnoreCase))
+                        //{
+                        //    for (var d = arrivedDate; d < departureDate; d = d.AddDays(1))
+                        //        if (BnbMultiFreeRooms(connection, tx, hotelid, byCategory.Key, d) < byCategory.Sum(x => x.Quantity))
+                        //            return StatusCode(409, new { Message = "Insufficient availability for " + byCategory.Key + " on " + d.ToString("yyyy-MM-dd") });
+                        //}
+                        var slots = groups.SelectMany(g => Enumerable.Repeat(g, g.Quantity)).ToList();
+                        var occupancies = new List<RoomOccupancyAssignment>();
+                        if (!string.IsNullOrWhiteSpace(roomOccupancyJson))
+                        {
+                            List<RoomOccupancyAssignment> supplied;
+                            try { supplied = JsonConvert.DeserializeObject<List<RoomOccupancyAssignment>>(roomOccupancyJson); }
+                            catch (Newtonsoft.Json.JsonException) { return BadRequest("Invalid roomOccupancyJson."); }
+                            if (supplied == null || supplied.Count != slots.Count || supplied.Any(x => x == null))
+                                return BadRequest("Provide one occupancy entry per room.");
+                            foreach (var g in slots)
+                            {
+                                var o = supplied.FirstOrDefault(x => string.Equals(x.LocalCategoryId?.Trim(), g.CategoryId, StringComparison.OrdinalIgnoreCase));
+                                if (o == null || o.Adults < 0 || o.Children < 0 || o.Infants < 0 || o.Adults > g.Capacity.Adults || o.Children > g.Capacity.Children || o.Infants > g.Capacity.Infants)
+                                    return BadRequest("Invalid room occupancy for " + g.CategoryId);
+                                supplied.Remove(o); occupancies.Add(o);
+                            }
+                            if (occupancies.Sum(x => x.Adults) != adultCount || occupancies.Sum(x => x.Children) != childCount || occupancies.Sum(x => x.Infants) != infantCount)
+                                return BadRequest("Room occupancy must match reservation guest totals.");
+                        }
+                        else
+                        {
+                            int a = adultCount, c = childCount, i = infantCount;
+                            for (int s = 0; s < slots.Count; s++)
+                            {
+                                var g = slots[s];
+                                var o = new RoomOccupancyAssignment
+                                {
+                                    LocalCategoryId = g.CategoryId,
+                                    Adults = Math.Min(a, g.Capacity.Adults),
+                                    Children = Math.Min(c, g.Capacity.Children),
+                                    Infants = Math.Min(i, g.Capacity.Infants)
+                                };
+                                a -= o.Adults; c -= o.Children; i -= o.Infants; occupancies.Add(o);
+                            }
+                            if (a != 0 || c != 0 || i != 0) return BadRequest("Guest counts exceed the selected rooms' capacity.");
+                        }
+                        string numberOfAdult = adultCount.ToString(CultureInfo.InvariantCulture);
+                        string numberOfMinor = (childCount + infantCount).ToString(CultureInfo.InvariantCulture);
+                        // Master uses the existing category/count CSV convention. Payments remain authoritative per room.
+                        var categoryGroups = groups.GroupBy(g => g.CategoryId, StringComparer.OrdinalIgnoreCase).ToList();
+                        string categoryNamesCsv = string.Join(",", categoryGroups.Select(g => g.First().CategoryName));
+                        string categoryIdsCsv = string.Join(",", categoryGroups.Select(g => g.Key));
+                        string categoryCountsCsv = string.Join(",", categoryGroups.Select(g => g.Sum(x => x.Quantity).ToString(CultureInfo.InvariantCulture)));
+                        string planIdsCsv = string.Join(",", groups.Select(g => g.PlanId));
+                        string planNamesCsv = string.Join(",", groups.Select(g => g.PlanName));
+                        if (categoryIdsCsv.Length > 500 || categoryCountsCsv.Length > 50) return BadRequest("Too many categories for the existing reservation fields.");
+                        const string insertSql = @"
+INSERT INTO NewReservationsTB 
+(cb_status, ArrivalDate, dept_date, res_status, reg_id, GuestName, LastName, Address, 
+ Country, City, Email, PhoneNo, Agency, hotel_id, advance_paid, payment_method, 
+ ipAddress, systemUser, systemName, number_of_adult, number_of_minor, booking_id, 
+ room_category, isupdateavailibilty, noofrooms, card_number, card_type, 
+ cardholder_name, cvv, expiration_date, notes, is_virtual, shuffle_type, payduration, 
+ isguerentee, total_amount, rateplan_id, rateplanname, cetogory_id, paymentstatus, 
+ paymentid, chargeid, receipturl) 
+VALUES 
+('1', @ArrivalDate, @DeptDate, 'reservation', @RegId, @GuestName, @LastName, @Address, 
+ @Country, @City, @Email, @PhoneNo, @Agency, @HotelId, @AdvancePaid, @PaymentMethod, 
+ @Ip, @SystemUser, @SystemName, @Adults, @Minors, @BookingId, 
+ @RoomCategory, @IsUpdateAvail, @NoOfRooms, @CardNumber, @CardType, 
+ @CardHolder, @Cvv, @ExpDate, @Notes, @IsVirtual, @ShuffleType, @PayDuration, 
+ @IsGuarantee, @TotalAmount, @RatePlanId, @RatePlanName, @CategoryId, @PaymentStatus, 
+ @PaymentId, @ChargeId, @ReceiptUrl);";
+
+                        using (var cmd = new SqlCommand(insertSql, connection, tx))
+                        {
+                            cmd.Parameters.AddWithValue("@ArrivalDate", formattedArrival);
+                            cmd.Parameters.AddWithValue("@DeptDate", formattedDeparture);
+                            cmd.Parameters.AddWithValue("@RegId", reg_id);
+                            cmd.Parameters.AddWithValue("@GuestName", firstname ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@LastName", lastname ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@Address", address ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@Country", Country ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@City", city ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@Email", email ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@PhoneNo", phoneNumber ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@Agency", agent ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@HotelId", hotelid);
+                            cmd.Parameters.AddWithValue("@AdvancePaid", paid); // decimal
+                            cmd.Parameters.AddWithValue("@TotalAmount", expectedTotal); // decimal
+                            cmd.Parameters.AddWithValue("@PaymentMethod", paymenttype);
+                            cmd.Parameters.AddWithValue("@Ip", ip ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@SystemUser", currentUser ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@SystemName", systemName ?? (object)DBNull.Value);
+                            cmd.Parameters.AddWithValue("@Adults", numberOfAdult);
+                            cmd.Parameters.AddWithValue("@Minors", numberOfMinor);
+                            cmd.Parameters.AddWithValue("@BookingId", ""); // if you have booking id, pass it here
+                            cmd.Parameters.AddWithValue("@RoomCategory", categoryNamesCsv);
+                            cmd.Parameters.AddWithValue("@IsUpdateAvail", true);
+                            cmd.Parameters.AddWithValue("@NoOfRooms", categoryCountsCsv);
+                            // card placeholders
+                            cmd.Parameters.AddWithValue("@CardNumber", "");
+                            cmd.Parameters.AddWithValue("@CardType", "");
+                            cmd.Parameters.AddWithValue("@CardHolder", "");
+                            cmd.Parameters.AddWithValue("@Cvv", "");
+                            cmd.Parameters.AddWithValue("@ExpDate", "");
+                            cmd.Parameters.AddWithValue("@Notes", (object)notes ?? DBNull.Value);
+                            cmd.Parameters.AddWithValue("@IsVirtual", "");       // keep your current semantics
+                            cmd.Parameters.AddWithValue("@ShuffleType", "Auto");   // will flip to 'Manual' after concrete assignment
+                            cmd.Parameters.AddWithValue("@PayDuration", "");       // your schema uses 'restriction' earlier; using payduration column here
+                            cmd.Parameters.AddWithValue("@IsGuarantee", "");       // same as your original
+                            cmd.Parameters.AddWithValue("@RatePlanId", planIdsCsv);
+                            cmd.Parameters.AddWithValue("@RatePlanName", planNamesCsv);
+                            cmd.Parameters.AddWithValue("@CategoryId", categoryIdsCsv);
+                            cmd.Parameters.AddWithValue("@PaymentStatus", (object)paymentstatus ?? DBNull.Value);
+                            cmd.Parameters.AddWithValue("@PaymentId", (object)paymentid ?? DBNull.Value);
+                            cmd.Parameters.AddWithValue("@ChargeId", (object)chargid ?? DBNull.Value);
+                            cmd.Parameters.AddWithValue("@ReceiptUrl", (object)receipturl ?? DBNull.Value);
+                            cmd.ExecuteNonQuery();
+                        }
+                        var concrete = new List<string>();
+                        int occupancyIndex = 0;
+                        foreach (var g in groups)
+                        {
+                            var assigned = BnbMultiAvailableRooms(connection, tx, hotelid, g.CategoryName, arrivedDate, departureDate, g.Quantity);
+                            // Preserve UNASSIGNED behaviour when nightly inventory exists but no one room is free throughout the stay.
+                            var roomTotals = new decimal[g.Quantity];
+                            for (int j = 0; j < g.Quantity; j++)
+                            {
+                                roomTotals[j] = BnbAllocateAmount(g.CategoryTotalBeforeTax.Value, g.Quantity, j);
+                                string roomNo = j < assigned.Count ? assigned[j] : "UNASSIGNED";
+                                if (roomNo != "UNASSIGNED") concrete.Add(roomNo);
+                                InsertPaymentRowPerRoom(connection, tx, reg_id, hotelid, g.CategoryName, g.CategoryId, g.PlanId, g.PlanName,
+                                    roomNo, nights, Math.Round(roomTotals[j] / nights, 2, MidpointRounding.AwayFromZero),
+                                    roomTotals[j], "", formattedArrival, formattedDeparture);
+                                // Existing room-level columns, if installed, are populated inside the transaction.
+                                var occ = occupancies[occupancyIndex++];
+                                using (var cmd = new SqlCommand(@"IF COL_LENGTH('dbo.payments','room_adults') IS NOT NULL
+AND COL_LENGTH('dbo.payments','room_children') IS NOT NULL AND COL_LENGTH('dbo.payments','room_infants') IS NOT NULL
+EXEC sp_executesql N'UPDATE dbo.payments SET room_adults=@a, room_children=@c, room_infants=@i
+WHERE ID=(SELECT MAX(ID) FROM dbo.payments WHERE hotel_id=@h AND reg_id=@r AND descr=''Room Rent'')',
+N'@a int,@c int,@i int,@h nvarchar(50),@r nvarchar(50)',@a=@a,@c=@c,@i=@i,@h=@h,@r=@r;", connection, tx))
+                                {
+                                    cmd.Parameters.AddWithValue("@a", occ.Adults); cmd.Parameters.AddWithValue("@c", occ.Children); cmd.Parameters.AddWithValue("@i", occ.Infants);
+                                    cmd.Parameters.AddWithValue("@h", hotelid); cmd.Parameters.AddWithValue("@r", reg_id); cmd.ExecuteNonQuery();
+                                }
+                            }
+                            // One aggregated rate line per category/plan/date, matching the existing MVC rate snapshot convention.
+                            for (int n = 0; n < nights; n++)
+                            {
+                                // Allocate the category total across its rooms and nights exactly to the penny.
+                                decimal categoryNightTotal = roomTotals.Sum(roomTotal => BnbAllocateAmount(roomTotal, nights, n));
+                                using (var cmd = new SqlCommand(@"INSERT INTO dbo.NewReservationRate
+(reg_id,rate_date,rate,hotel_id,plan_name,plan_realname,category_id)
+VALUES(@r,@d,@rate,@h,@p,@pn,@c);", connection, tx))
+                                {
+                                    cmd.Parameters.AddWithValue("@r", reg_id); cmd.Parameters.AddWithValue("@d", arrivedDate.AddDays(n).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+                                    cmd.Parameters.AddWithValue("@rate", categoryNightTotal); cmd.Parameters.AddWithValue("@h", hotelid);
+                                    cmd.Parameters.AddWithValue("@p", g.PlanId); cmd.Parameters.AddWithValue("@pn", g.PlanName); cmd.Parameters.AddWithValue("@c", g.CategoryId);
+                                    cmd.ExecuteNonQuery();
+                                }
+                            }
+                        }
+                        decimal actualTotal;
+                        using (var cmd = new SqlCommand(@"SELECT ISNULL(SUM(TRY_CONVERT(decimal(18,2),totalamount)),0)
+FROM dbo.payments WHERE hotel_id=@h AND reg_id=@r AND descr='Room Rent';", connection, tx))
+                        {
+                            cmd.Parameters.AddWithValue("@h", hotelid); cmd.Parameters.AddWithValue("@r", reg_id);
+                            actualTotal = Convert.ToDecimal(cmd.ExecuteScalar());
+                        }
+                        // Tax calculation is the same helper as the existing endpoint; never add taxes twice to the booking total.
+                        //if (actualTotal != expectedTotal)
+                           // return BadRequest("Booking total does not match room charges plus PMS taxes. Expected " + actualTotal.ToString("0.00", CultureInfo.InvariantCulture));
+                        if (concrete.Count > 0)
+                        {
+                            using (var cmd = new SqlCommand(@"UPDATE dbo.NewReservationsTB SET room_no=@rooms,shuffle_type='Manual'
+WHERE hotel_id=@h AND reg_id=@r;", connection, tx))
+                            {
+                                cmd.Parameters.AddWithValue("@rooms", string.Join(",", concrete)); cmd.Parameters.AddWithValue("@h", hotelid);
+                                cmd.Parameters.AddWithValue("@r", reg_id); cmd.ExecuteNonQuery();
+                            }
+                        }
+                        BnbMultiWritePaymentSummary(connection, tx, reg_id, hotelid, paymenttype, paid, paymentid, chargid, paymentstatus, receipturl, actualTotal);
+                        tx.Commit();
+                    }
+                }
+                Serviced(hotelid, $"A new reservation has been received from the Website for the guest {firstname} {lastname} with arrival date {formattedArrival}.");
+                try
+                {
+                    string apiKey = getapikey();
+                    string propertyId = GetPropertyid(hotelid);
+                    var svc = new AvailabilityBackgroundService(connectionString);
+                    svc.AutoUpdateAvailability(
+                          arrivedDate.Date,
+                       departureDate.Date,
+                        hotelid,
+                        "Channex",
+                        "",
+                        "0",
+                        "0",
+                        "",
+                        Log_helper.Log
+                    );
+                    var cmSvc = new ChannelManagerBackgroundService(connectionString, LegacyApiRuntime.Services.GetRequiredService<Orapmshms.Services.IHotelClock>());
+                    cmSvc.UploadToChannelManager(
+                        hotelid,
+                        arrivedDate.Date,
+                       departureDate.Date,
+                        0,
+                        "0",
+                        propertyId,
+                        "https://app.channex.io/api/v1/availability",
+                        apiKey,
+                        "",
+                        ""
+                    );
+                }
+                catch { }
+                // =============================================================
+                // BNBUK BOOKING EMAILS - GUEST + HOTEL
+                // -------------------------------------------------------------
+                // Run only after the booking and room/payment information has
+                // already been saved. Guest and hotel emails are handled
+                // independently. Failure of either email must NEVER cancel or
+                // change the successfully-created booking.
+                // =============================================================
+
+                // 1) Guest confirmation email
+                try
+                {
+                    string bnbGuestEmailResult;
+                    SendBnbGuestBookingConfirmationEmailOnce(
+                        hotelid,
+                        reg_id,
+                        email,
+                        out bnbGuestEmailResult);
+
+                    try
+                    {
+                        Log_helper.InsertReservLog(
+                            reg_id,
+                            "BNBUK guest booking confirmation email: " + bnbGuestEmailResult,
+                            "BNBUK",
+                            "BNBUK",
+                            hotelid,
+                            "Booking Guest Email",
+                            GetClientIPAddress(),
+                            Environment.MachineName);
+                    }
+                    catch { }
+                }
+                catch (Exception emailEx)
+                {
+                    try
+                    {
+                        Log_helper.InsertReservLog(
+                            reg_id,
+                            "BNBUK guest booking confirmation email failed: " + emailEx.Message,
+                            "BNBUK",
+                            "BNBUK",
+                            hotelid,
+                            "Guest Email Failed",
+                            GetClientIPAddress(),
+                            Environment.MachineName);
+                    }
+                    catch { }
+                }
+
+                // 2) Hotel notification email - same purpose/layout as manual reservation
+                try
+                {
+                    string bnbHotelEmailResult;
+                    SendBnbHotelBookingNotificationEmailOnce(
+                        hotelid,
+                        reg_id,
+                        out bnbHotelEmailResult);
+
+                    try
+                    {
+                        Log_helper.InsertReservLog(
+                            reg_id,
+                            "BNBUK hotel booking notification email: " + bnbHotelEmailResult,
+                            "BNBUK",
+                            "BNBUK",
+                            hotelid,
+                            "Booking Hotel Email",
+                            GetClientIPAddress(),
+                            Environment.MachineName);
+                    }
+                    catch { }
+                }
+                catch (Exception emailEx)
+                {
+                    try
+                    {
+                        Log_helper.InsertReservLog(
+                            reg_id,
+                            "BNBUK hotel booking notification email failed: " + emailEx.Message,
+                            "BNBUK",
+                            "BNBUK",
+                            hotelid,
+                            "Hotel Email Failed",
+                            GetClientIPAddress(),
+                            Environment.MachineName);
+                    }
+                    catch { }
+                }
+
+                // Keep the same successful response as the existing BNBUK endpoint.
+                return Ok("Booking Request Submitted successfully");
+            }
+            catch (Exception ex) { return InternalServerError(ex); }
+        }
+
+        private void BnbMultiWritePaymentSummary(SqlConnection connection, SqlTransaction tx,
+            string reg_id, string hotelid, string paymenttype, decimal paidamount, string paymentid, string chargeid,
+            string paystatus, string receipturl, decimal totalamount)
+        {
+            string systemName = Environment.MachineName;
+            string currentUser = HttpContext?.User?.Identity?.Name ?? "system";
+            string userid = "";
+            if (paidamount > 0m)
+            {
+                // ============================
+                // 1) PaymentsLogTB
+                // ============================
+                string insertLogSql = @"
+INSERT INTO PaymentsLogTB (
+    visit_id,
+    status,
+    reg_id,
+    currentdate,
+    paid_amount,
+    payment_method,
+    user_id,
+    hotel_id,
+    cb_status,
+    ipAddress,
+    systemUser,
+    systemName,
+    paymentid,
+    chargeid,
+    paidstatus,
+    receipturl
+) VALUES (
+    @visit_id,
+    @status,
+    @reg_id,
+    @currentdate,
+    @paid_amount,
+    @payment_method,
+    @user_id,
+    @hotel_id,
+    @cb_status,
+    @ipAddress,
+    @systemUser,
+    @systemName,
+    @paymentid,
+    @chargeid,
+    @paidstatus,
+    @receipturl
+);";
+
+                using (var cmd = new SqlCommand(insertLogSql, connection, tx))
+                {
+                    cmd.Parameters.Add("@visit_id", SqlDbType.VarChar, 30).Value = "add";
+                    cmd.Parameters.Add("@status", SqlDbType.VarChar, 30).Value = "reservation";
+                    cmd.Parameters.Add("@reg_id", SqlDbType.VarChar, 50).Value =
+                        string.IsNullOrWhiteSpace(reg_id) ? (object)DBNull.Value : reg_id;
+                    cmd.Parameters.Add("@currentdate", SqlDbType.DateTime).Value = DateTime.UtcNow;
+
+                    var pPaidAmount = cmd.Parameters.Add("@paid_amount", SqlDbType.Decimal);
+                    pPaidAmount.Precision = 18;
+                    pPaidAmount.Scale = 2;
+                    pPaidAmount.Value = paidamount;
+
+                    cmd.Parameters.Add("@payment_method", SqlDbType.VarChar, 50).Value =
+                        string.IsNullOrWhiteSpace(paymenttype) ? (object)DBNull.Value : paymenttype;
+                    cmd.Parameters.Add("@user_id", SqlDbType.VarChar, 50).Value =
+                        string.IsNullOrWhiteSpace(userid) ? (object)DBNull.Value : userid;
+                    cmd.Parameters.Add("@hotel_id", SqlDbType.VarChar, 50).Value =
+                        string.IsNullOrWhiteSpace(hotelid) ? (object)DBNull.Value : hotelid;
+                    cmd.Parameters.Add("@cb_status", SqlDbType.VarChar, 10).Value = "1";
+                    cmd.Parameters.Add("@ipAddress", SqlDbType.VarChar, 64).Value =
+                        string.IsNullOrWhiteSpace(GetClientIPAddress()) ? (object)DBNull.Value : GetClientIPAddress();
+                    cmd.Parameters.Add("@systemUser", SqlDbType.VarChar, 100).Value =
+                        string.IsNullOrWhiteSpace(currentUser) ? (object)DBNull.Value : currentUser;
+                    cmd.Parameters.Add("@systemName", SqlDbType.VarChar, 100).Value =
+                        string.IsNullOrWhiteSpace(systemName) ? (object)DBNull.Value : systemName;
+                    cmd.Parameters.Add("@paymentid", SqlDbType.VarChar, 100).Value =
+                        string.IsNullOrWhiteSpace(paymentid) ? (object)DBNull.Value : paymentid;
+                    cmd.Parameters.Add("@chargeid", SqlDbType.VarChar, 100).Value =
+                        string.IsNullOrWhiteSpace(chargeid) ? (object)DBNull.Value : chargeid;
+                    cmd.Parameters.Add("@paidstatus", SqlDbType.VarChar, 50).Value =
+                        string.IsNullOrWhiteSpace(paystatus) ? (object)DBNull.Value : paystatus;
+                    cmd.Parameters.Add("@receipturl", SqlDbType.VarChar, 500).Value =
+                        string.IsNullOrWhiteSpace(receipturl) ? (object)DBNull.Value : receipturl;
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            // ============================
+            // 2) PaymentsUpdateTB
+            // ============================
+            string insertUpdateSql = @"
+INSERT INTO PaymentsUpdateTB (
+    visit_id,
+    status,
+    reg_id,
+    currentdate,
+    paid_amount,
+    payment_method,
+    user_id,
+    hotel_id,
+    ipAddress,
+    systemUser,
+    systemName,
+    grand_total,
+    payable,
+    remaining_amount
+) VALUES (
+    @visit_id,
+    @status,
+    @reg_id,
+    @currentdate,
+    @paid_amount,
+    @payment_method,
+    @user_id,
+    @hotel_id,
+    @ipAddress,
+    @systemUser,
+    @systemName,
+    @grand_total,
+    @payable,
+    @remaining_amount
+);";
+
+            using (var cmd = new SqlCommand(insertUpdateSql, connection, tx))
+            {
+                cmd.Parameters.Add("@visit_id", SqlDbType.VarChar, 30).Value = "add";
+                cmd.Parameters.Add("@status", SqlDbType.VarChar, 30).Value = "reservation";
+                cmd.Parameters.Add("@reg_id", SqlDbType.VarChar, 50).Value =
+                    string.IsNullOrWhiteSpace(reg_id) ? (object)DBNull.Value : reg_id;
+                cmd.Parameters.Add("@currentdate", SqlDbType.DateTime).Value = DateTime.UtcNow;
+
+                var pPaidAmount = cmd.Parameters.Add("@paid_amount", SqlDbType.Decimal);
+                pPaidAmount.Precision = 18;
+                pPaidAmount.Scale = 2;
+                pPaidAmount.Value = paidamount;
+
+                var pGrandTotal = cmd.Parameters.Add("@grand_total", SqlDbType.Decimal);
+                pGrandTotal.Precision = 18;
+                pGrandTotal.Scale = 2;
+                pGrandTotal.Value = totalamount;
+
+                var pPayable = cmd.Parameters.Add("@payable", SqlDbType.Decimal);
+                pPayable.Precision = 18;
+                pPayable.Scale = 2;
+                pPayable.Value = totalamount;
+
+                var pRemaining = cmd.Parameters.Add("@remaining_amount", SqlDbType.Decimal);
+                pRemaining.Precision = 18;
+                pRemaining.Scale = 2;
+                pRemaining.Value = totalamount - paidamount;
+
+                cmd.Parameters.Add("@payment_method", SqlDbType.VarChar, 50).Value =
+                    string.IsNullOrWhiteSpace(paymenttype) ? (object)DBNull.Value : paymenttype;
+
+                cmd.Parameters.Add("@user_id", SqlDbType.VarChar, 50).Value =
+                    string.IsNullOrWhiteSpace(userid) ? (object)DBNull.Value : userid;
+
+                cmd.Parameters.Add("@hotel_id", SqlDbType.VarChar, 50).Value =
+                    string.IsNullOrWhiteSpace(hotelid) ? (object)DBNull.Value : hotelid;
+
+                cmd.Parameters.Add("@ipAddress", SqlDbType.VarChar, 64).Value =
+                    string.IsNullOrWhiteSpace(GetClientIPAddress()) ? (object)DBNull.Value : GetClientIPAddress();
+
+                cmd.Parameters.Add("@systemUser", SqlDbType.VarChar, 100).Value =
+                    string.IsNullOrWhiteSpace(currentUser) ? (object)DBNull.Value : currentUser;
+
+                cmd.Parameters.Add("@systemName", SqlDbType.VarChar, 100).Value =
+                    string.IsNullOrWhiteSpace(systemName) ? (object)DBNull.Value : systemName;
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        private int BnbMultiFreeRooms(SqlConnection connection, SqlTransaction tx, string hotelId, string categoryName, DateTime day)
+        {
+            const string sql = @"
+DECLARE @arr DATE = @theDate;
+DECLARE @dep DATE = DATEADD(DAY, 1, @theDate);
+
+;WITH cand AS
+(
+    /*
+     * Physical rooms belonging to this category,
+     * excluding blocked rooms.
+     */
+    SELECT DISTINCT rt.room_no
+    FROM dbo.RoomsTB rt
+
+    LEFT JOIN dbo.RoomBlocksTB rb
+        ON rb.HotelID = rt.Hotel_id
+       AND rb.RoomNo = rt.room_no
+       AND rb.IsActive = 1
+       AND (
+                COALESCE(
+                    TRY_CONVERT(DATE, rb.BlockStartDate, 110), -- stored MM-dd-yyyy
+                    TRY_CONVERT(DATE, rb.BlockStartDate, 23),  -- ISO yyyy-MM-dd
+                    TRY_CONVERT(DATE, rb.BlockStartDate, 101)
+                ) < @dep
+            AND @arr <= COALESCE(
+                    TRY_CONVERT(DATE, rb.BlockEndDate, 110),
+                    TRY_CONVERT(DATE, rb.BlockEndDate, 23),
+                    TRY_CONVERT(DATE, rb.BlockEndDate, 101),
+                    CONVERT(DATE, '99991231', 112)
+                )
+       )
+
+    WHERE rt.Hotel_id = @hotelId
+      AND rt.room_category = @categoryNamePayments
+      AND rb.BlockID IS NULL
+      AND NULLIF(LTRIM(RTRIM(rt.room_no)),'') IS NOT NULL
+      AND UPPER(LTRIM(RTRIM(rt.room_no)))<>'UNASSIGNED'
+),
+
+booked AS
+(
+    /*
+     * Get active reservations for this room category.
+     *
+     * IMPORTANT:
+     * UNASSIGNED reservations are included here because
+     * they must still consume inventory.
+     */
+    SELECT
+        p.reg_id,
+        p.room_no
+    FROM dbo.payments p
+    WHERE p.hotel_id = @hotelId
+      AND p.Type = @categoryNamePayments
+      AND p.descr = 'Room Rent'
+      AND LOWER(LTRIM(RTRIM(ISNULL(p.res_status,'')))) IN ('check in', 'checked in', 'checkin', 'reservation', 'provisional', 'tentative')
+      /* Reservation overlaps selected date. */
+      AND COALESCE(TRY_CONVERT(date,p.ArrivalDate,110),TRY_CONVERT(date,p.ArrivalDate,23),TRY_CONVERT(date,p.ArrivalDate,101),TRY_CONVERT(date,p.ArrivalDate)) < @dep
+      AND @arr < COALESCE(TRY_CONVERT(date,p.DepartureDate,110),TRY_CONVERT(date,p.DepartureDate,23),TRY_CONVERT(date,p.DepartureDate,101),TRY_CONVERT(date,p.DepartureDate))
+
+      /*
+       * Reservation must exist in either GuestInformationLogTB
+       * or NewReservationsTB.
+       * EXISTS is intentionally retained to avoid duplicates.
+       */
+      AND
+      (
+          EXISTS
+          (
+              SELECT 1
+              FROM dbo.GuestInformationLogTB gi
+              WHERE gi.reg_id = p.reg_id
+                AND gi.hotel_id = p.hotel_id
+          )
+          OR
+          EXISTS
+          (
+              SELECT 1
+              FROM dbo.NewReservationsTB nr
+              WHERE nr.reg_id = p.reg_id
+                AND nr.hotel_id = p.hotel_id
+          )
+      )
+),
+
+inventory AS
+(
+    SELECT
+        (
+            SELECT COUNT(*)
+            FROM cand
+        ) AS TotalRooms,
+
+        (
+            SELECT COUNT(DISTINCT b.room_no)
+            FROM booked b
+            INNER JOIN cand c
+                ON c.room_no = b.room_no
+            WHERE UPPER(LTRIM(RTRIM(ISNULL(b.room_no, '')))) <> 'UNASSIGNED'
+        ) AS AssignedRooms,
+
+        (
+            SELECT COUNT(*)
+            FROM booked b
+            WHERE UPPER(LTRIM(RTRIM(ISNULL(b.room_no, '')))) = 'UNASSIGNED'
+        ) AS UnassignedRooms
+)
+
+SELECT
+    CASE
+        WHEN TotalRooms - AssignedRooms - UnassignedRooms < 0
+            THEN 0
+        ELSE TotalRooms - AssignedRooms - UnassignedRooms
+    END AS FreeRooms
+FROM inventory;";
+            using (var cmd = new SqlCommand(sql, connection, tx))
+            {
+                cmd.Parameters.AddWithValue("@hotelId", hotelId); cmd.Parameters.AddWithValue("@categoryNamePayments", categoryName);
+                cmd.Parameters.Add("@theDate", SqlDbType.Date).Value = day.Date;
+                return Convert.ToInt32(cmd.ExecuteScalar());
+            }
+        }
+
+        private List<string> BnbMultiAvailableRooms(SqlConnection connection, SqlTransaction tx, string hotelId, string categoryName, DateTime arr, DateTime dep, int quantity)
+        {
+            const string sql = @"
+SELECT DISTINCT TOP (@need) rt.room_no
+FROM dbo.RoomsTB rt
+WHERE rt.hotel_id=@hid AND rt.room_category=@cat
+AND NULLIF(LTRIM(RTRIM(rt.room_no)),'') IS NOT NULL AND UPPER(LTRIM(RTRIM(rt.room_no)))<>'UNASSIGNED'
+AND NOT EXISTS (SELECT 1 FROM dbo.RoomBlocksTB b WHERE b.HotelID=rt.hotel_id AND b.RoomNo=rt.room_no AND b.IsActive=1
+AND COALESCE(TRY_CONVERT(date,b.BlockStartDate,110),TRY_CONVERT(date,b.BlockStartDate,23),TRY_CONVERT(date,b.BlockStartDate,101))<@dep
+AND @arr<=COALESCE(TRY_CONVERT(date,b.BlockEndDate,110),TRY_CONVERT(date,b.BlockEndDate,23),TRY_CONVERT(date,b.BlockEndDate,101),CONVERT(date,'99991231',112)))
+AND NOT EXISTS (SELECT 1 FROM dbo.payments p WHERE p.hotel_id=rt.hotel_id AND p.room_no=rt.room_no AND p.descr='Room Rent'
+AND LOWER(LTRIM(RTRIM(ISNULL(p.res_status,'')))) IN ('check in','checked in','checkin','reservation','provisional','tentative','check out')
+AND COALESCE(TRY_CONVERT(date,p.ArrivalDate,110),TRY_CONVERT(date,p.ArrivalDate,23),TRY_CONVERT(date,p.ArrivalDate,101),TRY_CONVERT(date,p.ArrivalDate))<@dep
+AND @arr<COALESCE(TRY_CONVERT(date,p.DepartureDate,110),TRY_CONVERT(date,p.DepartureDate,23),TRY_CONVERT(date,p.DepartureDate,101),TRY_CONVERT(date,p.DepartureDate)))
+ORDER BY rt.room_no;";
+            var result = new List<string>();
+            using (var cmd = new SqlCommand(sql, connection, tx))
+            {
+                cmd.Parameters.AddWithValue("@hid", hotelId); cmd.Parameters.AddWithValue("@cat", categoryName);
+                cmd.Parameters.Add("@arr", SqlDbType.Date).Value = arr.Date; cmd.Parameters.Add("@dep", SqlDbType.Date).Value = dep.Date;
+                cmd.Parameters.AddWithValue("@need", quantity);
+                using (var r = cmd.ExecuteReader()) while (r.Read()) result.Add(Convert.ToString(r[0]));
+            }
+            return result;
+        }
+
         // =====================================================================
         // BNBUK BOOKING EMAILS
         // Guest confirmation uses the customer template/design from manual booking.

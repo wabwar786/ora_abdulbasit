@@ -1,6 +1,7 @@
 @model Orapmshms.Models.FrontDeskCalendarPageViewModel
 @{
     ViewData["Title"] = "Front Desk Calendar";
+
     Layout = "_PmsLayout";
 }
 @section Styles {
@@ -69,11 +70,13 @@
     <section class="fdc-card">
         <div class="fdc-timeline">
             <div class="fdc-title"><i class="fa-regular fa-calendar-days"></i><span>Front Desk Calendar</span></div>
-            <div class="fdc-date-nav">
+            <div class="fdc-date-nav fdc-date-nav-week">
+                <button type="button" id="fdcPrev7" class="fdc-week-nav" title="Move back 7 days" aria-label="Move back 7 days">« 7 Days</button>
                 <button type="button" id="fdcPrev" title="Previous period">‹</button>
                 <button type="button" id="fdcToday">Today</button>
                 <button type="button" id="fdcRange" class="fdc-range">@Model.StartDate.ToString("dd MMM yyyy")</button>
                 <button type="button" id="fdcNext" title="Next period">›</button>
+                <button type="button" id="fdcNext7" class="fdc-week-nav" title="Move forward 7 days" aria-label="Move forward 7 days">7 Days »</button>
             </div>
             <div class="fdc-tools">
                 <button type="button" class="fdc-tool" id="fdcRefresh" title="Refresh"><i class="fa-solid fa-rotate"></i></button>

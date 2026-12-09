@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
     'use strict';
 
     const page = document.getElementById('availabilityPage');
@@ -170,11 +170,13 @@
             const response = await fetch(gridUrl + '?' + params.toString(), {
                 method: 'GET',
                 credentials: 'same-origin',
+                cache: 'no-store',
                 headers: { 'X-Requested-With': 'XMLHttpRequest' },
                 signal: controller.signal
             });
             if (!response.ok) throw new Error('Unable to refresh inventory.');
             const html = await response.text();
+            restrictionRangeCache.clear();
             gridHost.innerHTML = html;
             refreshDirtyState();
             syncAddressBar();
@@ -1392,6 +1394,31 @@
 
     document.addEventListener('keydown', event => {
         if (event.key === 'Escape') { closeLogDrawer(); if (bulkModal && !bulkModal.hidden) { closeModal(bulkModal); clearBulkSelection(); } closeRangePopover(); }
+    });
+
+    // A bulk restriction save in another tab must not leave the expanded grid stale.
+    const restrictionChangeKey = 'Availability.RestrictionsChanged.' + (page.dataset.hotel || 'current');
+    let restrictionRefreshPending = false;
+    async function refreshAfterRestrictionChange() {
+        if (!restrictionRefreshPending || document.visibilityState === 'hidden') return;
+        if (hasUnsavedRates()) {
+            showToast('Restrictions changed. Save or cancel your rate edits, then refresh Inventory.', 'warning');
+            return;
+        }
+        restrictionRefreshPending = false;
+        if (!await refreshGrid({ preserveScroll: true })) restrictionRefreshPending = true;
+    }
+    window.addEventListener('storage', event => {
+        if (event.key !== restrictionChangeKey || !event.newValue) return;
+        restrictionRangeCache.clear();
+        restrictionRefreshPending = true;
+        void refreshAfterRestrictionChange();
+    });
+    document.addEventListener('visibilitychange', () => { void refreshAfterRestrictionChange(); });
+    window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        restrictionRefreshPending = true;
+        void refreshAfterRestrictionChange();
     });
 
     window.addEventListener('beforeunload', function (event) {
