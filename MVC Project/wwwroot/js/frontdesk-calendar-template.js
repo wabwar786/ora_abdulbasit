@@ -80,7 +80,23 @@
     return !!names[key] && has(names[key]);
   }
 
+  // Keep the display preference local to the current user/property on this browser.
+  const calendarViewKey = `ora.fdc.view.v1:${encodeURIComponent(cfg.hotelId || '')}:${encodeURIComponent(cfg.userId || cfg.userName || '')}`;
+  function readCalendarView(){
+    try { return localStorage.getItem(calendarViewKey)==='number'?'number':'category'; }
+    catch { return 'category'; }
+  }
+  const roomNumberCollator = new Intl.Collator('en-GB',{numeric:true,sensitivity:'base'});
+  function compareRoomNumbers(a,b){
+    const x=String(a.roomNo??'').trim(), y=String(b.roomNo??'').trim();
+    // Numeric room identifiers precede named rooms (e.g. 01, 02, 10, Lodge).
+    const xNumeric=/^\d+$/.test(x), yNumeric=/^\d+$/.test(y);
+    if(xNumeric!==yNumeric) return xNumeric?-1:1;
+    return roomNumberCollator.compare(x,y) || roomNumberCollator.compare(String(a.categoryId),String(b.categoryId));
+  }
+
   const state = {
+    roomView: readCalendarView(),
     start: dateOnly(cfg.start) || dateOnly(cfg.hotelToday) || todayLocal(),
     days: Math.max(7, Math.min(45, Number(cfg.viewDays || 20))),
     hotelToday: dateOnly(cfg.hotelToday) || todayLocal(),
@@ -278,20 +294,35 @@
       const key=`${b.categoryId}|${String(b.roomNo||'UNASSIGNED').toUpperCase()}`;
       slimByRow.set(key,(slimByRow.get(key)||0)+1);
     }
-    const unassignedByCat = new Set(bookings.filter(b => !b.roomNo || String(b.roomNo).toUpperCase()==='UNASSIGNED').map(b=>String(b.categoryId)));
 
     let html = `<div class="fdc-date-head"><div class="fdc-rooms-head">Rooms</div>`;
     for (const [dayIndex,d] of dates.entries()) html += `<div class="fdc-day ora-rates-date-trigger ${isWeekend(d)?'weekend':''} ${sameDate(d,state.hotelToday)?'today':''}" data-day="${dayIndex}" data-date="${iso(d)}" role="button" tabindex="0" aria-label="View rates for ${esc(fmt(d,true))}" title="View room rates for ${esc(fmt(d,true))}"><span>${esc(d.toLocaleDateString('en-GB',{weekday:'short'}))}</span><b>${d.getDate()}</b><small>${esc(d.toLocaleDateString('en-GB',{month:'short'}))}</small></div>`;
     html += '</div>';
 
-    for (const cat of cats) {
-      const cid=String(cat.id), collapsed=state.collapsed.has(cid);
-      const cr=roomGroups.get(cid) || [];
-      html += `<div class="fdc-category" data-category="${esc(cid)}"><div class="fdc-category-label" data-collapse="${esc(cid)}"><span class="arrow">${collapsed?'▸':'▾'}</span><span title="${esc(cat.name)}">${esc(cat.name)}</span></div><div class="fdc-category-grid"></div></div>`;
-      if (collapsed) continue;
-      for (const r of cr) html += roomRow(r, cat, dates, false, slimByRow.get(`${cid}|${String(r.roomNo).toUpperCase()}`)||0);
-      // Keep one Unassigned lane per category; this is also a drag/drop destination.
-      html += roomRow({roomNo:'UNASSIGNED',categoryId:cid,categoryName:cat.name,condition:'Unassigned'}, cat, dates, true, slimByRow.get(`${cid}|UNASSIGNED`)||0);
+    if(state.roomView==='number'){
+      const categoryById=new Map(cats.map(c=>[String(c.id),c]));
+      // Use only the server-supplied rooms and categories; never expand the user's scope.
+      const sortedRooms=rooms.filter(r=>categoryById.has(String(r.categoryId))).slice().sort(compareRoomNumbers);
+      for(const r of sortedRooms){
+        const cid=String(r.categoryId), cat=categoryById.get(cid);
+        html+=roomRow(r,cat,dates,false,slimByRow.get(`${cid}|${String(r.roomNo).toUpperCase()}`)||0);
+      }
+      // Preserve all category-specific assignment targets after the physical rooms.
+      for(const cat of cats){
+        const cid=String(cat.id);
+        html+=`<div class="fdc-category fdc-unassigned-heading" data-category="${esc(cid)}"><div class="fdc-category-label" title="${esc(cat.name)}"><span>${esc(cat.name)}</span></div><div class="fdc-category-grid"></div></div>`;
+        html+=roomRow({roomNo:'UNASSIGNED',categoryId:cid,categoryName:cat.name,condition:'Unassigned'},cat,dates,true,slimByRow.get(`${cid}|UNASSIGNED`)||0);
+      }
+    } else {
+      for (const cat of cats) {
+        const cid=String(cat.id), collapsed=state.collapsed.has(cid);
+        const cr=roomGroups.get(cid) || [];
+        html += `<div class="fdc-category" data-category="${esc(cid)}"><div class="fdc-category-label" data-collapse="${esc(cid)}"><span class="arrow">${collapsed?'▸':'▾'}</span><span title="${esc(cat.name)}">${esc(cat.name)}</span></div><div class="fdc-category-grid"></div></div>`;
+        if (collapsed) continue;
+        for (const r of cr) html += roomRow(r, cat, dates, false, slimByRow.get(`${cid}|${String(r.roomNo).toUpperCase()}`)||0);
+        // Keep one Unassigned lane per category; this is also a drag/drop destination.
+        html += roomRow({roomNo:'UNASSIGNED',categoryId:cid,categoryName:cat.name,condition:'Unassigned'}, cat, dates, true, slimByRow.get(`${cid}|UNASSIGNED`)||0);
+      }
     }
     calendar.innerHTML=html;
     placeBars(bookings, blocks, dates);
@@ -315,7 +346,7 @@
     };
     const councilVisible=councilAssigned && dates.some(isCouncilDate);
     let html=`<div class="fdc-room-row ${unassigned?'unassigned-row':''}" style="--slim-count:${Math.max(0,slimCount)}" data-room="${esc(room.roomNo)}" data-category="${esc(room.categoryId)}" data-category-name="${esc(room.categoryName||cat.name)}">`;
-    html += `<div class="fdc-room-label ${dirty?'dirty':''} ${unassigned?'unassigned':''} ${councilVisible?'council-assigned':''}" data-room-label><b>${unassigned?'Unassigned':esc(room.roomNo)}</b></div>`;
+    html += `<div class="fdc-room-label ${dirty?'dirty':''} ${unassigned?'unassigned':''} ${councilVisible?'council-assigned':''}" data-room-label${state.roomView==='number'?` title="${esc(room.categoryName||cat.name)}"`:''}><b>${unassigned?'Unassigned':esc(room.roomNo)}</b></div>`;
     dates.forEach((d,i)=>{
       const dirtyToday=dirty && (!room.dirtyDate || sameDate(d,room.dirtyDate));
       const councilCell=isCouncilDate(d);
@@ -435,7 +466,7 @@
     delete context.dataset.booking;
   }
   function closeTip(){ tip.classList.remove('open'); }
-  const modalModeClasses=['fdc-cancel-mode','fdc-category-rate-mode','fdc-professional-mode','fdc-room-action-mode','fdc-block-form-mode','fdc-block-details-mode','fdc-resize-mode','fdc-extend-mode','fdc-assign-mode','fdc-occupancy-mode'];
+  const modalModeClasses=['fdc-cancel-mode','fdc-category-rate-mode','fdc-professional-mode','fdc-room-action-mode','fdc-block-form-mode','fdc-block-details-mode','fdc-resize-mode','fdc-extend-mode','fdc-assign-mode','fdc-occupancy-mode','fdc-move-date-mode'];
   function openModal(title, body, foot='', mode='') {
     overlay.classList.remove(...modalModeClasses);
     String(mode||'').split(/\s+/).filter(Boolean).forEach(x=>overlay.classList.add(x));
@@ -444,6 +475,8 @@
     page.classList.add('fdc-modal-open');
   }
   function closeModal(){
+    // A confirmed date move is already in progress; dismiss only after it finishes.
+    if(overlay.classList.contains('fdc-move-date-mode') && modalFoot.querySelector('[aria-busy="true"]'))return;
     // Invalidates any pending availability response after the user cancels.
     if(overlay.classList.contains('fdc-assign-mode'))assignmentDialogToken++;
     overlay.classList.remove('open',...modalModeClasses);
@@ -2195,8 +2228,8 @@ ${tag}`:tag;
     const nights=item.isSameDayCheckout?1:dragNightCount(item);
     return {start,end:addDays(start,nights),nights};
   }
-  function targetRangeIsFree(item,cell){
-    const {start,end}=targetRange(item,cell); const room=String(cell.dataset.room||'').toUpperCase();
+  function targetRangeIsFree(item,cell,range=targetRange(item,cell)){
+    const {start,end}=range; const room=String(cell.dataset.room||'').toUpperCase();
     const cat=String(cell.dataset.category||'');
     if(room==='UNASSIGNED') return !item.isSameDayCheckout || String(item.categoryId)===cat;
     // A completed same-day stay may share its date with another checkout or an
@@ -2253,13 +2286,12 @@ ${tag}`:tag;
     if(!state.drag)return;
     e.preventDefault();
     const item=state.drag.item;
-    if(!targetRangeIsFree(item,cell)){
-      showToast('The selected room/date range is not available.',true);
-      finishDragUi();
-      return;
-    }
-
     if(item.isMissingRoomRent){
+      if(!targetRangeIsFree(item,cell)){
+        showToast('The selected room/date range is not available.',true);
+        finishDragUi();
+        return;
+      }
       const destination={roomNo:String(cell.dataset.room).toUpperCase()==='UNASSIGNED'?'':cell.dataset.room,
         categoryId:cell.dataset.category,categoryName:cell.dataset.categoryName};
       finishDragUi();
@@ -2277,6 +2309,105 @@ ${tag}`:tag;
       nightlyRateOverride:null
     };
 
+    const checkoutMove=String(item.statusCode||'').toUpperCase()==='CO' || isCheckedOutStatus(item.status);
+    // The server preserves the number of nights on ordinary drag/drop moves.
+    // Confirm the proposed stay before entering either the direct move or rate flow.
+    if(!checkoutMove){
+      const oldArrival=dateOnly(item.arrival), oldDeparture=dateOnly(item.departure);
+      const newArrival=dateOnly(req.newArrival);
+      if(!oldArrival||!oldDeparture||!newArrival){
+        finishDragUi();
+        showToast('Unable to verify the reservation dates. Refresh the calendar and try again.',true);
+        return;
+      }
+      const newDeparture=addDays(newArrival,dragNightCount(item));
+      if(iso(oldArrival)!==iso(newArrival)||iso(oldDeparture)!==iso(newDeparture)){
+        // Test both stays independently. A drop on an unavailable new date
+        // can still be a valid room-only move for the original stay.
+        const newRange={start:newArrival,end:newDeparture};
+        const oldRange={start:oldArrival,end:oldDeparture};
+        const availability={change:targetRangeIsFree(item,cell,newRange),keep:targetRangeIsFree(item,cell,oldRange)};
+        finishDragUi();
+        if(!availability.change&&!availability.keep){
+          showToast('The destination room is unavailable for both the current and new dates.',true);
+          return;
+        }
+        openMoveDateConfirm(req,item,oldArrival,oldDeparture,newArrival,newDeparture,cell,availability);
+        return;
+      }
+    }
+    if(!targetRangeIsFree(item,cell)){
+      showToast('The selected room/date range is not available.',true);
+      finishDragUi();
+      return;
+    }
+    await applyBookingMove(req,item);
+  }
+
+  function openMoveDateConfirm(req,item,oldArrival,oldDeparture,newArrival,newDeparture,cell,availability){
+    const roomLabel=v=>!v||String(v).toUpperCase()==='UNASSIGNED'?'Unassigned':`Room ${v}`;
+    const nights=dragNightCount(item);
+    const body=`<div class="fdc-move-date-content">
+      <div class="fdc-move-date-guest"><div><strong>${esc(item.guestName||'Guest')}</strong><small>Reservation #${esc(item.regId||'—')}</small></div><span>${nights} night${nights===1?'':'s'}</span></div>
+      <div class="fdc-move-date-notice">Choose whether to keep the original stay dates or change to the new dates. Both options use the destination room.</div>
+      <table class="fdc-move-date-table" aria-label="Compare current and new reservation dates">
+        <thead><tr><th scope="col">Stay details</th><th scope="col">Current</th><th scope="col">Proposed</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Room</th><td>${esc(roomLabel(item.roomNo))}</td><td>${esc(roomLabel(req.newRoomNo))}</td></tr>
+          <tr><th scope="row">Arrival</th><td>${fmt(oldArrival,true)}</td><td class="fdc-move-date-changed">${fmt(newArrival,true)}</td></tr>
+          <tr><th scope="row">Departure</th><td>${fmt(oldDeparture,true)}</td><td class="fdc-move-date-changed">${fmt(newDeparture,true)}</td></tr>
+        </tbody>
+      </table>
+    </div>`;
+    const foot=`<button type="button" class="fdc-btn fdc-btn-secondary" data-close-modal>Cancel</button><button type="button" class="fdc-btn fdc-move-keep" id="fdcKeepMoveDates" ${availability.keep?'':'disabled title="Destination room is unavailable for the original dates"'}>Keep Dates</button><button type="button" class="fdc-btn primary" id="fdcConfirmMoveDates" ${availability.change?'':'disabled title="Destination room is unavailable for the new dates"'}>Change Dates</button>`;
+    const availabilityNote=(!availability.keep||!availability.change)?`<div class="fdc-move-date-notice fdc-move-unavailable" role="status">Destination room is unavailable for the ${!availability.keep?'original':'new'} dates.</div>`:'';
+    openModal('Confirm Reservation Move',body+availabilityNote,foot,'fdc-professional-mode fdc-move-date-mode');
+    const changeBtn=$('fdcConfirmMoveDates'),keepBtn=$('fdcKeepMoveDates');
+    const submit=async(keepDates,button)=>{
+      if(button.disabled||!overlay.classList.contains('open')||!overlay.classList.contains('fdc-move-date-mode')||modalFoot.querySelector('[aria-busy="true"]'))return;
+      const chosenRange=keepDates?{start:oldArrival,end:oldDeparture}:{start:newArrival,end:newDeparture};
+      // Recheck the chosen range locally; the existing server move endpoint
+      // performs authoritative validation, including dates outside the grid.
+      if(!targetRangeIsFree(item,cell,chosenRange)){
+        showToast('The destination room is not available for the selected dates.',true);
+        return;
+      }
+      const chosenReq={...req,newArrival:iso(chosenRange.start)};
+      const roomKey=v=>String(v||'UNASSIGNED').trim().toUpperCase();
+      // Declining a date-only move in the same room is a no-op.
+      if(keepDates&&roomKey(item.roomNo)===roomKey(req.newRoomNo)&&String(item.categoryId||'')===String(req.targetCategoryId||'')){
+        closeModal();
+        return;
+      }
+      const cancelBtn=modalFoot.querySelector('[data-close-modal]');
+      const closeBtn=$('fdcModalClose');
+      const otherBtn=keepDates?changeBtn:keepBtn;
+      const otherWasDisabled=otherBtn.disabled;
+      setButtonBusy(button,true,'Moving…');
+      otherBtn.disabled=true;
+      if(cancelBtn)cancelBtn.disabled=true;
+      if(closeBtn)closeBtn.disabled=true;
+      let moved=false;
+      try{
+        await waitForPaint();
+        moved=await applyBookingMove(chosenReq,item);
+      }catch(err){
+        showToast(err.message||'Unable to move the reservation.',true);
+      }finally{
+        setButtonBusy(button,false);
+        otherBtn.disabled=otherWasDisabled;
+        if(cancelBtn)cancelBtn.disabled=false;
+        if(closeBtn)closeBtn.disabled=false;
+      }
+      // Do not dismiss a category-change rate dialog that replaced this one.
+      if(moved && overlay.classList.contains('fdc-move-date-mode') && $('fdcConfirmMoveDates')===changeBtn)closeModal();
+    };
+    keepBtn.onclick=()=>submit(true,keepBtn);
+    changeBtn.onclick=()=>submit(false,changeBtn);
+    modalFoot.querySelector('[data-close-modal]')?.focus();
+  }
+
+  async function applyBookingMove(req,item){
     const categoryChanged=String(item.categoryName||'').trim().toLowerCase()!==String(req.targetCategoryName||'').trim().toLowerCase();
     const checkoutMove=String(item.statusCode||'').toUpperCase()==='CO' || isCheckedOutStatus(item.status);
     if(categoryChanged && !checkoutMove){
@@ -2297,6 +2428,7 @@ ${tag}`:tag;
     try{
       await mutate(cfg.moveUrl,req,`Moving ${item.guestName||'booking'}…`);
       await loadCalendar(state.start,true);
+      return true;
     }catch(err){
       if(err.data?.requiresRate){
         handOffToRatePopup=true;
@@ -2607,7 +2739,7 @@ ${tag}`:tag;
     if(!e.target.closest('#fdcRangePicker')&&!e.target.closest('#fdcRange')) rangePicker.classList.remove('open');
   });
   window.addEventListener('scroll',closeContext,true);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeContext();closeTip();}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(overlay.classList.contains('fdc-move-date-mode'))closeModal();closeContext();closeTip();}});
 
   context.addEventListener('click',e=>{
     const bookingButton=e.target.closest('[data-booking-ctx]');
@@ -2629,6 +2761,28 @@ ${tag}`:tag;
     if(b.dataset.ctx==='block')openBlockForm({roomNo:cell.dataset.room,categoryId:cell.dataset.category,categoryName:cell.dataset.categoryName,startDate:cell.dataset.date,endDate:cell.dataset.date});
     if(b.dataset.ctx==='clean')markClean(cell.dataset.room);
   });
+
+  function updateCalendarViewButtons(){
+    $('fdcViewCategory')?.setAttribute('aria-pressed',String(state.roomView==='category'));
+    $('fdcViewRoomNumber')?.setAttribute('aria-pressed',String(state.roomView==='number'));
+  }
+  function switchCalendarView(view){
+    if(state.roomView===view || state.loading || state.drag || state.resize || context.classList.contains('fdc-context-processing')) return;
+    // Do not rerender stale data after a failed load.
+    if(!state.payload || !calendar.querySelector('.fdc-date-head')) return;
+    closeContext(); closeTip(); rangePicker.classList.remove('open');
+    state.selectedCell=null;
+    state.roomView=view;
+    try { localStorage.setItem(calendarViewKey,view); } catch {}
+    updateCalendarViewButtons();
+    const left=scroll.scrollLeft;
+    render();
+    scroll.scrollLeft=left;
+    scroll.scrollTop=0;
+  }
+  $('fdcViewCategory')?.addEventListener('click',()=>switchCalendarView('category'));
+  $('fdcViewRoomNumber')?.addEventListener('click',()=>switchCalendarView('number'));
+  updateCalendarViewButtons();
 
   $('fdcPrev').onclick=()=>{rangePicker.classList.remove('open');loadCalendar(addDays(state.start,-state.days));};
   $('fdcNext').onclick=()=>{rangePicker.classList.remove('open');loadCalendar(addDays(state.start,state.days));};

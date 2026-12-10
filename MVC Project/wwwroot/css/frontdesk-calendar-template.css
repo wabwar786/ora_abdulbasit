@@ -1380,3 +1380,54 @@ body.fdc-move-drop-pending .fdc-drag-focus-backdrop{
   .fdc-date-nav-week #fdcNext7{grid-area:2/3/3/5}
   .fdc-date-nav-week .fdc-week-nav{border-top:1px solid #dce4ec}
 }
+
+
+/* Compact calendar view switch (category / room number). */
+.fdc-view-switch{display:inline-flex;flex:0 0 auto;align-items:center;border:1px solid #ccd8e6;border-radius:7px;background:#f3f7fc;overflow:hidden;margin-right:2px}
+.fdc-view-switch .fdc-view-button{width:29px;height:28px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#285a85;font-size:12px;line-height:1}
+.fdc-view-switch .fdc-view-button + .fdc-view-button{border-left:1px solid #ccd8e6}
+.fdc-view-switch .fdc-view-button:hover{background:#e7f0fb}
+.fdc-view-switch .fdc-view-button[aria-pressed="true"]{background:#0c2238;color:#fff}
+.fdc-view-switch .fdc-view-button:focus-visible{outline:2px solid #4b89f8;outline-offset:-3px}
+.fdc-unassigned-heading .fdc-category-label{cursor:default}
+.fdc-unassigned-heading .fdc-category-label span{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:900px){.fdc-timeline:has(.fdc-view-switch){height:auto;flex:0 0 auto;min-height:42px;flex-wrap:wrap;padding:6px 8px;row-gap:5px}}
+
+
+/* Date-change confirmation only: compact comparison, independent of resize dialogs. */
+#fdcOverlay.fdc-move-date-mode .fdc-modal{width:min(460px,100%);max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border-radius:12px}
+#fdcOverlay.fdc-move-date-mode .fdc-modal-head{flex:0 0 auto;min-height:54px;padding:10px 15px;background:#fff}
+#fdcOverlay.fdc-move-date-mode .fdc-modal-head h2{font-size:15px;font-weight:600;gap:9px;letter-spacing:0}
+#fdcOverlay.fdc-move-date-mode .fdc-modal-head h2:before{content:'↔';width:30px;height:30px;flex-basis:30px;border-radius:7px;box-shadow:none;font-size:16px}
+#fdcOverlay.fdc-move-date-mode .fdc-modal-head button{width:27px;height:27px;border-radius:7px;font-size:16px;flex:0 0 27px}
+#fdcOverlay.fdc-move-date-mode .fdc-modal-body{flex:1 1 auto;min-height:0;overflow:auto;padding:13px 15px}
+.fdc-move-date-content{display:grid;gap:11px;font-size:12px;color:#20354a}
+.fdc-move-date-guest{display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0}
+.fdc-move-date-guest>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.fdc-move-date-guest strong{font-size:14px;font-weight:600;line-height:1.35}
+.fdc-move-date-guest small{font-size:11px;color:#64748b}
+.fdc-move-date-guest>span{flex:0 0 auto;background:#eef2f6;color:#405269;padding:5px 9px;border-radius:5px;font-size:11px;font-weight:500}
+.fdc-move-date-notice{border-left:3px solid #d29a37;background:#fff8ea;color:#805b20;border-radius:3px;padding:8px 10px;font-size:11px;line-height:1.5}
+.fdc-move-date-table{border-collapse:separate;border-spacing:0;table-layout:fixed;width:100%;border:1px solid #dde5ee;border-radius:7px;overflow:hidden;font-size:12px;line-height:1.4}
+.fdc-move-date-table th,.fdc-move-date-table td{padding:9px 8px;text-align:left;vertical-align:middle;overflow-wrap:anywhere;border-bottom:1px solid #e5ebf1}
+.fdc-move-date-table thead th{background:#f5f7fa;color:#52667b;font-size:11px;font-weight:500}
+.fdc-move-date-table th:first-child{width:29%}
+.fdc-move-date-table tbody th{color:#52667b;font-weight:500}
+.fdc-move-date-table tbody td{color:#20354a;font-weight:500}
+.fdc-move-date-table tbody td:last-child{background:#f1f6fb}
+.fdc-move-date-table tbody td.fdc-move-date-changed{color:#205b96;font-weight:600}
+.fdc-move-date-table tbody tr:last-child>*{border-bottom:0}
+#fdcOverlay.fdc-move-date-mode .fdc-modal-foot{flex:0 0 auto;align-items:center;gap:8px;padding:11px 15px;background:#fff}
+#fdcOverlay.fdc-move-date-mode .fdc-modal-foot .fdc-btn{height:34px;padding:0 13px;border-radius:7px;font-size:12px;font-weight:500}
+@media(max-width:400px){
+  #fdcOverlay.fdc-move-date-mode .fdc-modal-head,#fdcOverlay.fdc-move-date-mode .fdc-modal-body,#fdcOverlay.fdc-move-date-mode .fdc-modal-foot{padding-left:11px;padding-right:11px}
+  .fdc-move-date-table th,.fdc-move-date-table td{padding:8px 5px;font-size:11px}
+}
+
+/* Move confirmation: three compact actions, separate date choices. */
+#fdcOverlay.fdc-move-date-mode .fdc-modal-foot{flex-wrap:wrap}
+#fdcOverlay.fdc-move-date-mode .fdc-modal-foot .fdc-move-keep{background:#fff;border:1px solid #9eb4c9;color:#183b5b}
+#fdcOverlay.fdc-move-date-mode .fdc-modal-foot .fdc-move-keep:not(:disabled):hover{background:#edf4fa}
+#fdcOverlay.fdc-move-date-mode .fdc-modal-foot .fdc-btn:disabled:not(.fdc-button-loading){opacity:.48;cursor:not-allowed}
+#fdcOverlay.fdc-move-date-mode .fdc-move-unavailable{margin-top:8px;background:#fff1f0;color:#a33030;border-left-color:#cc6464}
+@media(max-width:400px){#fdcOverlay.fdc-move-date-mode .fdc-modal-foot .fdc-btn{padding:0 8px;font-size:11px}}

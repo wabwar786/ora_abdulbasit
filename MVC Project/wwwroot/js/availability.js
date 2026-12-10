@@ -22,6 +22,8 @@
     const autoUpdateButton = document.getElementById('autoUpdateButton');
     const categorySelect = document.getElementById('categoryId');
     let appliedCategoryValue = categorySelect?.value || '';
+    const ratePlanSelect = document.getElementById('inventoryRatePlanId');
+    let appliedRatePlanValue = '';
     const startInput = document.getElementById('start');
     const endInput = document.getElementById('end');
     const filterForm = document.getElementById('inventoryFilterForm');
@@ -120,6 +122,49 @@
         });
     }
 
+    // Display-only rate plan filter; category/date requests and save payloads are unchanged.
+    function applyRatePlanFilter() {
+        if (!gridHost || !ratePlanSelect) return;
+        const selected = appliedRatePlanValue;
+        const matchingCategories = new Set();
+        gridHost.querySelectorAll('.inventory-rate-row').forEach(row => {
+            const matches = !selected || row.dataset.plan === selected;
+            row.classList.toggle('inventory-plan-filter-hidden', !matches);
+            if (matches) matchingCategories.add(row.dataset.category);
+        });
+        gridHost.querySelectorAll('.inventory-category-row').forEach(row => {
+            row.classList.toggle('inventory-plan-filter-hidden', !!selected && !matchingCategories.has(row.dataset.category));
+        });
+        // Keep expanded/collapsed state separate from filter visibility.
+        gridHost.querySelectorAll('.restriction-row').forEach(row => {
+            row.classList.toggle('inventory-plan-filter-hidden', !!selected && row.dataset.restrictionPlan !== selected);
+        });
+    }
+
+    function refreshRatePlanOptions() {
+        if (!ratePlanSelect || !gridHost) return;
+        const plans = new Map();
+        gridHost.querySelectorAll('.inventory-rate-row[data-plan]').forEach(row => {
+            const id = row.dataset.plan;
+            const name = row.querySelector('[data-planname]')?.dataset.planname || id;
+            if (id && !plans.has(id)) plans.set(id, name);
+        });
+        const options = [...plans].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true, sensitivity: 'base' }) || a[0].localeCompare(b[0]));
+        const nameCounts = new Map();
+        options.forEach(([, name]) => nameCounts.set(name.toLowerCase(), (nameCounts.get(name.toLowerCase()) || 0) + 1));
+        const fragment = document.createDocumentFragment();
+        fragment.appendChild(new Option('All Rate Plans', ''));
+        options.forEach(([id, name]) => {
+            fragment.appendChild(new Option(nameCounts.get(name.toLowerCase()) > 1 ? `${name} (${id})` : name, id));
+        });
+        ratePlanSelect.replaceChildren(fragment);
+        // Retain the filter across refreshes where the selected plan still exists.
+        if (!plans.has(appliedRatePlanValue)) appliedRatePlanValue = '';
+        ratePlanSelect.value = appliedRatePlanValue;
+        ratePlanSelect.disabled = plans.size === 0;
+        applyRatePlanFilter();
+    }
+
     function currentGridScroll() {
         return document.getElementById('inventoryGridScroll');
     }
@@ -178,6 +223,7 @@
             const html = await response.text();
             restrictionRangeCache.clear();
             gridHost.innerHTML = html;
+            refreshRatePlanOptions();
             refreshDirtyState();
             syncAddressBar();
             // Paint the new grid first; restore any expanded restriction groups just
@@ -372,6 +418,16 @@
     // =============================================================
     // Category + Auto Update
     // =============================================================
+    ratePlanSelect?.addEventListener('change', function () {
+        if (hasUnsavedRates()) {
+            ratePlanSelect.value = appliedRatePlanValue;
+            showToast('Save or cancel the changed rates before changing rate plan.', 'warning');
+            return;
+        }
+        appliedRatePlanValue = ratePlanSelect.value;
+        applyRatePlanFilter();
+    });
+
     categorySelect?.addEventListener('change', async function () {
         if (hasUnsavedRates()) {
             categorySelect.value = appliedCategoryValue;
@@ -634,6 +690,7 @@
         const dateCount = page.querySelectorAll('.inventory-date-heading[data-date]').length;
         const tr = document.createElement('tr');
         tr.className = 'restriction-row restriction-loading-placeholder';
+        tr.classList.toggle('inventory-plan-filter-hidden', !!appliedRatePlanValue && planId !== appliedRatePlanValue);
         tr.dataset.category = categoryId;
         tr.dataset.restrictionPlan = planId;
         tr.dataset.restriction = '__loading__';
@@ -704,6 +761,7 @@
 
                 const tr = document.createElement('tr');
                 tr.className = 'restriction-row';
+                tr.classList.toggle('inventory-plan-filter-hidden', !!appliedRatePlanValue && planId !== appliedRatePlanValue);
                 tr.hidden = true;
                 tr.dataset.restrictionPlan = planId;
                 tr.dataset.category = categoryId;
@@ -1426,6 +1484,7 @@
         event.preventDefault(); event.returnValue = '';
     });
 
+    refreshRatePlanOptions();
     refreshDirtyState();
     updateRangeText();
 })();

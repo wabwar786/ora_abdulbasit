@@ -2876,3 +2876,16 @@ body.availability-log-open, body.inventory-modal-open {
 .inv-yield-tooltip .inv-yield-tooltip-line strong { text-align:right; overflow-wrap:anywhere; }
 .inv-yield-tooltip .inv-yield-tooltip-line:last-child { border-top:1px solid #e1e9f2; margin-top:5px; padding-top:7px; }
 .inv-yield-tooltip .inv-yield-tooltip-blocked { color:#9f2922; font-weight:600; margin:5px 0; }
+
+
+/* Rate plan filter: match the category selector and wrap on narrow workspaces. */
+.inventory-page .inventory-toolbar-row { flex-wrap: wrap; }
+.inventory-page .inventory-category-control { flex: 1 1 210px; min-width: 185px; max-width: 300px; }
+.inventory-page .inventory-rate-plan-control { flex: 1 1 235px; }
+.inventory-page .inventory-grid tr.inventory-plan-filter-hidden { display: none !important; }
+@media (max-width: 1050px) {
+    .inventory-page .inventory-category-control { max-width: none; }
+}
+@media (max-width: 650px) {
+    .inventory-page .inventory-category-control { flex: 1 1 100%; min-width: 0; }
+}

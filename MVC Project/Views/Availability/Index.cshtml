@@ -52,6 +52,15 @@
                 </div>
             </div>
 
+            <div class="inventory-category-control inventory-rate-plan-control">
+                <label for="inventoryRatePlanId">Rate Plan</label>
+                <div class="inventory-select-wrap">
+                    <select id="inventoryRatePlanId" aria-label="Rate plan">
+                        <option value="">All Rate Plans</option>
+                    </select>
+                </div>
+            </div>
+
             <div class="inventory-primary-actions">
                 @if (Model.CanRunAutoUpdate)
                 {
