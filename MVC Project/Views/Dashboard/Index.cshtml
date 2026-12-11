@@ -1,8 +1,13 @@
-﻿@model DashboardViewModel
+@model DashboardViewModel
 @using System.Text.Json
 @using System.Globalization
 @{
     ViewData["Title"] = "Dashboard";
+    var finance = ViewData["DashboardFinanceLayout"] as Orapmshms.Models.DashboardFinanceLayoutViewModel
+        ?? new Orapmshms.Models.DashboardFinanceLayoutViewModel();
+    bool legacyFinance = finance.Mode == "legacy";
+    bool receiptFinance = finance.Mode == "receipts";
+    string FinanceMoney(decimal? value) => value.HasValue ? Model.CurrencySymbol + " " + value.Value.ToString("N2", CultureInfo.InvariantCulture) : "—";
 
 
 
@@ -286,6 +291,8 @@
 
     <div class="dashboard-kpi-workspace">
     <section class="dashboard-kpis dashboard-kpi-reference" aria-label="Key performance indicators">
+    @if (legacyFinance)
+    {
     <div class="dashboard-financial-strip">
         <div class="dashboard-kpi dashboard-kpi-button dashboard-financial-metric dashboard-metric-revenue" data-info="Actual net receipts during the selected date range, less refunds; refundable security is excluded. Not room-night revenue.">
             <span class="dashboard-overview-icon dashboard-overview-icon-revenue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16l6-6 4 4 8-9"/><path d="M15 5h6v6"/></svg></span>
@@ -328,6 +335,67 @@
             </span>
         </div>
     </div>
+    }
+    else
+    {
+        <div class="dashboard-financial-strip dashboard-finance-layout" data-finance-mode="@finance.Mode">
+            @if (finance.ShowPrimary)
+            {
+                <div class="dashboard-kpi dashboard-financial-metric dashboard-metric-revenue" data-info="@(receiptFinance ? "Net payments received by payment date, less refunds; refundable security excluded." : "Gross charges from the Room-wise Revenue Report, including saved VAT/GST and Bed Tax. Only eligible rooms and mapped extras/F&B are included.")">
+                    <span class="dashboard-overview-icon dashboard-overview-icon-revenue" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 16l6-6 4 4 8-9M15 5h6v6"/></svg></span>
+                    <span class="dashboard-financial-text">
+                        @if (!receiptFinance || finance.CanViewPayments)
+                        {
+                            <span class="dashboard-overview-title">@(receiptFinance ? "Payments Received" : "Total Revenue")</span>
+                            <strong class="dashboard-overview-number">@FinanceMoney(receiptFinance ? (finance.ReceiptTotal ?? Model.RevenueLast30) : finance.GrossRevenue)</strong>
+                        }
+                        @if (finance.CanViewRent || finance.CanViewExtras || (!receiptFinance && finance.CanViewPayments))
+                        {
+                            <span class="dashboard-finance-breakdown">
+                                @if (finance.CanViewRent) { <span><small>Room Rent</small><b>@FinanceMoney(finance.Rent)</b></span> }
+                                @if (finance.CanViewExtras) { <span><small>Extras</small><b>@FinanceMoney(finance.Extras)</b></span> }
+                                @if (!receiptFinance && finance.CanViewPayments) { <span class="dashboard-finance-receipts-small"><small>Payments Received</small><b>@FinanceMoney(Model.RevenueLast30)</b></span> }
+                            </span>
+                        }
+                    </span>
+                </div>
+            }
+            @if (finance.CanViewTax)
+            {
+                <div class="dashboard-kpi dashboard-financial-metric dashboard-metric-tax" data-info="@(receiptFinance ? "VAT/GST = Payments Received × configured rate ÷ (100 + configured rate). Assumes all eligible receipts include tax at the configured rate." : "Saved VAT/GST and Bed Tax on eligible room and service charges, exactly as in the Room-wise Revenue Report.")">
+                    <span class="dashboard-overview-icon dashboard-finance-tax-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>
+                    <span class="dashboard-financial-text"><span class="dashboard-overview-title">VAT / GST</span><strong class="dashboard-overview-number">@FinanceMoney(finance.Vat)</strong></span>
+                </div>
+            }
+            @if (finance.CanViewExpenses)
+            {
+                <div class="dashboard-kpi dashboard-financial-metric dashboard-metric-expense" data-info="Recorded expenses for the selected dates.">
+                    <span class="dashboard-overview-icon dashboard-overview-icon-expense" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8l6 6 4-4 8 9M15 19h6v-6"/></svg></span>
+                    <span class="dashboard-financial-text"><span class="dashboard-overview-title">Total Expenses</span><strong class="dashboard-overview-number">@FinanceMoney(Model.ExpensesLast30)</strong></span>
+                </div>
+            }
+            @if (finance.CanViewNet)
+            {
+                <div class="dashboard-kpi dashboard-financial-metric dashboard-metric-profit @(finance.Net.GetValueOrDefault()<0m ? "is-negative" : "")" data-info="@(receiptFinance ? "Payments Received less inclusive VAT/GST and recorded expenses. Assumes a uniform tax rate; cash-based result, not audited profit." : "Room-wise Revenue Report gross less saved VAT/GST, Bed Tax and recorded expenses. Not audited profit.")">
+                    <span class="dashboard-overview-icon dashboard-overview-icon-profit" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M7 14l4-4 3 3 3-4"/></svg></span>
+                    <span class="dashboard-financial-text"><span class="dashboard-overview-title">@(receiptFinance ? "Net Profit / (Loss)" : "Net Revenue")</span><strong class="dashboard-overview-number">@FinanceMoney(finance.Net)</strong></span>
+                </div>
+            }
+        <div class="dashboard-kpi dashboard-kpi-button dashboard-financial-metric dashboard-metric-receivable" data-info="Unpaid reservation balances for arrivals within the chosen dates. Hover for an explanation.">
+            <span class="dashboard-overview-icon dashboard-overview-icon-receivable" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span>
+            <span class="dashboard-financial-text">
+                <span class="dashboard-overview-title">Receivables</span>
+                <strong class="dashboard-overview-number">@Money0(Model.ReceivablesSelectedPeriod)</strong>
+
+                
+            </span>
+        </div>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(finance.Notice))
+        {
+            <div class="dashboard-finance-notice" role="status">@finance.Notice</div>
+        }
+    }
     <div class="dashboard-primary-metrics">
         <div class="dashboard-kpi dashboard-kpi-button dashboard-occupancy-metric" data-info="Booked room-nights divided by sellable room-nights for the chosen dates. Hover for a summary.">
             <span class="dashboard-occupancy-ring" style="--occupancy-pct:@(Model.OccupancyNext30.ToString("0.#") + "%")" aria-hidden="true"><strong>@(Model.OccupancyNext30.ToString("0.#") + "%")</strong></span>

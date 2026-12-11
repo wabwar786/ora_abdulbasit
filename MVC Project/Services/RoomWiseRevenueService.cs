@@ -34,7 +34,7 @@ public sealed class RoomWiseRevenueService
     // when each room record was created, occupied, checked out or recorded.
     // Extras with no room anywhere on their reservation require review;
     // no GST/Bed amounts are estimated from configured tax rates.
-    private const string ReportSql = @"
+    private const string ReportFeedSql = @"
 ;WITH SourceCandidates AS
 (
     SELECT hotel_id,
@@ -348,7 +348,9 @@ public sealed class RoomWiseRevenueService
            CAST(0 AS decimal(18,2)),CAST(0 AS decimal(18,2)),ExcludedGross
     FROM IssueExtras
 )
-SELECT Kind,IssueReason,RegId,RoomNo,GuestName,SourceName,RevenueDate,ArrivalDt,DepartureDt,RoomNights,
+";
+
+    private const string ReportSql = ReportFeedSql + @"SELECT Kind,IssueReason,RegId,RoomNo,GuestName,SourceName,RevenueDate,ArrivalDt,DepartureDt,RoomNights,
        RoomRevenue,RoomVat,ExtraRevenue,ExtraVat,FnbRevenue,FnbVat,ExcludedGross
 FROM Feed
 WHERE @search='' OR RegId LIKE @searchLike OR RoomNo LIKE @searchLike
@@ -356,6 +358,17 @@ WHERE @search='' OR RegId LIKE @searchLike OR RoomNo LIKE @searchLike
 ORDER BY SortOrder,RevenueDate,RoomNo,RegId
 OPTION (MAXRECURSION 366);
 ";
+
+    // Dashboard revenue mode consumes exactly the same DATA rows as the report.
+    // ISSUE rows are excluded from financial totals; count them for a review notice.
+    // RoomVat/ExtraVat/FnbVat include saved Bed Tax, as in the report model.
+    internal const string DashboardTotalsSql = ReportFeedSql + @"
+SELECT COALESCE(SUM(CASE WHEN Kind='DATA' THEN RoomRevenue+RoomVat ELSE 0 END),0) AS room_gross,
+       COALESCE(SUM(CASE WHEN Kind='DATA' THEN ExtraRevenue+ExtraVat+FnbRevenue+FnbVat ELSE 0 END),0) AS extra_gross,
+       COALESCE(SUM(CASE WHEN Kind='DATA' THEN RoomVat+ExtraVat+FnbVat ELSE 0 END),0) AS tax,
+       COUNT(CASE WHEN Kind='ISSUE' THEN 1 END) AS excluded_count
+FROM Feed
+OPTION (MAXRECURSION 366);";
 
     // Matches the source-precedence logic used in the report query.
     private const string SourcesSql = @"

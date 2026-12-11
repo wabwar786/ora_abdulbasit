@@ -42,6 +42,8 @@ public sealed class DashboardController : Controller
         try
         {
             var model = await DashboardService.GetAsync(hotelId, start, end, cancellationToken);
+            ViewData["DashboardFinanceLayout"] = await DashboardService.GetFinanceLayoutAsync(
+                hotelId, SessionValue("UserId"), model, cancellationToken);
             return View(model);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

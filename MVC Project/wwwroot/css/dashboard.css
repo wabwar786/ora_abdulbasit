@@ -7553,3 +7553,98 @@ body.dashboard-calendar-open .dashboard-chart-tooltip {
         padding: 3px 5px !important;
     }
 }
+
+
+/* Permission-controlled financial overview. Existing legacy strip untouched. */
+.dashboard-page .dashboard-financial-strip.dashboard-finance-layout {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%, 180px),1fr));
+    gap: 1px;
+    background: #e6edf2;
+}
+.dashboard-page .dashboard-finance-layout .dashboard-financial-metric:nth-child(n) {
+    background: #fff;
+    border: 0 !important;
+    min-height: 115px !important;
+    padding: 12px 10px !important;
+}
+.dashboard-page .dashboard-finance-layout .dashboard-financial-text { min-width: 0; }
+.dashboard-page .dashboard-finance-layout .dashboard-finance-tax-icon { color: #a4772c; background: #fcf3e3; }
+.dashboard-page .dashboard-finance-layout .dashboard-metric-tax .dashboard-overview-number { color: #916b2c; }
+.dashboard-finance-breakdown { display: flex; flex-direction: column; width: 100%; gap: 4px; padding-top: 5px; border-top: 1px solid #ecf1f5; }
+.dashboard-finance-breakdown > span { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; }
+.dashboard-finance-breakdown small { color: #637489; font-size: 10px; }
+.dashboard-finance-breakdown b { color: #29465e; font-size: 11px; font-weight: 650; }
+.dashboard-finance-breakdown .dashboard-finance-receipts-small { padding-top: 4px; border-top: 1px solid #ecf1f5; }
+.dashboard-finance-breakdown .dashboard-finance-receipts-small b { color: #21836a; }
+.dashboard-finance-notice { font-size: 11px; color: #735a2d; padding: 4px 10px; }
+@media(max-width:600px) { .dashboard-page .dashboard-financial-strip.dashboard-finance-layout { grid-template-columns: repeat(auto-fit,minmax(min(100%, 150px),1fr)); } }
+
+
+/* Finance layout only: amount uses the full tile width; never split digits.
+   Auto-fit moves complete tiles to a new row instead of clipping currency. */
+.dashboard-page .dashboard-financial-strip.dashboard-finance-layout {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%, 158px),1fr));
+}
+.dashboard-page .dashboard-kpi-workspace .dashboard-financial-strip.dashboard-finance-layout .dashboard-financial-metric:nth-child(n) {
+    display: grid !important;
+    grid-template-columns: 26px minmax(0,1fr);
+    grid-auto-rows: min-content;
+    align-content: start;
+    align-items: center !important;
+    justify-content: stretch !important;
+    gap: 5px 7px !important;
+    padding: 10px !important;
+    min-height: 98px !important;
+    container-type: inline-size;
+}
+.dashboard-page .dashboard-finance-layout .dashboard-overview-icon {
+    grid-column: 1;
+    grid-row: 1;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+}
+.dashboard-page .dashboard-finance-layout .dashboard-overview-icon svg { width: 15px; height: 15px; }
+.dashboard-page .dashboard-finance-layout .dashboard-financial-text { display: contents; }
+.dashboard-page .dashboard-finance-layout .dashboard-overview-title {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    font-size: 11px;
+    line-height: 1.2;
+}
+.dashboard-page .dashboard-financial-strip.dashboard-finance-layout .dashboard-overview-number {
+    grid-column: 1 / -1;
+    width: 100%;
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    font-size: 15px;
+    font-size: clamp(12px, 10cqi, 22px);
+    line-height: 1.2;
+    letter-spacing: -.035em;
+    font-variant-numeric: tabular-nums;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+.dashboard-page .dashboard-finance-layout .dashboard-overview-detail,
+.dashboard-page .dashboard-finance-layout .dashboard-finance-breakdown { grid-column: 1 / -1; }
+.dashboard-page .dashboard-finance-layout .dashboard-finance-breakdown { gap: 4px; padding-top: 5px; }
+.dashboard-page .dashboard-finance-layout .dashboard-finance-breakdown > span {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1px 5px;
+}
+.dashboard-page .dashboard-finance-layout .dashboard-finance-breakdown b {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+    font-size: 10px;
+    font-size: clamp(10px, 6.8cqi, 12px);
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    font-variant-numeric: tabular-nums;
+}
