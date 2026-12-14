@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Caching.Memory;
 using Orapmshms.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
@@ -897,6 +898,7 @@ public sealed class RestaurantController : Controller
         public string BillNumber { get; set; } = "";
         public string Mode { get; set; } = "";
         public string StripeSessionId { get; set; } = "";
+        public string PdqAttemptId { get; set; } = "";
         public decimal Amount { get; set; }
         public decimal Discount { get; set; }
         public decimal? TaxOverride { get; set; }
@@ -999,9 +1001,12 @@ public sealed class RestaurantController : Controller
             var minor = checked((long)decimal.Round(amount * 100m,0,MidpointRounding.AwayFromZero));
             if (mode == "pdq")
             {
+                state.PdqAttemptId = DinePdqAttempt.Create(HttpContext.RequestServices.GetRequiredService<IMemoryCache>(),
+                    id.HotelId,id.UserId,reg,minor);
                 HttpContext.Session.SetString(TerminalCardPaymentController.TicketKey,
                     JsonSerializer.Serialize(new Dictionary<string,string> {
                         ["regId"]=reg, ["visitId"]="1", ["fullName"]="Restaurant Dine In",
+                        ["dineAttempt"]=state.PdqAttemptId,
                         ["amount"]=minor.ToString(CultureInfo.InvariantCulture), ["currency"]="GBP",
                         ["grandTotal"]=amount.ToString("0.00",CultureInfo.InvariantCulture),
                         ["payable"]=amount.ToString("0.00",CultureInfo.InvariantCulture),
@@ -1009,7 +1014,10 @@ public sealed class RestaurantController : Controller
                         ["description"]="Restaurant Dine In Bill " + input.BillNumber
                     }));
                 HttpContext.Session.SetString(DineCardKey(id),JsonSerializer.Serialize(state));
-                return Json(new { ok=true, mode, amount, url=Url.Action("Index","TerminalCardPayment") ?? "/terminalcardpayment" });
+                await HttpContext.Session.CommitAsync(ct);
+                return Json(new { ok=true, mode, amount, attemptId=state.PdqAttemptId,
+                    url=Url.Action("Index","TerminalCardPayment",new { dineAttempt=state.PdqAttemptId })
+                        ?? "/terminalcardpayment?dineAttempt="+state.PdqAttemptId });
             }
             // Dedicated card checkout: never use the reservation-only PayNow form.
             var returnUrl = $"{Request.Scheme}://{Request.Host}{Url.Action(nameof(DineCardReturn),"Restaurant")}";
@@ -1091,7 +1099,8 @@ public sealed class RestaurantController : Controller
             if (!response.HasValue) continue;
             var pi = response.Value;
             var md = TerminalCardPaymentStripeClient.Obj(pi,"metadata");
-            if (TerminalCardPaymentStripeClient.Str(pi,"id") != reference ||
+            if ((!string.IsNullOrEmpty(state.PdqAttemptId) && TerminalCardPaymentStripeClient.Str(md,"restaurant_pdq_attempt") != state.PdqAttemptId) ||
+                TerminalCardPaymentStripeClient.Str(pi,"id") != reference ||
                 TerminalCardPaymentStripeClient.Str(pi,"status") != "succeeded" ||
                 !string.Equals(TerminalCardPaymentStripeClient.Str(pi,"currency"),"gbp",StringComparison.OrdinalIgnoreCase) ||
                 !long.TryParse(TerminalCardPaymentStripeClient.Str(pi,"amount_received"),NumberStyles.Integer,CultureInfo.InvariantCulture,out var received) || received != expectedMinor ||
@@ -1111,9 +1120,25 @@ public sealed class RestaurantController : Controller
         return verified;
     }
 
+    private void ClearDinePdqTicket(string attemptId)
+    {
+        if (string.IsNullOrEmpty(attemptId)) return;
+        var raw = HttpContext.Session.GetString(TerminalCardPaymentController.TicketKey);
+        if (string.IsNullOrEmpty(raw)) return;
+        try
+        {
+            using var ticket = JsonDocument.Parse(raw);
+            if (ticket.RootElement.ValueKind == JsonValueKind.Object &&
+                ticket.RootElement.TryGetProperty("dineAttempt",out var current) &&
+                current.ValueKind == JsonValueKind.String && current.GetString() == attemptId)
+                HttpContext.Session.Remove(TerminalCardPaymentController.TicketKey);
+        }
+        catch (JsonException) { /* not our ticket */ }
+    }
+
     [HttpPost("FinalizeDineCard")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> FinalizeDineCard(CancellationToken ct)
+    public async Task<IActionResult> FinalizeDineCard(bool releasePrepared, string? attemptId, CancellationToken ct)
     {
         try
         {
@@ -1121,6 +1146,33 @@ public sealed class RestaurantController : Controller
             var state=ReadDineCard(id);
             if (id.IsRoomOrder || state == null || DateTime.UtcNow-state.CreatedUtc>TimeSpan.FromMinutes(45))
                 return Conflict(new { message="No current Dine In card payment is awaiting verification." });
+            // A closed window is not payment proof. Only release an attempt which
+            // never reached Start, or whose exact Stripe intent is confirmed cancelled.
+            if (state.Mode == "pdq" && !string.IsNullOrEmpty(state.PdqAttemptId))
+            {
+                if (!string.IsNullOrEmpty(attemptId) && attemptId != state.PdqAttemptId)
+                    return Conflict(new { pending=true, message="The PDQ attempt changed. Check the current bill before retrying." });
+                var attempt = DinePdqAttempt.Find(HttpContext.RequestServices.GetRequiredService<IMemoryCache>(),state.PdqAttemptId);
+                var released = releasePrepared && attempt?.TryReleasePrepared() == true;
+                var intent = attempt?.Intent;
+                if (!released && !string.IsNullOrEmpty(intent))
+                {
+                    var terminal = HttpContext.RequestServices.GetService<ITerminalCardPaymentService>()
+                        ?? new TerminalCardPaymentService(_configuration,
+                            HttpContext.RequestServices.GetRequiredService<ILogger<TerminalCardPaymentService>>());
+                    var stripeStatus = await terminal.GetStatusAsync(id.HotelId,intent,"",ct);
+                    released = stripeStatus.PiStatus == "canceled";
+                }
+                if (released)
+                {
+                    HttpContext.Session.Remove(DineCardKey(id));
+                    ClearDinePdqTicket(state.PdqAttemptId);
+                    await HttpContext.Session.CommitAsync(ct);
+                    // Leave the cart, its tax override and all bill items untouched.
+                    // The obsolete ticket cannot charge: its attempt is already released.
+                    return Json(new { ok=true, cancelled=true, bill=state.BillNumber });
+                }
+            }
             var input=new RestaurantCheckoutInput {
                 BillNumber=state.BillNumber,Discount=state.Discount,
                 PaymentMethod=state.Mode=="pdq"?"PDQ Payment":"Online Card" };
@@ -1150,6 +1202,7 @@ public sealed class RestaurantController : Controller
                     HttpContext.Connection.RemoteIpAddress?.ToString()??"",receiptLink,state.TaxOverride,ct,payment);
             }
             HttpContext.Session.Remove(DineCardKey(id));
+            ClearDinePdqTicket(state.PdqAttemptId);
             HttpContext.Session.Remove(PosTaxKey(id,state.BillNumber));
             return Json(new { ok=true, receiptUrl=receiptLink, bill=state.BillNumber });
         }

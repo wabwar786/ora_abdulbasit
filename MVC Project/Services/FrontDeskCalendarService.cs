@@ -75,6 +75,7 @@ public sealed class FrontDeskCalendarService : IFrontDeskCalendarService
         await Task.WhenAll(permissionsTask, currencyTask, paymentCapabilitiesTask);
 
         var permissions = await permissionsTask;
+        permissions.Actions["DragAfterCheckOut"] = await CanDragAfterCheckOutAsync(hotelId, userId, ct);
         var paymentCapabilities = await paymentCapabilitiesTask;
 
         return new FrontDeskCalendarPageViewModel
@@ -403,6 +404,7 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
         }
 
         var permissions = await GetPermissionsAsync(hotelId, userId, role, ct);
+        permissions.Actions["DragAfterCheckOut"] = await CanDragAfterCheckOutAsync(hotelId, userId, ct);
         // Staff calendar refresh must carry effective payment availability, not just
         // raw action grants. Keep legacy account payload behaviour unchanged.
         if (permissions.StaffOnly)
@@ -496,7 +498,8 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
                     Adults = adults,
                     Children = children,
                     Infants = infants,
-                    CanDrag = permissions.CanDragDrop && !IsCancelledStatus(statusRaw),
+                    CanDrag = permissions.CanDragDrop && !IsCancelledStatus(statusRaw)
+                        && (!isCheckedOut || permissions.Actions.GetValueOrDefault("DragAfterCheckOut")),
                     CanResize = permissions.CanExtendShrink && !IsClosedStatus(statusRaw)
                 });
             }
@@ -1273,6 +1276,11 @@ UPDATE dbo.RoomBlocksTB SET BlockEndDate=@end,IsActive=0 WHERE HotelID=@hotel AN
             // date span does not overlap another booking/block for that room.
             if (isCheckedOut)
             {
+                // Use the persisted, locked room status, never the browser's status.
+                // Re-read the current property and user grants, including for legacy accounts.
+                if (!await CanDragAfterCheckOutAsync(hotelId, userId, ct))
+                    return FrontDeskOperationResult.Fail("Drag After Check-Out permission is required.");
+
                 var checkedOutTargetCategoryId = current.CategoryId;
                 var checkedOutTargetCategoryName = current.CategoryName;
 
@@ -2788,7 +2796,7 @@ WHERE hotel_id=@hotel AND reg_id=@reg
     }
 
     public async Task<FrontDeskOperationResult> PrepareEmailComposerAsync(
-        string hotelId, string userId, string baseUrl, FrontDeskEmailPrepareRequest request, CancellationToken ct = default)
+        string hotelId, string userId, string baseUrl, FrontDeskEmailPrepareRequest request, CancellationToken ct = default, bool isCouncil = false)
     {
         if (request == null || string.IsNullOrWhiteSpace(request.RegId))
             return FrontDeskOperationResult.Fail("Reservation reference is missing.");
@@ -2942,12 +2950,56 @@ Please download your invoice PDF from below:
 
 Thank you.";
 
+            // A confirmation-specific error must not prevent the other four email types.
+            var confirmationSubject = string.Empty;
+            var confirmationHtml = string.Empty;
+            var confirmationVersion = string.Empty;
+            var confirmationError = string.Empty;
+            try
+            {
+                var confirmation = await BuildCalendarConfirmationAsync(hotelId, userId, regId, isCouncil, ct);
+                confirmationError = confirmation.Error;
+                if (confirmationError.Length == 0)
+                {
+                    confirmationSubject = confirmation.Subject;
+                    confirmationVersion = CalendarConfirmationEditor.Version(confirmation.Html, confirmation.Subject);
+                    confirmationHtml = CalendarConfirmationEditor.Preview(confirmation.Html);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.Error(ex, "Calendar confirmation preview preparation failed for {RegId}.", regId);
+                confirmationSubject = string.Empty;
+                confirmationHtml = string.Empty;
+                confirmationVersion = string.Empty;
+                await _dbLogger.LogExceptionAsync(ex, "Front Desk Calendar", "Prepare Confirmation Email", hotelId, userId, userId, string.Empty, ct);
+                confirmationError = ex is SqlException sqlError
+                    ? $"Unable to load confirmation booking details (SQL error {sqlError.Number}). Retry or ask your administrator to check the calendar error log."
+                    : "Unable to prepare the confirmation template. Retry or ask your administrator to check the calendar error log.";
+            }
+
+            // Do not disclose the audit to users who cannot access this confirmation.
+            var confirmationAudit = confirmationHtml.Length > 0
+                ? await ReadConfirmationSendStatusAsync(hotelId, regId, ct)
+                : (Status: "unavailable", Sender: string.Empty, SentAt: string.Empty);
+
+            if (confirmationHtml.Length > 0)
+                confirmationHtml = CalendarConfirmationEditor.AddManualSendIndicator(confirmationHtml,
+                    confirmationAudit.Status, confirmationAudit.Sender, confirmationAudit.SentAt);
+
             return FrontDeskOperationResult.Ok("Email composer ready.", new FrontDeskEmailComposerDto
             {
                 RegId = regId,
                 GuestName = guestName,
                 Email = email,
                 GenericMessage = genericMessage,
+                ConfirmationHtml = confirmationHtml,
+                ConfirmationSubject = confirmationSubject,
+                ConfirmationVersion = confirmationVersion,
+                ConfirmationError = confirmationError,
+                ConfirmationSendStatus = confirmationAudit.Status,
+                ConfirmationSentBy = confirmationAudit.Sender,
+                ConfirmationSentAt = confirmationAudit.SentAt,
                 PaymentUrl = paymentUrl,
                 InvoiceUrl = invoiceUrl,
                 InvoicePdfUrl = invoicePdfUrl,
@@ -2964,9 +3016,118 @@ Thank you.";
         }
     }
 
+    private async Task<(string Status, string Sender, string SentAt)> ReadConfirmationSendStatusAsync(
+        string hotelId, string regId, CancellationToken ct)
+    {
+        // Manual confirmation sends are logged after SMTP accepts the message.
+        // The timestamps in Reserv_log are already in the hotel's local time.
+        try
+        {
+            await using var cn = new SqlConnection(_connectionString);
+            await cn.OpenAsync(ct);
+            await using var cmd = new SqlCommand(@"
+SELECT TOP (1)
+       COALESCE(NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(150), r.username))), ''),
+                NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(100), r.user_id))), ''), 'Unknown user') AS sender,
+       TRY_CONVERT(datetime2, r.createdat) AS sent_at
+FROM dbo.Reserv_log AS r
+WHERE r.hotel_id = @hotel AND r.reg_id = @reg
+  AND r.status = 'SEND CONFIRMATION EMAIL'
+ORDER BY TRY_CONVERT(datetime2, r.createdat) DESC, r.username DESC, r.user_id DESC;", cn) { CommandTimeout = 5 };
+            cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 100).Value = hotelId;
+            cmd.Parameters.Add("@reg", SqlDbType.VarChar, 100).Value = regId;
+            await using var rd = await cmd.ExecuteReaderAsync(ct);
+            if (!await rd.ReadAsync(ct)) return ("not-recorded", "", "");
+            var sentAt = rd["sent_at"] is DateTime stamp
+                ? stamp.ToString("dd MMM yyyy, HH:mm", CultureInfo.InvariantCulture) : string.Empty;
+            return ("sent", S(rd, "sender"), sentAt);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // An unavailable audit must never block email or be presented as not sent.
+            _logger.Error(ex, "Calendar confirmation send status lookup failed for {RegId}.", regId);
+            return ("unavailable", "", "");
+        }
+    }
+
+    // Rebuild the trusted default template for preview and again before sending edited text.
+    // Use only room-rent charges, matching the booking total sent on creation.
+    private async Task<(string Subject, string Html, string Error)> BuildCalendarConfirmationAsync(
+        string hotelId, string userId, string regId, bool isCouncil, CancellationToken ct)
+    {
+        await using var cn = new SqlConnection(_connectionString);
+        await cn.OpenAsync(ct);
+        const string sql = @"
+SELECT TOP (1) fullname, res_status
+FROM (
+    SELECT 0 AS priority, id, LTRIM(RTRIM(CONCAT(GuestName,' ',LastName))) AS fullname, res_status
+    FROM dbo.GuestInformationLogTB WHERE hotel_id=@hotel AND reg_id=@reg
+    UNION ALL
+    SELECT 1 AS priority, id, LTRIM(RTRIM(CONCAT(GuestName,' ',LastName))) AS fullname, res_status
+    FROM dbo.NewReservationsTB WHERE hotel_id=@hotel AND reg_id=@reg
+) g ORDER BY priority, id DESC;
+
+SELECT TOP (1) name, currency FROM dbo.HotelsSignUpTB WHERE hotel_id=@hotel;
+
+SELECT ISNULL(p.[Type],'') AS category, ISNULL(p.rateplanname,'') AS planname,
+       ISNULL(p.room_no,'') AS room_no, LOWER(LTRIM(RTRIM(ISNULL(p.res_status,'')))) AS status,
+       COALESCE(TRY_CONVERT(date,p.ArrivalDate,110),TRY_CONVERT(date,p.ArrivalDate,23),TRY_CONVERT(date,p.ArrivalDate,103),TRY_CONVERT(date,p.ArrivalDate)) AS arrival,
+       COALESCE(TRY_CONVERT(date,p.DepartureDate,110),TRY_CONVERT(date,p.DepartureDate,23),TRY_CONVERT(date,p.DepartureDate,103),TRY_CONVERT(date,p.DepartureDate)) AS departure,
+       TRY_CONVERT(decimal(18,2),p.totalamount) AS total
+FROM dbo.payments p
+WHERE p.hotel_id=@hotel AND p.reg_id=@reg AND LTRIM(RTRIM(ISNULL(p.descr,'')))='Room Rent'
+  AND LOWER(LTRIM(RTRIM(ISNULL(p.res_status,'')))) IN ('reservation','booked','confirmed','check in','check out','provisional','tentative')
+ORDER BY arrival, departure, p.ID;";
+        HashSet<string>? allowedRooms = isCouncil
+            ? await CouncilRoomAccess.LoadAsync(cn, null, hotelId, userId, ct) : null;
+        await using var cmd = new SqlCommand(sql, cn);
+        cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
+        cmd.Parameters.Add("@reg", SqlDbType.VarChar, 100).Value = regId;
+        await using var rd = await cmd.ExecuteReaderAsync(ct);
+        if (!await rd.ReadAsync(ct)) return ("", "", "Reservation could not be found.");
+        var guestName = S(rd, "fullname");
+        var masterStatus = S(rd, "res_status").Trim().ToLowerInvariant();
+        if (masterStatus is "provisional" or "tentative")
+            return ("", "", "Confirm the provisional reservation before sending a confirmation email.");
+        if (masterStatus is not ("reservation" or "booked" or "confirmed" or "check in" or "check out"))
+            return ("", "", "A confirmation email is not available for this reservation status.");
+        if (!await rd.NextResultAsync(ct) || !await rd.ReadAsync(ct))
+            return ("", "", "Hotel details could not be found.");
+        var hotelName = S(rd, "name");
+        var currency = CreateReservationService.NormalizeCurrencyCode(S(rd, "currency"));
+        if (!await rd.NextResultAsync(ct)) return ("", "", "Room details could not be found.");
+        var rooms = new List<(string Category, string Plan, DateTime Arrival, DateTime Departure)>();
+        decimal total = 0m;
+        while (await rd.ReadAsync(ct))
+        {
+            if (allowedRooms != null && !allowedRooms.Contains(S(rd, "room_no").Trim()))
+                return ("", "", "You do not have access to all rooms in this reservation.");
+            if (S(rd, "status") is "provisional" or "tentative")
+                return ("", "", "Confirm the provisional reservation before sending a confirmation email.");
+            var arrival = D(rd, "arrival");
+            var departure = D(rd, "departure");
+            if (!arrival.HasValue || !departure.HasValue || departure.Value <= arrival.Value || rd["total"] == DBNull.Value)
+                return ("", "", "Room dates or booking amounts are incomplete. Check the reservation before sending.");
+            var category = S(rd, "category");
+            var plan = S(rd, "planname");
+            rooms.Add((string.IsNullOrWhiteSpace(category) ? "—" : category,
+                string.IsNullOrWhiteSpace(plan) ? "—" : plan, arrival.Value, departure.Value));
+            total += M(rd, "total");
+        }
+        if (rooms.Count == 0) return ("", "", "No confirmed room details were found for this reservation.");
+        if (string.IsNullOrWhiteSpace(hotelName)) hotelName = "Hotel";
+        if (string.IsNullOrWhiteSpace(guestName)) guestName = "Guest";
+        var stayDates = $"{rooms.Min(r => r.Arrival):dd MMM yyyy} – {rooms.Max(r => r.Departure):dd MMM yyyy}";
+        var rows = string.Concat(rooms.Distinct().Select(r =>
+            CreateReservationService.BuildGuestReservationRoomRow(r.Category, r.Plan, r.Arrival, r.Departure)));
+        return ($"Your booking is confirmed at {hotelName} – {regId}",
+            CalendarConfirmationEditor.PrepareStaffTemplate(
+                CreateReservationService.BuildGuestReservationHtml(hotelName, guestName, regId, stayDates, currency, total, rows, false)), "");
+    }
+
     public async Task<FrontDeskOperationResult> SendEmailAsync(
         string hotelId, string userId, string userName, string ip,
-        FrontDeskEmailSendRequest request, CancellationToken ct = default)
+        FrontDeskEmailSendRequest request, CancellationToken ct = default, bool isCouncil = false)
     {
         if (request == null || string.IsNullOrWhiteSpace(request.RegId))
             return FrontDeskOperationResult.Fail("Reservation reference is missing.");
@@ -2975,10 +3136,10 @@ Thank you.";
             return FrontDeskOperationResult.Fail("Enter a valid guest email address.");
         var regId = NormalizeRegId(request.RegId);
         var emailType = (request.EmailType ?? "GEN").Trim().ToUpperInvariant();
-        if (emailType is not ("GEN" or "PAY" or "INV" or "INVPDF")) emailType = "GEN";
+        if (emailType is not ("GEN" or "PAY" or "INV" or "INVPDF" or "CONF")) emailType = "GEN";
 
         var requestUrl = (request.Url ?? string.Empty).Trim();
-        if (emailType != "GEN")
+        if (emailType is "PAY" or "INV" or "INVPDF")
         {
             if (!Uri.TryCreate(requestUrl, UriKind.Absolute, out var url) ||
                 (url.Scheme != Uri.UriSchemeHttp && url.Scheme != Uri.UriSchemeHttps))
@@ -2987,6 +3148,22 @@ Thank you.";
 
         try
         {
+            string confirmationSubject = string.Empty, confirmationHtml = string.Empty;
+            if (emailType == "CONF")
+            {
+                var confirmation = await BuildCalendarConfirmationAsync(hotelId, userId, regId, isCouncil, ct);
+                if (confirmation.Error.Length > 0) return FrontDeskOperationResult.Fail(confirmation.Error);
+                confirmationSubject = (request.ConfirmationSubject ?? string.Empty).Trim();
+                if (confirmationSubject.Length == 0 || confirmationSubject.Length > 500 ||
+                    confirmationSubject.Any(char.IsControl))
+                    return FrontDeskOperationResult.Fail("Enter a valid confirmation email subject.");
+                if (!string.Equals(request.ConfirmationVersion,
+                    CalendarConfirmationEditor.Version(confirmation.Html, confirmation.Subject), StringComparison.Ordinal))
+                    return FrontDeskOperationResult.Fail("The reservation or template has changed. Reopen Send Email to load the current confirmation details.");
+                if (!CalendarConfirmationEditor.TryApply(confirmation.Html, request.ConfirmationFields, confirmationSubject, out confirmationHtml))
+                    return FrontDeskOperationResult.Fail("The confirmation text is invalid or too long. Reopen Send Email and try again.");
+                confirmationHtml = CalendarConfirmationEditor.AddManualSendIndicator(confirmationHtml);
+            }
             string fromEmail = string.Empty;
             string fromName = string.Empty;
             string host = string.Empty;
@@ -3026,14 +3203,15 @@ ORDER BY CASE WHEN hotel_id=@hotel THEN 0 ELSE 1 END, ID DESC;", cn);
                 "INV" => $"Invoice Link - Reservation {regId}",
                 "INVPDF" => $"Invoice PDF - Reservation {regId}",
                 "PAY" => $"Payment Link - Reservation {regId}",
+                "CONF" => confirmationSubject,
                 _ => $"Message - Reservation {regId}"
             };
 
             var customMessage = (request.Message ?? string.Empty).Trim();
-            if (customMessage.Length == 0)
+            if (emailType != "CONF" && customMessage.Length == 0)
                 return FrontDeskOperationResult.Fail("Email message is required.");
 
-            if (emailType != "GEN" &&
+            if ((emailType is "PAY" or "INV" or "INVPDF") &&
                 !string.IsNullOrWhiteSpace(requestUrl) &&
                 !customMessage.Contains(requestUrl, StringComparison.OrdinalIgnoreCase))
             {
@@ -3048,7 +3226,8 @@ ORDER BY CASE WHEN hotel_id=@hotel THEN 0 ELSE 1 END, ID DESC;", cn);
             {
                 From = new MailAddress(fromEmail, string.IsNullOrWhiteSpace(fromName) ? fromEmail : fromName),
                 Subject = subject,
-                Body = $"<div style='font-family:Arial,sans-serif;font-size:14px;line-height:1.6'>{safeMessage}</div>",
+                Body = emailType == "CONF" ? confirmationHtml :
+                    $"<div style='font-family:Arial,sans-serif;font-size:14px;line-height:1.6'>{safeMessage}</div>",
                 IsBodyHtml = true
             };
             msg.To.Add(request.Email.Trim());
@@ -3061,22 +3240,32 @@ ORDER BY CASE WHEN hotel_id=@hotel THEN 0 ELSE 1 END, ID DESC;", cn);
                 Timeout = 30000
             };
             await smtp.SendMailAsync(msg);
-            ct.ThrowIfCancellationRequested();
-
-            await using (var logCn = new SqlConnection(_connectionString))
+            try
             {
-                await logCn.OpenAsync(ct);
-                await InsertLogAsync(logCn, null, hotelId, userId, userName, ip, regId,
-                    emailType switch
-                    {
-                        "PAY" => "SEND PAYMENT LINK",
-                        "INV" or "INVPDF" => "SEND INVOICE LINK",
-                        _ => "SEND GUEST EMAIL"
-                    },
-                    $"Sent {emailType} email to {request.Email.Trim()}.", ct);
+                ct.ThrowIfCancellationRequested();
+    
+                await using (var logCn = new SqlConnection(_connectionString))
+                {
+                    await logCn.OpenAsync(ct);
+                    await InsertLogAsync(logCn, null, hotelId, userId, userName, ip, regId,
+                        emailType switch
+                        {
+                            "PAY" => "SEND PAYMENT LINK",
+                            "CONF" => "SEND CONFIRMATION EMAIL",
+                            "INV" or "INVPDF" => "SEND INVOICE LINK",
+                            _ => "SEND GUEST EMAIL"
+                        },
+                        $"Sent {emailType} email to {request.Email.Trim()}.", ct);
+                }
+            }
+            catch (Exception auditError) when (emailType == "CONF")
+            {
+                // SMTP has already accepted the email. Do not report a failed send.
+                _logger.Error(auditError, "Confirmation email sent but action logging failed for {RegId}.", regId);
             }
 
             return FrontDeskOperationResult.Ok(
+                emailType == "CONF" ? "Confirmation email sent successfully." :
                 emailType == "PAY" ? "Payment link sent successfully." : "Email sent successfully.");
         }
         catch (Exception ex)
@@ -4166,6 +4355,72 @@ END;", cn, tx);
         if (end < start) (start, end) = (end, start);
         _availabilityQueue.Queue(new AvailabilityAutoUpdateJob(
             hotelId, hotelName, userId, userName, ip, start.Date, end.Date, categoryId.Trim()));
+    }
+
+    // This sensitive historical correction is property-scoped even for legacy
+    // hotel/main accounts. Hotel staff also require their own two action grants.
+    // Do not change the shared legacy permission policy for unrelated actions.
+    private async Task<bool> CanDragAfterCheckOutAsync(string hotelId, string userId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(hotelId) || hotelId.Length > 100 ||
+            string.IsNullOrWhiteSpace(userId) || userId.Length > 100) return false;
+        const string sql = @"
+DECLARE @accountHotel varchar(100), @accountRole varchar(100);
+SELECT TOP (1) @accountHotel=CONVERT(varchar(100),hotel_id),
+    @accountRole=LOWER(LTRIM(RTRIM(ISNULL(role,''))))
+FROM dbo.Hms_accounts
+WHERE CONVERT(varchar(100),user_id)=@user
+  AND CONVERT(varchar(100),hotel_id) IN (@hotel,'-1')
+ORDER BY CASE WHEN CONVERT(varchar(100),hotel_id)='-1' THEN 0 ELSE 1 END;
+
+-- Missing action, missing grant, inactive grant or explicit denial all deny.
+-- Both actions must be allocated to the current hotel; a user grant cannot
+-- override a missing/denied hotel grant. Use the same Calendar menu as ActionScope.
+;WITH Grants AS (
+    SELECT LOWER(LTRIM(RTRIM(pa.action_name))) AS action_name,
+        CASE WHEN ISNULL(h.is_allowed,0)=1 AND @accountHotel IS NOT NULL
+           AND (@accountHotel='-1' OR @accountRole='hotel' OR ISNULL(u.is_allowed,0)=1)
+        THEN 1 ELSE 0 END AS allowed
+    FROM dbo.PageActionsTB pa
+    OUTER APPLY (
+        SELECT TOP (1) g.is_allowed
+        FROM dbo.UserActionPermissionsTB g
+        WHERE g.menuid=pa.menuid AND g.action_id=pa.action_id
+          AND CONVERT(varchar(100),g.hotel_id)=@hotel
+          AND LOWER(LTRIM(RTRIM(ISNULL(g.permission_for,''))))='hotel'
+          AND ISNULL(g.is_active,0)=1
+        ORDER BY ISNULL(g.updated_date,g.created_date) DESC,g.permission_id DESC
+    ) h
+    OUTER APPLY (
+        SELECT TOP (1) g.is_allowed
+        FROM dbo.UserActionPermissionsTB g
+        WHERE g.menuid=pa.menuid AND g.action_id=pa.action_id
+          AND CONVERT(varchar(100),g.hotel_id)=@hotel
+          AND CONVERT(varchar(100),g.user_id)=@user
+          AND LOWER(LTRIM(RTRIM(ISNULL(g.permission_for,''))))<>'hotel'
+          AND ISNULL(g.is_active,0)=1
+        ORDER BY ISNULL(g.updated_date,g.created_date) DESC,g.permission_id DESC
+    ) u
+    WHERE pa.menuid=721 AND ISNULL(pa.is_active,0)=1
+      AND LOWER(LTRIM(RTRIM(pa.action_name))) IN ('reservationdragdrop','dragaftercheckout')
+), Effective AS (
+    SELECT action_name, MIN(allowed) AS allowed FROM Grants GROUP BY action_name
+)
+SELECT CASE WHEN COUNT(*)=2 AND MIN(allowed)=1 THEN 1 ELSE 0 END FROM Effective;";
+        try
+        {
+            await using var cn = new SqlConnection(_connectionString);
+            await cn.OpenAsync(ct);
+            await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 10 };
+            cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 100).Value = hotelId;
+            cmd.Parameters.Add("@user", SqlDbType.VarChar, 100).Value = userId;
+            return Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) == 1;
+        }
+        catch (SqlException ex)
+        {
+            _logger.Debug(ex, "Drag After Check-Out permission lookup failed; access denied.");
+            return false;
+        }
     }
 
     private async Task<FrontDeskCalendarPermissions> GetPermissionsAsync(string hotelId, string userId, string role, CancellationToken ct, bool legacyOnly = false)

@@ -991,9 +991,9 @@ body.fdc-move-drop-pending .fdc-drag-focus-backdrop{
 .fdc-context.booking-menu .fdc-booking-menu-action.checkout-action .menu-icon{background:rgba(255,255,255,.14)!important;color:#fff!important}
 .fdc-context.booking-menu .fdc-booking-menu-action.checkout-action:hover{background:#173d60!important;color:#fff!important}
 
-/* Four email tabs stay on one row. Active template is clearly selected, with no shadow. */
+/* Five email templates, including the standard booking confirmation. */
 .fdc-email-tabs{
-  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
   gap:5px!important;
   box-shadow:none!important;
 }
@@ -1431,3 +1431,19 @@ body.fdc-move-drop-pending .fdc-drag-focus-backdrop{
 #fdcOverlay.fdc-move-date-mode .fdc-modal-foot .fdc-btn:disabled:not(.fdc-button-loading){opacity:.48;cursor:not-allowed}
 #fdcOverlay.fdc-move-date-mode .fdc-move-unavailable{margin-top:8px;background:#fff1f0;color:#a33030;border-left-color:#cc6464}
 @media(max-width:400px){#fdcOverlay.fdc-move-date-mode .fdc-modal-foot .fdc-btn{padding:0 8px;font-size:11px}}
+
+.fdc-email-field textarea[readonly]{background:#f4f7fa;border:1px solid #d3dce6;box-shadow:none;color:#52657a;resize:none;min-height:100px;}
+
+/* Full confirmation text editor */
+.fdc-email-composer [hidden]{display:none!important}
+.fdc-confirmation-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0;color:#536779;font-size:12px}
+#fdcConfirmationFrame{display:block;width:100%;height:min(58vh,670px);min-height:320px;border:1px solid #dbe4eb;border-radius:10px;background:#eef3f6}
+#fdcConfirmationError:not([hidden]){color:#a12323;margin-bottom:8px}
+
+/* Keep email actions visible while the full confirmation editor scrolls. */
+#fdcOverlay.fdc-professional-mode:has(.fdc-email-composer) .fdc-modal{display:flex;flex-direction:column;max-height:92vh;overflow:hidden}
+#fdcOverlay.fdc-professional-mode:has(.fdc-email-composer) .fdc-modal-head,
+#fdcOverlay.fdc-professional-mode:has(.fdc-email-composer) .fdc-modal-foot{flex:0 0 auto}
+#fdcOverlay.fdc-professional-mode:has(.fdc-email-composer) .fdc-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto}
+#fdcConfirmationFrame{height:min(50vh,600px);min-height:240px}
+#fdcConfirmationRetry{margin-bottom:8px}

@@ -159,22 +159,22 @@ namespace Orapmshms.Models
         public string RoomNo { get; set; } = string.Empty;
         public string Nights { get; set; } = string.Empty;
 
+        // Net and Gross are the existing after-discount amounts from the invoice query.
         public decimal Net { get; set; }
+        public decimal Discount { get; set; }
+        public decimal RateBeforeDiscount => Net + Discount;
         public decimal Vat { get; set; }
         public decimal Bed { get; set; }
         public decimal Gross { get; set; }
 
-        /// <summary>
-        /// The old inline expression: net / nights, and the literal "0" when nights is zero.
-        /// The caller adds the currency symbol, as the old page did.
-        /// </summary>
+        /// <summary>Pre-discount, tax-exclusive rate per night (zero when nights is zero).</summary>
         public string RatePerDay
         {
             get
             {
                 if (!decimal.TryParse(Nights, NumberStyles.Any, CultureInfo.InvariantCulture, out var nights) || nights == 0m)
                     return "0";
-                return (Net / nights).ToString("0.##", CultureInfo.InvariantCulture);
+                return (RateBeforeDiscount / nights).ToString("0.##", CultureInfo.InvariantCulture);
             }
         }
     }

@@ -215,6 +215,7 @@ public sealed class DashboardGuestItem
     public int Guests { get; set; }
     public decimal Balance { get; set; }
     public bool DueOutToday { get; set; }
+    public bool IsVip { get; set; }
 }
 
 // ============================================================

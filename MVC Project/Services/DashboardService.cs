@@ -134,7 +134,7 @@ public sealed partial class DashboardService : IDashboardService
 
         var guestsTask = SafeLoadAsync(
             () => CachedAsync(
-                $"dashboard:guests:v28:{hotelId}:{businessToday:yyyyMMdd}",
+                $"dashboard:guests:v29:{hotelId}:{businessToday:yyyyMMdd}",
                 TimeSpan.FromSeconds(15),
                 () => LoadInHouseGuestsAsync(hotelId, businessToday, cancellationToken)),
             new List<DashboardGuestItem>(),
@@ -2788,7 +2788,15 @@ SELECT
         ELSE
             ISNULL(g.adults,0) + ISNULL(g.minors,0)
     END AS Guests,
-    ISNULL(b.balance, 0) AS Balance
+    ISNULL(b.balance, 0) AS Balance,
+    CASE WHEN EXISTS
+    (
+        SELECT 1
+        FROM dbo.GuestNoteBook gn
+        WHERE gn.hotel_id = @hotel
+          AND gn.reg_id = rw.reg_id
+          AND LOWER(CONVERT(nvarchar(max), gn.description)) LIKE N'%vip%'
+    ) THEN 1 ELSE 0 END AS IsVip
 FROM RoomWise rw
 LEFT JOIN LatestGuest g ON g.reg_id = rw.reg_id AND g.rn = 1
 LEFT JOIN LatestBalance b ON b.reg_id = rw.reg_id AND b.rn = 1
@@ -2824,6 +2832,7 @@ ORDER BY rw.departure_date, TRY_CONVERT(int, rw.room_no), rw.room_no;";
                 Nights = Math.Max(1, (departure - arrival).Days),
                 Guests = Math.Max(1, ToInt(reader["Guests"])),
                 Balance = ToDecimal(reader["Balance"]),
+                IsVip = ToInt(reader["IsVip"]) == 1,
                 DueOutToday = departure.Date == today.Date
             });
         }

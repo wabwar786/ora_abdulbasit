@@ -101,8 +101,8 @@
   }
   function updateSummary() {
     $('r-touch-pay-amount').textContent = stage === 'edit' ? (awaitingQuote ? 'Updating…' : !quoteValid ? '—' : $('r-total')?.textContent?.trim() || '—')
-      : `${$('r-currency')?.value || '£'} ${money(postedAmount).toFixed(2)}`;
-    $('r-touch-pay-number').textContent = stage === 'edit' ? bill()?.dataset.billNumber || '—' : postedBill;
+      : !checkoutRoom ? $('r-total')?.textContent?.trim() || '—' : `${$('r-currency')?.value || '£'} ${money(postedAmount).toFixed(2)}`;
+    $('r-touch-pay-number').textContent = stage === 'edit' || !checkoutRoom ? bill()?.dataset.billNumber || '—' : postedBill;
     const summary = $('r-unified-breakdown');
     summary.textContent = stage === 'edit' && awaitingQuote ? 'Checking payment tax…' : stage === 'edit' && !quoteValid ? 'Tax quote unavailable. Select the payment method again.' : stage === 'edit' ? [
       `Subtotal ${$('r-currency')?.value || ''} ${money($('r-subtotal')?.value).toFixed(2)}`,
@@ -187,6 +187,7 @@
     setTab('manual'); updateActions();
     if (!checkoutRoom && $('r-dine-card-pending') && !$('r-dine-card-pending').hidden) {
       stage = 'pending';
+      updateSummary();
       result('Card payment already pending','Check the verified payment before starting a new charge.','pending');
       $('r-unified-editor').hidden = true;
       $('r-unified-payment-stage').hidden = true;
@@ -288,6 +289,7 @@
       // refusal (popup blocked, invalid bill) can then restore the editing state
       // without being immediately overwritten by the caller.
       stage = 'pending';
+      updateSummary();
       result('Preparing card payment','The bill remains unpaid until the provider confirms it.','pending');
       $('r-unified-editor').hidden = true;
       $('r-unified-payment-stage').hidden = true;
@@ -298,6 +300,7 @@
   }
   function finish(title, detail, pending = false) {
     stage = pending ? 'pending' : 'finished'; busy = false;
+    updateSummary();
     result(title, detail, pending ? 'pending' : 'success');
     $('r-unified-editor').hidden = true;
     $('r-unified-payment-stage').hidden = true;
@@ -514,7 +517,12 @@
   root.addEventListener('restaurant:dine-payment-state',event=>{
     if (overlay.hidden || checkoutRoom) return;
     const d=event.detail||{};
-    if (d.status==='failed') {
+    if (d.status==='cancelled') {
+      resetView();
+      setTab('manual');
+      updateSummary(); updateActions();
+      tell(d.message || 'PDQ payment cancelled.');
+    } else if (d.status==='failed') {
       // The server explicitly refused to create a payment. Keep checkout open,
       // explain why, and allow the cashier to correct it (no bill was closed).
       stage='edit';busy=false;
@@ -528,6 +536,8 @@
     } else if (d.status==='verified') {
       window.RestaurantDineReceiptUrl=d.receiptUrl || '';
       finish('Payment verified — bill closed','You can print the receipt or start a new bill.');
+    } else if(d.status==='prepared') {
+      finish('PDQ window opened',d.message,true);
     } else if(d.status==='pending') {
       stage='pending';finish('Waiting for payment confirmation',d.message||'Do not charge again until verified.',true);
     } else if(d.status==='error') {

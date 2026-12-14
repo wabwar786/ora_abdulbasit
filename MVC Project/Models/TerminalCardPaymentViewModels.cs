@@ -43,6 +43,7 @@ namespace Orapmshms.Models
 
         /// <summary>Set when the page cannot work at all (no Stripe account, no reader...).</summary>
         public string Warning { get; set; } = string.Empty;
+        public string DineAttempt { get; set; } = string.Empty;
 
         // ---- the payload the old page put in hidden fields ----
         public TerminalCardPaymentPayload Payload { get; set; } = new TerminalCardPaymentPayload();
@@ -77,6 +78,7 @@ namespace Orapmshms.Models
         public string UserId { get; set; } = string.Empty;
         public string PaymentMethod { get; set; } = "PDQ Payment";
         public string PaymentFor { get; set; } = "reservation_payment";
+        public string DineAttemptId { get; set; } = string.Empty;
         public string Note { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
     }
@@ -85,6 +87,7 @@ namespace Orapmshms.Models
     public sealed class TerminalCardPaymentCreateInput
     {
         public string? ReaderId { get; set; }
+        public string? DineAttempt { get; set; }
         public string? Description { get; set; }
         public string? RegId { get; set; }
         public string? VisitId { get; set; }

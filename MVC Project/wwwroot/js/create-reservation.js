@@ -23,6 +23,7 @@
   let lastQuote = null;
   let rateEdited = false;
   let quoteSequence = 0;
+  let ratePlanSequence = 0;
   let rateQuoteTimer = null;
   let lastCreatedRegId = '';
   let lastCreatedTotal = 0;
@@ -87,7 +88,8 @@
     $('fileName').textContent='';
     show($('fileChip'),false);
 
-    if($('rPlan'))$('rPlan').innerHTML='<option value="">Select rate plan</option>';
+    ratePlanSequence++;
+    if($('rPlan')){ $('rPlan').disabled=false; $('rPlan').innerHTML='<option value="">Select rate plan</option>'; }
     $('rNumber').innerHTML='<option value="">Select room</option>';
     $('rTotal').value='0.00';
     $('occupancyHint').textContent='';
@@ -221,7 +223,29 @@
   }
   function fillGuest(g){$('FirstName').value=g.guestName||'';$('LastName').value=g.lastName||'';$('Phone').value=g.phone||'';$('Email').value=g.email||'';$('PaymentLinkEmail').value=g.email||'';$('Address').value=g.address||'';$('IdNumber').value=String(g.identification||'').slice(0,30);$('VatNo').value=String(g.vatNo||'').slice(0,30);if(g.company)chooseOption($('Company'),g.company);if(g.country&&chooseOption($('Country'),g.country))loadCities(g.city||'');updateSummary();$('findGuestSuggestions').style.display='none';}
 
-  async function loadRatePlans(){ if(isMonthWise)return; const cat=$('rCategory').value,s=$('rPlan');s.innerHTML='<option value="">Loading...</option>'; if(!cat){s.innerHTML='<option value="">Select rate plan</option>';return;} try{const list=await getJson(`/CreateReservation/RatePlans?categoryId=${encodeURIComponent(cat)}`);s.innerHTML='<option value="">Select rate plan</option>'+((Array.isArray(list)?list:[]).map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join(''));const p=page.dataset.prefillPlan;if(p&&chooseOption(s,p))page.dataset.prefillPlan='';}catch(e){s.innerHTML='<option value="">Unable to load rate plans</option>';error($('roomError'),e.message);}}
+  async function loadRatePlans(){
+    if(isMonthWise)return;
+    const cat=$('rCategory').value, s=$('rPlan'), sequence=++ratePlanSequence;
+    const current=()=>sequence===ratePlanSequence && $('rCategory').value===cat;
+    s.disabled=!!cat;
+    s.innerHTML=cat?'<option value="">Loading rate plans...</option>':'<option value="">Select rate plan</option>';
+    if(!cat)return;
+    try{
+      const response=await fetch(`/CreateReservation/RatePlans?categoryId=${encodeURIComponent(cat)}`,{credentials:'same-origin',cache:'no-store'});
+      if(!response.ok)throw new Error(`HTTP ${response.status}`);
+      const list=await response.json();
+      if(!current())return;
+      if(!Array.isArray(list))throw new Error('Invalid rate plan response');
+      const available=list.filter(x=>String(x?.id??'').trim());
+      s.innerHTML=available.length?'<option value="">Select rate plan</option>'+available.map(x=>`<option value="${esc(x.id)}">${esc(x.name||x.id)}</option>`).join(''):'<option value="">No rate plans available</option>';
+      const p=page.dataset.prefillPlan;
+      if(p&&chooseOption(s,p))page.dataset.prefillPlan='';
+    }catch(e){
+      if(!current())return;
+      s.innerHTML='<option value="">Unable to load rate plans</option>';
+      error($('roomError'),'Unable to load rate plans. Please reselect the category and try again.');
+    }finally{if(current())s.disabled=false;}
+  }
 
   async function loadRooms(){ const s=$('rNumber'); if(getShuffle()!=='Manual'){s.innerHTML='<option value="">Auto assignment</option>';return;} const cat=$('rCategory').value,a=activeArrival(),d=activeDeparture(); if(!cat||!a||!d||d<=a){s.innerHTML='<option value="">Select room</option>';return;} s.disabled=true;s.innerHTML='<option value="">Loading...</option>'; try{const list=await getJson(`/CreateReservation/Rooms?categoryId=${encodeURIComponent(cat)}&arrival=${encodeURIComponent(a)}&departure=${encodeURIComponent(d)}`); const used=new Set(rooms.filter(r=>r.arrivalDate<d&&a<r.departureDate).flatMap(r=>String(r.roomNo||'').split(',').map(x=>x.trim()))); const available=(Array.isArray(list)?list:[]).filter(x=>!used.has(String(x.value)));s.innerHTML=available.length?'<option value="">Select room</option>'+available.map(x=>`<option value="${esc(x.value)}">${esc(x.text)}</option>`).join(''):'<option value="">No available rooms</option>';const p=page.dataset.prefillRoom;if(p&&chooseOption(s,p))page.dataset.prefillRoom='';}catch(e){s.innerHTML='<option value="">Unable to load rooms</option>';error($('roomError'),e.message);}finally{s.disabled=false;}}
 

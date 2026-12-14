@@ -259,6 +259,7 @@ WITH base AS (
         p.GST,
         p.Bed,
         p.Rate,
+        p.discount,
         p.totalamount
     FROM dbo.payments p
     WHERE p.hotel_id = @HotelId
@@ -267,7 +268,7 @@ WITH base AS (
 descprep AS (
     SELECT
         b.pay_id, b.currentdate, b.descr, b.rateplanname, b.rateplan, b.room_no, b.RoomType,
-        b.Nights, b.PaymentMethod, b.deductioninfo, b.GST, b.Bed, b.Rate, b.totalamount,
+        b.Nights, b.PaymentMethod, b.deductioninfo, b.GST, b.Bed, b.Rate, b.discount, b.totalamount,
         LOWER(LTRIM(RTRIM(COALESCE(b.descr, '')))) AS descr_clean,
         CONCAT(
             COALESCE(NULLIF(b.descr, ''), b.rateplanname, b.rateplan, 'Misc'),
@@ -292,6 +293,12 @@ rows AS (
         d.descr_clean AS group_key,
         CASE WHEN d.descr_clean LIKE 'room rent%' THEN 'Room Rent' ELSE 'Extras' END AS group_title,
         CASE WHEN d.descr_clean LIKE 'room rent%' THEN 0 ELSE 1 END AS group_order,
+
+        -- Room discounts are already included in totalamount. Read the stored
+        -- per-charge discount for display only; do not deduct it from gross again.
+        CASE WHEN d.is_room_rent = 1 THEN
+            COALESCE(TRY_CONVERT(decimal(18,2), NULLIF(LTRIM(RTRIM(CONVERT(varchar(50), d.discount))), '')), 0)
+            ELSE 0 END AS discount_amount,
 
         -- Saved GST is authoritative. Only infer missing room-rent GST if
         -- taxes.isincludeinrate = 0; 1 never triggers automatic GST.
@@ -367,6 +374,7 @@ SELECT
     r.bed_amount,
     r.gross_amount,
     r.net_amount,
+    r.discount_amount,
     r.room_no,
     r.Nights,
     r.descr,
@@ -611,6 +619,7 @@ VALUES (@PageName, @Description, @Date, @HotelId, @Ip, @System, @Username);";
                         RoomNo = Str(reader, "room_no"),
                         Nights = Str(reader, "Nights"),
                         Net = ToDecimal(reader["net_amount"]),
+                        Discount = ToDecimal(reader["discount_amount"]),
                         Vat = ToDecimal(reader["vat_amount"]),
                         Bed = ToDecimal(reader["bed_amount"]),
                         Gross = ToDecimal(reader["gross_amount"])

@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Caching.Memory;
+using Orapmshms.Services.Restaurant;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Orapmshms.Models;
@@ -80,6 +82,11 @@ namespace Orapmshms.Controllers
 
             // what Manual Payments left in the session; empty when the page was opened by hand
             var ticket = ReadTicket();
+            var requestedAttempt = Request.Query["dineAttempt"].ToString();
+            // Never load a replacement bill into an old Restaurant popup.
+            if (requestedAttempt.Length > 0 &&
+                (!ticket.TryGetValue("dineAttempt",out var ticketAttempt) || ticketAttempt != requestedAttempt))
+                return BadRequest("This Restaurant PDQ window is no longer current. Return to the POS.");
 
             var currency = await _service.GetCurrencyAsync(hotelId, cancellationToken);
             if (currency.Length == 0) currency = Value(ticket, "currency").ToUpperInvariant();
@@ -101,6 +108,7 @@ namespace Orapmshms.Controllers
             var model = new TerminalCardPaymentPageViewModel
             {
                 Readers = readers,
+                DineAttempt = requestedAttempt,
                 SelectedReaderId = selected,
                 AmountMinor = amount,
                 Currency = currency,
@@ -169,6 +177,18 @@ namespace Orapmshms.Controllers
             var currency = await _service.GetCurrencyAsync(hotelId, cancellationToken);
             if (currency.Length == 0) currency = "GBP";
 
+            // Only a server-issued Restaurant attempt may create a Dine In intent.
+            // The release and Start compete on the same atomic state transition.
+            DinePdqAttempt? dine = null;
+            if (!string.IsNullOrEmpty(input.DineAttempt) || IsDineReg(payload.RegId))
+            {
+                dine = DinePdqAttempt.Find(HttpContext.RequestServices.GetRequiredService<IMemoryCache>(),input.DineAttempt);
+                var ticket = ReadTicket();
+                if (!ticket.TryGetValue("dineAttempt",out var currentAttempt) || currentAttempt != input.DineAttempt ||
+                    TerminalCardPaymentRules.CleanPaymentMode(input.Mode) == "hold" || dine == null || !dine.TryStart(hotelId,UserId(master),payload.RegId,amount,currency.ToUpperInvariant()))
+                    return Fail("This Restaurant PDQ attempt is no longer available. Return to POS and check payment status.");
+            }
+            if (dine != null) payload.DineAttemptId = input.DineAttempt!;
             var readerId = input.ReaderId!.Trim();
             var watch = Stopwatch.StartNew();
             string id;
@@ -177,6 +197,7 @@ namespace Orapmshms.Controllers
             try
             {
                 id = await _service.CreatePaymentIntentAsync(hotelId, amount, currency, payload, description, cancellationToken);
+                dine?.RecordIntent(id);
                 createdAt = watch.ElapsedMilliseconds;
             }
             catch (Exception ex) when (IsExpected(ex))
@@ -218,6 +239,8 @@ namespace Orapmshms.Controllers
         public async Task<IActionResult> Create([FromForm] TerminalCardPaymentCreateInput input, CancellationToken cancellationToken)
         {
             NoStore();
+            if (!string.IsNullOrEmpty(input.DineAttempt) || IsDineReg(input.RegId))
+                return Fail("Use the Restaurant PDQ Charge now action.");
             var master = await _master.GetOrBuildAsync(HttpContext);
             var hotelId = master.HotelId ?? string.Empty;
 
@@ -538,6 +561,8 @@ namespace Orapmshms.Controllers
         }
 
         /// <summary>The metadata the webhook reads; the user id never comes from the browser.</summary>
+        private static bool IsDineReg(string? reg) => (reg ?? "").Trim().StartsWith("Resturent Bill_",StringComparison.OrdinalIgnoreCase);
+
         private TerminalCardPaymentPayload PayloadOf(TerminalCardPaymentCreateInput input, PmsMasterViewModel master, string description)
         {
             var mode = TerminalCardPaymentRules.CleanPaymentMode(input.Mode);

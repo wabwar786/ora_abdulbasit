@@ -58,9 +58,14 @@
   const token = document.querySelector('#fdcAntiForgery input[name="__RequestVerificationToken"]')?.value || '';
 
   function calendarAllows(key, booking=null){
-    if(cfg.staffOnly!=='1') return true;
     let rights={}; try{rights=JSON.parse(cfg.calendarActions||'{}');}catch{}
     const has=name=>Object.entries(rights).some(([k,v])=>k.toLowerCase()===name.toLowerCase() && v===true);
+    // The server returns the effective property + user permission, even for
+    // legacy accounts. Check it BEFORE the legacy bypass for other actions.
+    if((key==='unassign'||key==='assign') &&
+       (String(booking?.statusCode||'').toUpperCase()==='CO' || isCheckedOutStatus(booking?.status)))
+      return has('DragAfterCheckOut');
+    if(cfg.staffOnly!=='1') return true;
     // The menu action is independent of the permissions for payment methods.
     if(key==='payment') return has('RecordPayment');
     if(key==='delete-room-segment') return isCheckedOutStatus(booking?.status||'')?has('DeleteAfterCheckOut'):isCheckedInStatus(booking?.status||'')?has('DeleteAfterCheckIn'):has('DeleteRoom');
@@ -109,6 +114,7 @@
     currentDetails: null,
     currentHolds: [],
     drag: null,
+    dragGrab: null,
     resize: null
   };
 
@@ -387,9 +393,7 @@
       // Same-day completed stays are short chips on their actual checkout date;
       // never draw their original longer scheduled bar underneath as a duplicate.
       const d=isBlock?dateOnly(item.endDate):
-        (isSlim?addDays(actual,1):
-          ((String(item.statusCode||'').toUpperCase()==='CO' && actual && actual>a)
-             ? (actual<dateOnly(item.departure)?actual:dateOnly(item.departure)) : dateOnly(item.departure)));
+        (isSlim?addDays(actual,1):bookingOccupancyEnd(item));
       const bounds=isSlim
         ? (actual>=rangeStart&&actual<rangeEnd
            ? {leftUnits:diffDays(rangeStart,actual)+0.03,rightUnits:diffDays(rangeStart,actual)+0.97,widthUnits:0.94}
@@ -417,7 +421,7 @@
       const slot=isSlim?(rowSlotCounter.get(rowKey)||0):0;
       if(isSlim) rowSlotCounter.set(rowKey,slot+1);
       row.insertAdjacentHTML('beforeend',
-        `<div class="fdc-bar ${cls}${roomClass}${restaurantClass}${isSlim?' slim-checkout':''}${missingClass}" draggable="${item.canDrag?'true':'false'}" `+
+        `<div class="fdc-bar ${cls}${roomClass}${restaurantClass}${isSlim?' slim-checkout':''}${missingClass}" draggable="${item.canDrag && calendarAllows('assign',item)?'true':'false'}" `+
         `style="left:${left};width:${width};${isSlim?`--slim-slot:${slot};`:''}" data-booking='${esc(JSON.stringify(item))}' title="${esc(item.guestName)}${item.hasRestaurantPendingBill?' · Restaurant bill pending':''}">`+
         `<span class="name">${esc(item.guestName||item.regId)}</span>`+
         `<span class="pay-dot ${payClass}" title="${esc(item.paymentStatus||'')}"></span>`+
@@ -1260,45 +1264,130 @@
     const genericMessage=data.genericMessage||`Hello ${data.guestName||d.guestName||'Guest'},\n\n`;
     const tabs=[
       {key:'GEN',label:'Email',badge:'MSG',url:'',message:genericMessage},
+      {key:'CONF',label:'Confirmation Email',badge:'',url:'',message:''},
       {key:'PAY',label:'Payment Link',badge:'PAY',url:data.paymentUrl||'',message:data.paymentMessage||'',disabled:!data.paymentUrl},
       {key:'INV',label:'Invoice Link',badge:'INV',url:data.invoiceUrl||'',message:data.invoiceMessage||''},
       {key:'INVPDF',label:'Invoice PDF',badge:'PDF',url:data.invoicePdfUrl||'',message:data.invoicePdfMessage||''}
     ];
     let active='GEN';
 
-    modalTitle.textContent='✉ Send Email';
+    modalTitle.textContent='Send Email';
     modalBody.innerHTML=`<div class="fdc-email-composer">
-      <div class="fdc-email-subtitle">Write any guest message, or choose an invoice/payment template.</div>
+      <div class="fdc-email-subtitle">Write a guest message or choose a confirmation, invoice or payment template.</div>
       <div class="fdc-email-tabs">
-        ${tabs.map((t,i)=>`<button type="button" class="fdc-email-tab ${i===0?'fdc-is-active':''}" data-email-tab="${t.key}" ${t.disabled?'disabled aria-disabled="true"':''}>${esc(t.label)} <span>${esc(t.badge)}</span></button>`).join('')}
+        ${tabs.map((t,i)=>`<button type="button" class="fdc-email-tab ${i===0?'fdc-is-active':''}" data-email-tab="${t.key}" ${t.disabled?'disabled aria-disabled="true"':''}>${esc(t.label)}${t.badge?` <span>${esc(t.badge)}</span>`:''}</button>`).join('')}
       </div>
       <div class="fdc-email-field">
         <label>To (Email)</label>
         <input id="fdcEmailTo" type="email" value="${esc(data.email||d.email||'')}" placeholder="guest@example.com">
       </div>
-      <div class="fdc-email-field">
+      <div class="fdc-email-field" id="fdcEmailMessageWrap">
         <label>Message</label>
-        <textarea id="fdcEmailMessage" rows="10"></textarea>
+        <textarea id="fdcEmailMessage" rows="10" maxlength="8000"></textarea>
       </div>
-      <div class="fdc-email-tip">Tip: You can edit the email address and message before sending.</div>
+      <div id="fdcConfirmationEditor" hidden>
+        <div class="fdc-email-field"><label for="fdcConfirmationSubject">Subject</label><input id="fdcConfirmationSubject" maxlength="500" value="${esc(data.confirmationSubject||'')}"></div>
+        <div class="fdc-email-tip" id="fdcConfirmationError" role="status" hidden></div>
+        <button type="button" class="fdc-btn" id="fdcConfirmationRetry" hidden>Retry loading confirmation</button>
+        <div class="fdc-confirmation-toolbar"><span>Click any outlined text to edit the email, including booking details.</span><button type="button" class="fdc-btn" id="fdcConfirmationReset">Reset template</button></div>
+        <iframe id="fdcConfirmationFrame" title="Editable booking confirmation email" sandbox="allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
+      </div>
+      <div class="fdc-email-tip" id="fdcEmailTip">Tip: You can edit the email address and message before sending.</div>
     </div>`;
 
     modalFoot.innerHTML=`<button class="fdc-btn" data-close-modal>Cancel</button>
       <button class="fdc-btn primary fdc-email-send" id="fdcSendEmail"><span>✉</span><span id="fdcSendEmailText">Send Email</span> →</button>`;
 
+    const frame=$('fdcConfirmationFrame');
+    const subject=$('fdcConfirmationSubject');
+    const errorBox=$('fdcConfirmationError');
+    const retryButton=$('fdcConfirmationRetry');
+    const resetButton=$('fdcConfirmationReset');
+    let confirmationReady=false, confirmationNodes=[], confirmationLoading=false;
+    let confirmationError='';
+    function updateConfirmationState(){
+      errorBox.hidden=!confirmationError&&!confirmationLoading;
+      errorBox.textContent=confirmationLoading?'Loading confirmation template…':confirmationError;
+      retryButton.hidden=!confirmationError||confirmationLoading;
+      resetButton.disabled=!!confirmationError||confirmationLoading||!confirmationReady;
+      subject.disabled=!!confirmationError||confirmationLoading;
+      frame.hidden=!!confirmationError||!data.confirmationHtml;
+      $('fdcSendEmail').disabled=active==='CONF'&&(!confirmationReady||confirmationLoading||!!confirmationError);
+    }
+    function resetConfirmation(){
+      confirmationReady=false; confirmationNodes=[];
+      subject.value=data.confirmationSubject||'';
+      confirmationError=data.confirmationError||(!data.confirmationHtml||!data.confirmationVersion?'Confirmation template is unavailable. Retry loading the confirmation.':'');
+      confirmationLoading=!confirmationError;
+      updateConfirmationState();
+      if(confirmationError)return;
+      frame.srcdoc=data.confirmationHtml;
+    }
+    frame.addEventListener('load',()=>{
+      if(!confirmationLoading||!data.confirmationHtml||confirmationError)return;
+      try{
+        const doc=frame.contentDocument;
+        // Ignore the iframe's initial about:blank load; wait for the actual srcdoc.
+        if(!doc||doc.URL==='about:blank')return;
+        confirmationNodes=Array.from(doc.querySelectorAll('[data-fdc-confirmation-field]'));
+        if(!confirmationNodes.length)throw new Error('Empty confirmation template');
+        confirmationNodes.forEach((node,i)=>{
+          if(node.dataset.fdcConfirmationField!==String(i))throw new Error('Invalid confirmation template');
+          node.addEventListener('paste',e=>{e.preventDefault();doc.execCommand('insertText',false,e.clipboardData?.getData('text/plain')||'');});
+          node.addEventListener('drop',e=>e.preventDefault());
+          node.addEventListener('input',()=>{node.dataset.edited='1';});
+        });
+        confirmationReady=true;
+      }catch{
+        confirmationReady=false;
+        confirmationError='Unable to display the confirmation template. Retry loading the confirmation.';
+      }
+      confirmationLoading=false;
+      updateConfirmationState();
+    });
+    retryButton.onclick=async()=>{
+      if(confirmationLoading)return;
+      confirmationLoading=true; confirmationError=''; confirmationReady=false;
+      updateConfirmationState();
+      try{
+        const response=await api(calendarActionUrl('PrepareEmail'),{method:'POST',body:JSON.stringify({regId:d.regId,paymentId:d.paymentId||0})});
+        if(!frame.isConnected)return;
+        if(!response||response.ok===false||!response.data)throw new Error(response?.message||'Unable to load confirmation.');
+        const fresh=response.data;
+        data.confirmationHtml=fresh.confirmationHtml||'';
+        data.confirmationSubject=fresh.confirmationSubject||'';
+        data.confirmationVersion=fresh.confirmationVersion||'';
+        data.confirmationError=fresh.confirmationError||'';
+        data.confirmationSendStatus=fresh.confirmationSendStatus||'unavailable';
+        data.confirmationSentBy=fresh.confirmationSentBy||'';
+        data.confirmationSentAt=fresh.confirmationSentAt||'';
+        resetConfirmation();
+      }catch(e){
+        if(!frame.isConnected)return;
+        confirmationLoading=false;
+        confirmationError=e.message||'Unable to load confirmation. Please retry.';
+        updateConfirmationState();
+      }
+    };
+    resetButton.onclick=resetConfirmation;
+    resetConfirmation();
     const getTab=()=>tabs.find(x=>x.key===active)||tabs[0];
     const refresh=()=>{
       const t=getTab();
       $('fdcEmailMessage').value=t.message||'';
-      $('fdcSendEmailText').textContent='Send Email';
+      $('fdcEmailMessageWrap').hidden=t.key==='CONF';
+      $('fdcConfirmationEditor').hidden=t.key!=='CONF';
+      $('fdcEmailTip').textContent=t.key==='CONF'?'Changes apply to this email only; the actual reservation and invoice are not changed.':'Tip: You can edit the email address and message before sending.';
+      $('fdcSendEmailText').textContent=t.key==='CONF'?'Send Confirmation Email':'Send Email';
       modalBody.querySelectorAll('[data-email-tab]').forEach(btn=>btn.classList.toggle('fdc-is-active',btn.dataset.emailTab===active));
+      updateConfirmationState();
     };
 
     modalBody.querySelectorAll('[data-email-tab]').forEach(btn=>{
       btn.onclick=()=>{
         if(btn.disabled) return;
         const current=getTab();
-        current.message=$('fdcEmailMessage')?.value||current.message;
+        current.message=$('fdcEmailMessage')?.value??current.message;
         active=btn.dataset.emailTab||'GEN';
         refresh();
       };
@@ -1307,10 +1396,19 @@
     $('fdcSendEmail').onclick=async()=>{
       const tab=getTab();
       const email=$('fdcEmailTo').value.trim();
-      const message=$('fdcEmailMessage').value.trim();
+      const message=tab.key==='CONF'?'Confirmation email':$('fdcEmailMessage').value.trim();
       if(!email){showToast('Guest email is required.',true);return;}
       if(!message){showToast('Email message is required.',true);return;}
-      if(tab.key!=='GEN' && !tab.url){showToast('The selected email link is not available.',true);return;}
+      let confirmationPayload={};
+      if(tab.key==='CONF'){
+        if(confirmationError||!confirmationReady){showToast(confirmationError||'Confirmation template is still loading. Please retry.',true);return;}
+        const confirmationSubject=subject.value.trim();
+        const confirmationFields=confirmationNodes.map(node=>node.dataset.edited==='1'?node.innerText:node.textContent);
+        if(!confirmationSubject||confirmationSubject.length>500){showToast('Enter a valid email subject.',true);return;}
+        if(confirmationFields.some(x=>x.length>8000)||confirmationFields.reduce((n,x)=>n+x.length,0)>32000||!confirmationFields.some(x=>x.trim())){showToast('Confirmation text is empty or too long.',true);return;}
+        confirmationPayload={confirmationSubject,confirmationVersion:data.confirmationVersion,confirmationFields};
+      }
+      if(['PAY','INV','INVPDF'].includes(tab.key) && !tab.url){showToast('The selected email link is not available.',true);return;}
 
       const btn=$('fdcSendEmail');
       setButtonBusy(btn,true,'Sending…');
@@ -1323,7 +1421,8 @@
             email,
             emailType:tab.key,
             message,
-            url:tab.url||''
+            url:tab.url||'',
+            ...confirmationPayload
           })
         });
         if(j.ok===false) throw new Error(j.message||'Unable to send email.');
@@ -2135,23 +2234,21 @@ ${tag}`:tag;
     closeTip();
   }
 
-  function renderDragFocus(cell,valid){
+  function renderDragFocus(cell,valid,range){
     if(!state.drag||!cell) return;
-    const item=state.drag.item;
     const row=cell.closest('.fdc-room-row');
     if(!row) return;
 
     const cells=[...row.querySelectorAll('.fdc-cell')];
-    const checkoutMove=String(item.statusCode||'').toUpperCase()==='CO' || isCheckedOutStatus(item.status);
-    // Checked-out drag/drop is a room-assignment correction only. Preserve the
-    // historical stay dates and preview the original date span in the target row.
-    const startIndex=(checkoutMove||item.isMissingRoomRent)
-      ? diffDays(state.start,dateOnly(item.isSameDayCheckout?item.actualCheckoutDate:item.arrival))
-      : Number(cell.dataset.day);
-    if(!Number.isFinite(startIndex)||startIndex<0||startIndex>=cells.length) return;
-
-    const nights=dragNightCount(item);
-    const key=`${row.dataset.category}|${row.dataset.room}|${startIndex}|${nights}|${valid?'1':'0'}`;
+    // Use the same adjusted arrival for preview, validation and the move request.
+    // The true arrival can be before the visible calendar (a clipped booking).
+    const startIndex=diffDays(state.start,range.start);
+    const nights=range.nights;
+    const endIndex=startIndex+nights;
+    if(!Number.isFinite(startIndex)||!cells.length||startIndex>=cells.length||endIndex<0){
+      clearDestinationHighlights();return;
+    }
+    const key=`${row.dataset.category}|${row.dataset.room}|${startIndex}|${nights}|${valid?'1':'0'}|${scroll.scrollLeft}|${scroll.scrollTop}`;
     const focus=state.dragFocus||{};
     if(focus.lastKey===key) return;
 
@@ -2163,14 +2260,14 @@ ${tag}`:tag;
     const headers=[...calendar.querySelectorAll('.fdc-date-head .fdc-day')];
     // WebForms highlights arrival through departure, so the departure header is
     // included even though the stay nights end at that boundary.
-    const endHeader=Math.min(headers.length-1,startIndex+nights);
+    const endHeader=Math.min(headers.length-1,endIndex);
     const activeHeaders=[];
-    for(let i=startIndex;i<=endHeader;i++){
+    for(let i=Math.max(0,startIndex);i<=endHeader;i++){
       if(headers[i]){headers[i].classList.add('fdc-dnd-date-active');activeHeaders.push(headers[i]);}
     }
 
-    const startCell=cells[startIndex];
-    const departureCell=cells[startIndex+nights]||null;
+    const startCell=cells[Math.max(0,startIndex)];
+    const departureCell=cells[endIndex]||null;
     const lastCell=cells[cells.length-1];
     const rowRect=row.getBoundingClientRect();
     const startRect=startCell.getBoundingClientRect();
@@ -2180,7 +2277,7 @@ ${tag}`:tag;
     const roomRect=roomLabel?.getBoundingClientRect();
 
     // Same half-arrival / half-departure geometry used by the WebForms bar.
-    let left=startRect.left+(startRect.width/2);
+    let left=startRect.left+(startIndex<0?0:startRect.width/2);
     let right=depRect ? depRect.left+(depRect.width/2) : (lastRect?.right||rowRect.right);
     const dateAreaLeft=Math.max(scrollRect.left,roomRect?.right||scrollRect.left);
     const dateAreaRight=scrollRect.right;
@@ -2206,14 +2303,33 @@ ${tag}`:tag;
     }
   }
 
+  // Convert a pointer X into a fractional calendar day using real cell geometry.
+  // Keeping the fractional position avoids date jumps at the middle of a bar.
+  function dragPointerDay(row,x){
+    if(!row||!Number.isFinite(x))return null;
+    for(const cell of row.querySelectorAll('.fdc-cell')){
+      const rect=cell.getBoundingClientRect();
+      if(rect.width>0&&x>=rect.left&&x<rect.right){
+        const day=Number(cell.dataset.day);
+        return Number.isFinite(day)?day+(x-rect.left)/rect.width:null;
+      }
+    }
+    return null;
+  }
+
   function dragStart(e,bar){
-    const item=bookingFrom(bar); if(!item?.canDrag){e.preventDefault();return;}
-    if(e.target.closest('[data-resize]')){e.preventDefault();return;}
+    const grab=state.dragGrab;
+    state.dragGrab=null;
+    const item=bookingFrom(bar); if(!item?.canDrag || !calendarAllows('assign',item)){e.preventDefault();return;}
+    if(state.resize||e.target.closest('[data-resize]')){e.preventDefault();return;}
+    const row=bar.closest('.fdc-room-row');
+    const grabbedDay=grab?.bar===bar?grab.day:dragPointerDay(row,e.clientX);
+    if(grabbedDay===null){e.preventDefault();return;}
     closeTip();
     closeContext();
     state.selectedCell?.classList.remove('selected');
     state.selectedCell=null;
-    state.drag={item,bar};
+    state.drag={item,bar,grabbedDay};
     // Use the drag time to prepare choices, without delaying drag or login.
     if(item.isMissingRoomRent)void getAssignmentOptions(item).catch(()=>{});
     bar.classList.add('dragging');
@@ -2222,12 +2338,36 @@ ${tag}`:tag;
     e.dataTransfer.setData('text/plain',item.id||item.regId);
   }
   function dragNightCount(item){return Math.max(1,diffDays(item.arrival,item.departure));}
-  function targetRange(item,cell){
+  function targetRange(item,cell,pointerDay=null){
     const checkoutMove=String(item.statusCode||'').toUpperCase()==='CO' || isCheckedOutStatus(item.status);
-    const start=(checkoutMove||item.isMissingRoomRent)?dateOnly(item.isSameDayCheckout?item.actualCheckoutDate:item.arrival):dateOnly(cell.dataset.date);
+    let start;
+    if(checkoutMove||item.isMissingRoomRent){
+      start=dateOnly(item.isSameDayCheckout?item.actualCheckoutDate:item.arrival);
+    }else if(state.drag?.item===item&&Number.isFinite(state.drag.grabbedDay)&&Number.isFinite(pointerDay)){
+      // Snap the movement, not the pointer itself, to whole nights. This also
+      // preserves arrival dates when a visible bar began before the calendar.
+      const delta=Math.round(pointerDay-state.drag.grabbedDay);
+      start=addDays(dateOnly(item.arrival),delta);
+    }else{
+      start=dateOnly(cell.dataset.date);
+    }
     const nights=item.isSameDayCheckout?1:dragNightCount(item);
     return {start,end:addDays(start,nights),nights};
   }
+  // A completed early checkout releases nights from its actual departure date.
+  // Keep the booked dates on the DTO: billing and historical stay details must
+  // not be changed by a calendar availability calculation.
+  function bookingOccupancyEnd(booking){
+    const scheduled=dateOnly(booking.departure);
+    const arrival=dateOnly(booking.arrival);
+    const checkedOut=String(booking.statusCode||'').toUpperCase()==='CO' || isCheckedOutStatus(booking.status);
+    if(!checkedOut) return scheduled;
+    const actual=dateOnly(booking.actualCheckoutDate);
+    // Missing/invalid checkout date: retain the scheduled departure (fail safe).
+    return actual && arrival && scheduled && actual>=arrival && actual<scheduled
+      ? actual : scheduled;
+  }
+
   function targetRangeIsFree(item,cell,range=targetRange(item,cell)){
     const {start,end}=range; const room=String(cell.dataset.room||'').toUpperCase();
     const cat=String(cell.dataset.category||'');
@@ -2242,7 +2382,12 @@ ${tag}`:tag;
     for(const b of (state.payload?.bookings||[])){
       if(String(b.id||'')===String(item.id||'') || (b.paymentId&&b.paymentId===item.paymentId)) continue;
       if(String(b.categoryId)!==cat || String(b.roomNo||'UNASSIGNED').toUpperCase()!==room) continue;
-      if(overlaps(b.arrival,b.departure)) return false;
+      const occupiedFrom=dateOnly(b.arrival);
+      const occupiedUntil=bookingOccupancyEnd(b);
+      // Checkout date is exclusive. A same-day completed stay has no occupied
+      // night; the historical chip can remain visible without blocking the room.
+      if(occupiedFrom && occupiedUntil && occupiedFrom<occupiedUntil &&
+         overlaps(occupiedFrom,occupiedUntil)) return false;
     }
     for(const b of (state.payload?.blocks||[])){
       if(String(b.categoryId)!==cat || String(b.roomNo||'').toUpperCase()!==room) continue;
@@ -2250,13 +2395,13 @@ ${tag}`:tag;
     }
     return true;
   }
-  function markDropPreview(cell){
+  function markDropPreview(cell,range){
     if(!state.drag)return;
     const item=state.drag.item;
     // Do not paint visited cells. The WebForms calendar uses one exact landing
     // preview while separately highlighting the destination room and dates.
-    const valid=targetRangeIsFree(item,cell);
-    renderDragFocus(cell,valid);
+    const valid=targetRangeIsFree(item,cell,range);
+    renderDragFocus(cell,valid,range);
   }
 
   function setMoveDropLoading(show){
@@ -2279,15 +2424,16 @@ ${tag}`:tag;
     state.drag?.bar?.classList.remove('dragging');
     endDragFocus();
     state.drag=null;
+    state.dragGrab=null;
     closeTip();
   }
 
-  async function dropBooking(e,cell){
+  async function dropBooking(e,cell,range){
     if(!state.drag)return;
     e.preventDefault();
     const item=state.drag.item;
     if(item.isMissingRoomRent){
-      if(!targetRangeIsFree(item,cell)){
+      if(!targetRangeIsFree(item,cell,range)){
         showToast('The selected room/date range is not available.',true);
         finishDragUi();
         return;
@@ -2305,7 +2451,7 @@ ${tag}`:tag;
       newRoomNo:String(cell.dataset.room).toUpperCase()==='UNASSIGNED'?'':cell.dataset.room,
       targetCategoryId:cell.dataset.category,
       targetCategoryName:cell.dataset.categoryName,
-      newArrival:(String(item.statusCode||'').toUpperCase()==='CO' || isCheckedOutStatus(item.status)) ? iso(item.arrival) : cell.dataset.date,
+      newArrival:(String(item.statusCode||'').toUpperCase()==='CO' || isCheckedOutStatus(item.status)) ? iso(item.arrival) : iso(range.start),
       nightlyRateOverride:null
     };
 
@@ -2336,7 +2482,7 @@ ${tag}`:tag;
         return;
       }
     }
-    if(!targetRangeIsFree(item,cell)){
+    if(!targetRangeIsFree(item,cell,range)){
       showToast('The selected room/date range is not available.',true);
       finishDragUi();
       return;
@@ -2660,30 +2806,51 @@ ${tag}`:tag;
   // on a .fdc-cell. Resolve the covered date from the pointer's X coordinate.
   // The selected booking remains excluded by payment ID in the availability check.
   function bookingDropCell(e){
-    const direct=e.target.closest('.fdc-cell');
-    if(direct)return direct;
     const row=e.target.closest('.fdc-room-row');
     if(!row)return null;
     const cells=[...row.querySelectorAll('.fdc-cell')];
     if(!cells.length)return null;
     const x=e.clientX;
-    // Do not snap a drop on the room label/outside the visible dates to a day.
+    const roomRect=row.querySelector('.fdc-room-label')?.getBoundingClientRect();
+    const scrollRect=scroll.getBoundingClientRect();
+    // Do not accept a drop on the sticky room label or outside the visible dates.
+    if(x<Math.max(scrollRect.left,roomRect?.right??scrollRect.left)||x>=scrollRect.right)return null;
     return cells.find(cell=>{
       const rect=cell.getBoundingClientRect();
       return x>=rect.left&&x<rect.right;
     })||null;
   }
-  calendar.addEventListener('dragover',e=>{
+  function bookingDropTarget(e){
+    if(!state.drag)return null;
     const cell=bookingDropCell(e);
-    if(cell&&state.drag){e.preventDefault();markDropPreview(cell);}
+    if(!cell)return null;
+    const pointerDay=dragPointerDay(cell.closest('.fdc-room-row'),e.clientX);
+    if(pointerDay===null)return null;
+    return {cell,range:targetRange(state.drag.item,cell,pointerDay)};
+  }
+  calendar.addEventListener('dragover',e=>{
+    const target=bookingDropTarget(e);
+    if(target){e.preventDefault();markDropPreview(target.cell,target.range);}
+    else if(state.drag&&!state.dropPending)clearDestinationHighlights();
   });
   calendar.addEventListener('drop',e=>{
-    const cell=bookingDropCell(e);
-    if(cell&&state.drag)dropBooking(e,cell);
+    const target=bookingDropTarget(e);
+    if(target)dropBooking(e,target.cell,target.range);
   });
-  calendar.addEventListener('pointerdown',e=>{const h=e.target.closest('[data-resize]');if(h)resizeStart(e,h);});
+  calendar.addEventListener('pointerdown',e=>{
+    state.dragGrab=null;
+    const h=e.target.closest('[data-resize]');
+    if(h){resizeStart(e,h);return;}
+    if(e.button!==0)return;
+    const bar=e.target.closest('.fdc-bar[data-booking][draggable="true"]');
+    if(!bar)return;
+    const day=dragPointerDay(bar.closest('.fdc-room-row'),e.clientX);
+    if(day!==null)state.dragGrab={bar,day};
+  });
   document.addEventListener('pointermove',resizeMove);
   document.addEventListener('pointerup',resizeEnd);
+  document.addEventListener('pointerup',()=>{state.dragGrab=null;});
+  document.addEventListener('pointercancel',()=>{state.dragGrab=null;});
 
   drawerBody.addEventListener('click',e=>{
     const copy=e.target.closest('[data-copy-reg]');

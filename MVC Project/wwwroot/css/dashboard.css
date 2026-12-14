@@ -7648,3 +7648,37 @@ body.dashboard-calendar-open .dashboard-chart-tooltip {
     scrollbar-width: thin;
     font-variant-numeric: tabular-nums;
 }
+
+
+/* In-house guest VIP marker — scoped to the Dashboard guest list. */
+.dashboard-page .dashboard-guest-card .dashboard-guest-filters {
+    flex-wrap: wrap;
+}
+.dashboard-page .dashboard-guest-card .dashboard-table tbody tr.dashboard-guest-vip-row > td {
+    background: #fffbeb;
+}
+.dashboard-page .dashboard-guest-card .dashboard-table tbody tr.dashboard-guest-vip-row:hover > td {
+    background: #fff4d5;
+}
+.dashboard-page .dashboard-guest-card .dashboard-table tbody tr.dashboard-guest-vip-row > td:first-child {
+    box-shadow: inset 3px 0 #d4a536;
+}
+.dashboard-page .dashboard-guest-card .dashboard-guest-vip-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 4px;
+    padding: 1px 5px;
+    border: 1px solid #edcf79;
+    border-radius: 5px;
+    background: #fff1bd;
+    color: #795500;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.dashboard-page .dashboard-guest-card tr[hidden] {
+    display: none !important;
+}

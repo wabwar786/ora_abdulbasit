@@ -382,6 +382,9 @@ public sealed class FrontDeskEmailSendRequest
     [Required, StringLength(20)] public string EmailType { get; set; } = "GEN";
     [Required, StringLength(8000)] public string Message { get; set; } = string.Empty;
     [StringLength(4000)] public string Url { get; set; } = string.Empty;
+    [StringLength(500)] public string? ConfirmationSubject { get; set; }
+    [StringLength(64)] public string? ConfirmationVersion { get; set; }
+    public string[]? ConfirmationFields { get; set; }
 }
 
 public sealed class FrontDeskEmailComposerDto
@@ -390,6 +393,13 @@ public sealed class FrontDeskEmailComposerDto
     public string GuestName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string GenericMessage { get; set; } = string.Empty;
+    public string ConfirmationHtml { get; set; } = string.Empty;
+    public string ConfirmationSubject { get; set; } = string.Empty;
+    public string ConfirmationVersion { get; set; } = string.Empty;
+    public string ConfirmationError { get; set; } = string.Empty;
+    public string ConfirmationSendStatus { get; set; } = "unavailable";
+    public string ConfirmationSentBy { get; set; } = string.Empty;
+    public string ConfirmationSentAt { get; set; } = string.Empty;
     public string PaymentUrl { get; set; } = string.Empty;
     public string InvoiceUrl { get; set; } = string.Empty;
     public string InvoicePdfUrl { get; set; } = string.Empty;

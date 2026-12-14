@@ -11,6 +11,22 @@
   let chargeWindow = null;
   let busy = false;
   let pendingMode = '';
+  let pendingAttempt = '';
+  let closeWatcher = null;
+  function stopWatcher() { clearInterval(closeWatcher); closeWatcher = null; }
+  function watchPdqClose(popup) {
+    stopWatcher();
+    closeWatcher = setInterval(() => {
+      if (busy || !popup.closed) return;
+      stopWatcher();
+      void reconcile(2, true);
+    }, 500);
+  }
+  function clearPending() {
+    stopWatcher(); pendingMode = ''; pendingAttempt = ''; chargeWindow = null;
+    if (box()) { box().hidden = true; box().classList.remove('is-error'); }
+    if (message()) message().textContent = '';
+  }
   const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
   const emit = (status, message, receiptUrl = '') => root.dispatchEvent(
     new CustomEvent('restaurant:dine-payment-state', { detail: {status, message, receiptUrl} }));
@@ -66,19 +82,19 @@
   }
   async function start(mode) {
     // Opening synchronously avoids Chrome's popup blocker after an AJAX call.
-    if (busy || root.dataset.currentBillMode !== 'dine-in' || !hasItems() ||
+    if (busy || pendingMode || root.dataset.currentBillMode !== 'dine-in' || !hasItems() ||
         root.classList.contains('r-pos-loading')) return;
     const form = $('r-close-form');
     if (!form?.reportValidity()) { emit('failed', 'Complete the bill details before charging the card.'); return; }
     if ($('r-complimentary')?.checked) {
-      status('A complimentary bill does not require card payment.', true);
+      clearPending();
       emit('failed','A complimentary bill does not require card payment.');
       return;
     }
     const popup = window.open('about:blank', 'oraRestaurantCard',
       'width=530,height=760,resizable=yes,scrollbars=yes');
     if (!popup) {
-      status('Allow pop-ups to take a PDQ or card payment.', true);
+      clearPending();
       emit('failed','Allow pop-ups to take a PDQ or card payment.');
       return;
     }
@@ -104,26 +120,28 @@
       fd.set('ExpectedAmount', displayedTotal.toFixed(2));
       fd.delete('PaymentMethod');
       fd.set('paymentMode', mode);
+      pendingMode = mode;
       const response = await fetch(root.dataset.cardStartUrl, {
         method: 'POST', body: fd, credentials: 'same-origin', headers: headers()
       });
       const result = await readResult(response);
-      pendingMode = mode;
-      status(`${mode === 'pdq' ? 'PDQ' : 'Card'} payment started for £${Number(result.amount).toFixed(2)}. Complete the payment in the new window.`);
-      emit('pending','Payment started. Complete the card transaction in the secure window.');
-      popup.location.replace(result.url);
-      popup.focus();
+      pendingAttempt = result.attemptId || '';
+      status(mode === 'pdq' ? 'PDQ window opened. Complete the charge or close the window to cancel.' : `Card payment started for £${Number(result.amount).toFixed(2)}. Complete the payment in the new window.`);
+      emit(mode === 'pdq' ? 'prepared' : 'pending', mode === 'pdq' ? 'Complete the charge in the PDQ window. Closing before Charge now cancels the attempt.' : 'Payment started. Complete the card transaction in the secure window.');
+      if (mode === 'pdq') watchPdqClose(popup);
+      if (!popup.closed) { popup.location.replace(result.url); popup.focus(); }
     } catch (error) {
       const uncertain = !(Number.isInteger(error.httpStatus) && error.httpStatus < 500 && !error.pending);
       const msg = error?.message || 'Unable to start card payment.';
       // Never close a just-opened PDQ window automatically on a server error.
       showGatewayError(popup, msg, uncertain);
-      if (!uncertain) pendingMode = '';
+      if (!uncertain || !pendingMode) { clearPending(); emit('failed',msg); return; }
+      if (mode === 'pdq') watchPdqClose(popup);
       status(msg, true);
       emit(uncertain ? 'pending' : 'failed', msg);
     } finally { busy = false; }
   }
-  async function reconcile(retries = 1) {
+  async function reconcile(retries = 1, releasePrepared = false) {
     if (busy || root.dataset.currentBillMode !== 'dine-in') return;
     busy = true;
     const button = $('r-dine-card-check');
@@ -133,10 +151,18 @@
         status('Checking verified card payment…');
         try {
           const fd = new FormData();
+          fd.set('releasePrepared', String(releasePrepared));
+          if (pendingAttempt) fd.set('attemptId', pendingAttempt);
           const response = await fetch(root.dataset.cardFinishUrl, {
             method: 'POST', body: fd, headers: headers(), credentials: 'same-origin'
           });
           const result = await readResult(response);
+          if (result.cancelled === true) {
+            clearPending();
+            emit('cancelled','PDQ payment cancelled. Select any payment method to continue.');
+            return;
+          }
+          stopWatcher(); pendingMode = ''; pendingAttempt = ''; chargeWindow = null;
           status('Payment verified and bill closed. Receipt is ready to print.');
           window.RestaurantDineReceiptUrl = result.receiptUrl || '';
           emit('verified','Bill closed after verified payment.',result.receiptUrl || '');
@@ -164,7 +190,7 @@
     }
     if (event.target.closest('#r-dine-card-check')) {
       event.preventDefault();
-      void reconcile(2);
+      void reconcile(2, !chargeWindow || chargeWindow.closed);
     }
   });
   window.addEventListener('message', event => {

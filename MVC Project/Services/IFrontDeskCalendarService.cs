@@ -67,11 +67,11 @@ public interface IFrontDeskCalendarService
         FrontDeskDirectCheckInRequest request, CancellationToken ct = default);
 
     Task<FrontDeskOperationResult> PrepareEmailComposerAsync(
-        string hotelId, string userId, string baseUrl, FrontDeskEmailPrepareRequest request, CancellationToken ct = default);
+        string hotelId, string userId, string baseUrl, FrontDeskEmailPrepareRequest request, CancellationToken ct = default, bool isCouncil = false);
 
     Task<FrontDeskOperationResult> SendEmailAsync(
         string hotelId, string userId, string userName, string ip,
-        FrontDeskEmailSendRequest request, CancellationToken ct = default);
+        FrontDeskEmailSendRequest request, CancellationToken ct = default, bool isCouncil = false);
 
     Task<FrontDeskOperationResult> NoShowAsync(
         string hotelId, string hotelName, string userId, string userName, string ip,

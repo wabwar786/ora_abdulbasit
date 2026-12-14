@@ -128,48 +128,65 @@ public sealed class CreateReservationService :  ICreateReservationService
         string role,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(categoryId)) return Array.Empty<LookupOption>();
+        if (string.IsNullOrWhiteSpace(categoryId) || categoryId.Trim() == "*")
+            return Array.Empty<LookupOption>();
         await using var cn = new SqlConnection(_connectionString);
         await cn.OpenAsync(ct);
         var categoryName = await ResolveCategoryNameAsync(cn, null, hotelId, categoryId, ct);
-        if (string.IsNullOrWhiteSpace(categoryName)) categoryName = categoryId.Trim();
+        if (string.IsNullOrWhiteSpace(categoryName)) return Array.Empty<LookupOption>();
 
-        if (!role.Equals("Council", StringComparison.OrdinalIgnoreCase))
-            return await _checkIn.GetRatePlansAsync(hotelId, categoryName, ct);
+        return await LoadCategoryRatePlansAsync(cn, hotelId, categoryId, categoryName, userId, role, ct);
+    }
 
-        var list = new List<LookupOption>();
-        const string sql = @"
-SELECT DISTINCT cp.localplanid, cp.planname, ISNULL(cp.rate,0) AS rate
-FROM dbo.UserRatePlanAccess ura
-INNER JOIN dbo.category_plan cp
-        ON cp.hotel_id=ura.hotel_id
-       AND cp.localplanid=ura.LocalPlanId
-WHERE CONVERT(varchar(50),ura.hotel_id)=@hotel
-  AND CONVERT(varchar(50),ura.UserId)=@user
-  AND LTRIM(RTRIM(ISNULL(cp.category,'')))=@category
-ORDER BY cp.planname;";
-        try
+    // Use the same hotel-scoped plan source and case-insensitive, trimmed key
+    // matching as the Check-in rate-plan cache. Do not rely on database collation
+    // or SQL LTRIM/RTRIM (which does not remove every kind of whitespace).
+    private async Task<IReadOnlyList<LookupOption>> LoadCategoryRatePlansAsync(
+        SqlConnection cn, string hotelId, string categoryId, string categoryName,
+        string userId, string role, CancellationToken ct)
+    {
+        var isCouncil = role.Equals("Council", StringComparison.OrdinalIgnoreCase);
+        if (isCouncil)
         {
-            await using var cmd = new SqlCommand(sql, cn);
-            cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
-            cmd.Parameters.Add("@user", SqlDbType.VarChar, 50).Value = userId;
-            cmd.Parameters.Add("@category", SqlDbType.VarChar, 180).Value = categoryName;
-            await using var rd = await cmd.ExecuteReaderAsync(ct);
-            while (await rd.ReadAsync(ct))
-            {
-                list.Add(new LookupOption
-                {
-                    Value = Convert.ToString(rd["localplanid"])?.Trim() ?? string.Empty,
-                    Text = Convert.ToString(rd["planname"])?.Trim() ?? string.Empty,
-                    Amount = SafeDecimal(rd["rate"])
-                });
-            }
+            var allowed = await CouncilRoomAccess.LoadAsync(cn, null, hotelId, userId, ct, categories: true);
+            if (!allowed.Contains(categoryName)) return Array.Empty<LookupOption>();
         }
-        catch (SqlException ex)
+
+        // This wildcard is server-side only and the shared service always filters by
+        // hotel and, for Council users, by UserRatePlanAccess. Return only this category.
+        var plans = await _checkIn.GetRatePlansAsync(hotelId, "*", ct, isCouncil ? userId : null);
+        var matches = MatchCategoryRatePlans(plans, new[] { categoryId, categoryName });
+        if (matches.Count > 0) return matches;
+
+        // Older properties may store the external category ID in category_plan while
+        // the Create Reservation dropdown uses create_room.localcategoryid.
+        var identities = await LoadCategoryIdentitiesAsync(cn, null, hotelId, ct);
+        var aliases = identities
+            .Where(x => SameCategoryKey(x.LocalId, categoryId) && SameCategoryKey(x.Name, categoryName))
+            .Select(x => x.ExternalId);
+        matches = MatchCategoryRatePlans(plans, aliases);
+        if (matches.Count == 0)
+            _logger.LogWarning("No matching reservation rate plans for hotel {HotelId}, category {CategoryId} ({CategoryName}); Council filter: {IsCouncil}.",
+                hotelId, categoryId, categoryName, isCouncil);
+        return matches;
+    }
+
+    private static bool SameCategoryKey(string? left, string? right)
+        => !string.IsNullOrWhiteSpace(left) && !string.IsNullOrWhiteSpace(right)
+            && string.Equals(left.Trim(), right.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static IReadOnlyList<LookupOption> MatchCategoryRatePlans(
+        IReadOnlyList<LookupOption> plans, IEnumerable<string> keys)
+    {
+        foreach (var key in keys.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            _logger.LogDebug(ex, "Council rate plan access lookup failed; no rate plans returned.");
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var matches = plans.Where(x => !string.IsNullOrWhiteSpace(x.Value)
+                && (SameCategoryKey(x.Meta, key) || SameCategoryKey(x.Meta2, key))
+                && seen.Add(x.Value.Trim())).ToList();
+            if (matches.Count > 0) return matches;
         }
-        return list;
+        return Array.Empty<LookupOption>();
     }
 
     public Task<IReadOnlyList<LookupOption>> GetRoomsAsync(
@@ -407,13 +424,16 @@ VALUES(@source,@hotel,@user,@system,@ip);", cn))
             if (string.IsNullOrWhiteSpace(request.PlanId)) return FailQuote("Select a rate plan.");
             var categoryName = await ResolveCategoryNameAsync(cn, null, hotelId, request.CategoryId, ct);
             if (categoryName.Length == 0) return FailQuote("The selected room category is no longer available.");
-            if (role.Equals("Council", StringComparison.OrdinalIgnoreCase) &&
-                !await HasCouncilRatePlanAccessAsync(cn, hotelId, userId, request.PlanId, categoryName, ct))
-                return FailQuote("You do not have access to the selected rate plan.");
+            var plans = await LoadCategoryRatePlansAsync(cn, hotelId, request.CategoryId, categoryName, userId, role, ct);
+            var selectedPlan = plans.FirstOrDefault(x => x.Value.Equals(request.PlanId.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (selectedPlan == null)
+                return FailQuote("The selected rate plan is not available for this category or you do not have access to it.");
 
             var quote = await _checkIn.GetRateQuoteAsync(hotelId, new RateQuoteRequest
             {
-                CategoryId = request.CategoryId.Trim(),
+                // Use the selected plan's category key, just as Check-in does.
+                CategoryId = !string.IsNullOrWhiteSpace(selectedPlan.Meta) ? selectedPlan.Meta
+                    : !string.IsNullOrWhiteSpace(selectedPlan.Meta2) ? selectedPlan.Meta2 : request.CategoryId.Trim(),
                 PlanId = request.PlanId.Trim(),
                 ArrivalDate = request.ArrivalDate.Date,
                 DepartureDate = request.DepartureDate.Date
@@ -752,7 +772,12 @@ WHEN NOT MATCHED THEN
         var planId = settings.IsMonthWise ? "MONTHLY" : (item.PlanId ?? string.Empty).Trim();
         if (!settings.IsMonthWise && planId.Length == 0)
             return RoomValidationResult.Fail($"Select a rate plan for {categoryName}.");
-        var planName = settings.IsMonthWise ? "MONTHLY" : await ResolvePlanNameAsync(cn, null, hotelId, planId, categoryName, ct);
+        var planName = "MONTHLY";
+        if (!settings.IsMonthWise)
+        {
+            var plans = await LoadCategoryRatePlansAsync(cn, hotelId, categoryId, categoryName, userId, role, ct);
+            planName = plans.FirstOrDefault(x => x.Value.Equals(planId, StringComparison.OrdinalIgnoreCase))?.Text ?? string.Empty;
+        }
         if (!settings.IsMonthWise && planName.Length == 0)
             return RoomValidationResult.Fail($"The selected rate plan is no longer available for {categoryName}.");
 
@@ -1405,56 +1430,44 @@ ORDER BY description;";
         return list;
     }
 
-    private static async Task<bool> HasCouncilRatePlanAccessAsync(
-        SqlConnection cn, string hotelId, string userId, string planId, string categoryName, CancellationToken ct)
+    private static async Task<List<(string LocalId, string ExternalId, string Name)>> LoadCategoryIdentitiesAsync(
+        SqlConnection cn, SqlTransaction? tx, string hotelId, CancellationToken ct)
     {
         const string sql = @"
-SELECT TOP (1) 1
-FROM dbo.UserRatePlanAccess ura
-INNER JOIN dbo.category_plan cp
-        ON cp.hotel_id=ura.hotel_id
-       AND cp.localplanid=ura.LocalPlanId
-WHERE CONVERT(varchar(50),ura.hotel_id)=@hotel
-  AND CONVERT(varchar(50),ura.UserId)=@user
-  AND CONVERT(varchar(100),cp.localplanid)=@plan
-  AND LTRIM(RTRIM(ISNULL(cp.category,'')))=@category;";
-        await using var cmd = new SqlCommand(sql, cn);
+SELECT CONVERT(varchar(100),localcategoryid), CONVERT(varchar(100),category_id), description
+FROM dbo.create_room
+WHERE CONVERT(varchar(50),hotel_id)=@hotel AND category='Room Rent'
+ORDER BY description;";
+        var list = new List<(string LocalId, string ExternalId, string Name)>();
+        await using var cmd = new SqlCommand(sql, cn, tx);
         cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
-        cmd.Parameters.Add("@user", SqlDbType.VarChar, 50).Value = userId;
-        cmd.Parameters.Add("@plan", SqlDbType.VarChar, 100).Value = planId.Trim();
-        cmd.Parameters.Add("@category", SqlDbType.VarChar, 180).Value = categoryName.Trim();
-        return await cmd.ExecuteScalarAsync(ct) != null;
+        await using var rd = await cmd.ExecuteReaderAsync(ct);
+        while (await rd.ReadAsync(ct))
+        {
+            var name = (Convert.ToString(rd.GetValue(2)) ?? string.Empty).Trim();
+            if (name.Length == 0) continue;
+            list.Add(((Convert.ToString(rd.GetValue(0)) ?? string.Empty).Trim(),
+                (Convert.ToString(rd.GetValue(1)) ?? string.Empty).Trim(), name));
+        }
+        return list;
     }
 
     private static async Task<string> ResolveCategoryNameAsync(
         SqlConnection cn, SqlTransaction? tx, string hotelId, string categoryId, CancellationToken ct)
     {
-        const string sql = @"
-SELECT TOP (1) description
-FROM dbo.create_room
-WHERE CONVERT(varchar(50),hotel_id)=@hotel
-  AND category='Room Rent'
-  AND (CONVERT(varchar(100),localcategoryid)=@category OR CONVERT(varchar(100),category_id)=@category OR description=@category);";
-        await using var cmd = new SqlCommand(sql, cn, tx);
-        cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
-        cmd.Parameters.Add("@category", SqlDbType.VarChar, 180).Value = categoryId.Trim();
-        return (Convert.ToString(await cmd.ExecuteScalarAsync(ct)) ?? string.Empty).Trim();
-    }
-
-    private static async Task<string> ResolvePlanNameAsync(
-        SqlConnection cn, SqlTransaction? tx, string hotelId, string planId, string categoryName, CancellationToken ct)
-    {
-        const string sql = @"
-SELECT TOP (1) planname
-FROM dbo.category_plan
-WHERE CONVERT(varchar(50),hotel_id)=@hotel
-  AND CONVERT(varchar(100),localplanid)=@plan
-  AND LTRIM(RTRIM(ISNULL(category,'')))=@category;";
-        await using var cmd = new SqlCommand(sql, cn, tx);
-        cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
-        cmd.Parameters.Add("@plan", SqlDbType.VarChar, 100).Value = planId;
-        cmd.Parameters.Add("@category", SqlDbType.VarChar, 180).Value = categoryName;
-        return (Convert.ToString(await cmd.ExecuteScalarAsync(ct)) ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(categoryId) || categoryId.Trim() == "*") return string.Empty;
+        var identities = await LoadCategoryIdentitiesAsync(cn, tx, hotelId, ct);
+        // The actual selector uses localcategoryid; resolve it before checking legacy
+        // external IDs or names, rather than an unordered SQL TOP (1) across all keys.
+        foreach (var matches in new[] {
+            identities.Where(x => SameCategoryKey(x.LocalId, categoryId)),
+            identities.Where(x => SameCategoryKey(x.ExternalId, categoryId)),
+            identities.Where(x => SameCategoryKey(x.Name, categoryId)) })
+        {
+            var names = matches.Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (names.Count > 0) return names.Count == 1 ? names[0] : string.Empty;
+        }
+        return string.Empty;
     }
 
     private static async Task<RoomOccupancyLimitsResult> GetOccupancyLimitsAsync(
@@ -1652,8 +1665,7 @@ WHERE CONVERT(varchar(50),hotel_id)=@hotel;", cn);
             "font:12px/18px Arial,Helvetica,sans-serif;color:#233e52;" +
             "vertical-align:top;word-break:break-word'>" + EscapeEmailHtml(value) + "</td>";
         var guestRoomRows = string.Join("", rooms.Select(r =>
-            "<tr>" + Cell(r.CategoryName) + Cell(r.PlanName) +
-            Cell($"{r.ArrivalDate:dd MMM yyyy} – {r.DepartureDate:dd MMM yyyy}") + "</tr>"));
+            BuildGuestReservationRoomRow(r.CategoryName, r.PlanName, r.ArrivalDate, r.DepartureDate)));
         var hotelRoomRows = string.Join("", rooms.Select(r =>
             "<tr>" + Cell(r.CategoryName) + Cell(r.PlanName) +
             Cell(string.Join(", ", r.AssignedRooms)) +
@@ -1687,11 +1699,45 @@ WHERE CONVERT(varchar(50),hotel_id)=@hotel;", cn);
             .Replace("{", "&#123;", StringComparison.Ordinal)
             .Replace("}", "&#125;", StringComparison.Ordinal);
 
+    internal static string BuildGuestReservationRoomRow(string category, string plan, DateTime arrival, DateTime departure)
+    {
+        static string Cell(string value) =>
+            "<td style='padding:15px 10px;border-bottom:1px solid #e2eaf0;" +
+            "font:12px/18px Arial,Helvetica,sans-serif;color:#233e52;" +
+            "vertical-align:top;word-break:break-word'>" + EscapeEmailHtml(value) + "</td>";
+        return "<tr>" + Cell(category) + Cell(plan) +
+            Cell($"{arrival:dd MMM yyyy} – {departure:dd MMM yyyy}") + "</tr>";
+    }
+
     // Guest confirmation deliberately has NO room number column or assignment data.
     // HTML is embedded in this service; there is no disk template or renderer.
-    private static string BuildGuestReservationHtml(
+    private const string DefaultConfirmationBody = "Your reservation is confirmed. We look forward to welcoming you. Your booking details are shown below.";
+
+    internal static string BuildGuestConfirmationMessage(string guestName) =>
+        $"Hello {guestName},\n\n{DefaultConfirmationBody}";
+
+    private static string BuildGuestConfirmationMessageHtml(string guestName, string? message)
+    {
+        var text = (message ?? BuildGuestConfirmationMessage(guestName))
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace("\r", "\n", StringComparison.Ordinal).Trim();
+        static string EncodeLines(string value) => EscapeEmailHtml(value)
+            .Replace("\n", "<br>", StringComparison.Ordinal);
+
+        // Preserve the standard greeting style when the message starts with a
+        // separate, single-line greeting. The remaining text is editable prose.
+        var paragraphBreak = text.IndexOf("\n\n", StringComparison.Ordinal);
+        if (paragraphBreak > 0 && !text[..paragraphBreak].Contains('\n'))
+        {
+            return $"<p style=\"margin:0 0 7px;font-size:16px;font-weight:700;color:#142638\">{EncodeLines(text[..paragraphBreak])}</p>\n" +
+                   $"<p style=\"margin:0 0 25px;font:14px/23px Arial,Helvetica,sans-serif;color:#617386\">{EncodeLines(text[(paragraphBreak + 2)..])}</p>";
+        }
+        return $"<p style=\"margin:0 0 25px;font:14px/23px Arial,Helvetica,sans-serif;color:#617386\">{EncodeLines(text)}</p>";
+    }
+
+    internal static string BuildGuestReservationHtml(
         string hotelName, string guestName, string regId, string stayDates,
-        string currency, decimal total, string guestRoomRows, bool provisional)
+        string currency, decimal total, string guestRoomRows, bool provisional, string? confirmationMessage = null)
     {
         const string confirmedHtml = """
         <!doctype html>
@@ -1719,8 +1765,7 @@ WHERE CONVERT(varchar(50),hotel_id)=@hotel;", cn);
         <p style="margin:12px 0 0;color:#C7D7E2;font-size:14px;line-height:22px">Your reservation is confirmed and your stay details are below.</p>
         </td></tr>
         <tr><td class="email-pad" style="padding:30px 35px 35px;background:#fff;">
-        <p style="margin:0 0 7px;font-size:16px;font-weight:700;color:#142638">Hello {{GuestName}},</p>
-        <p style="margin:0 0 25px;font:14px/23px Arial,Helvetica,sans-serif;color:#617386">Your reservation is confirmed. We look forward to welcoming you. Your booking details are shown below.</p>
+        {{ConfirmationMessage}}
         
         <div style="border-radius:12px;padding:18px 20px;background:#F4F8FA;border:1px solid #E2EAF0;margin:0 0 25px">
         <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr><td style="vertical-align:middle"><span style="font-size:11px;letter-spacing:.9px;color:#617386;text-transform:uppercase;font-weight:700">Booking reference</span><br><strong style="display:inline-block;margin-top:5px;font-size:19px;letter-spacing:.2px;color:#142638">{{ReservationId}}</strong></td><td style="text-align:right;vertical-align:middle"><span style="display:inline-block;border-radius:20px;padding:7px 13px;background:#E8F6F0;color:#0C8462;font-size:11px;font-family:Arial,Helvetica,sans-serif;letter-spacing:.85px;font-weight:800;text-transform:uppercase;">Confirmed</span></td></tr></table></div>
@@ -1786,15 +1831,20 @@ WHERE CONVERT(varchar(50),hotel_id)=@hotel;", cn);
         </td></tr></table></body></html>
         """;
         var template = provisional ? provisionalHtml : confirmedHtml;
-        return template
-            .Replace("{{HotelName}}", EscapeEmailHtml(hotelName), StringComparison.Ordinal)
-            .Replace("{{GuestName}}", EscapeEmailHtml(guestName), StringComparison.Ordinal)
-            .Replace("{{ReservationId}}", EscapeEmailHtml(regId), StringComparison.Ordinal)
-            .Replace("{{StayDates}}", EscapeEmailHtml(stayDates), StringComparison.Ordinal)
-            .Replace("{{Currency}}", EscapeEmailHtml(currency), StringComparison.Ordinal)
-            .Replace("{{GrandTotal}}", total.ToString("0.00", CultureInfo.InvariantCulture), StringComparison.Ordinal)
-            .Replace("{{GuestRoomRows}}", guestRoomRows, StringComparison.Ordinal)
-            .Replace("{{Year}}", DateTime.UtcNow.Year.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        // Replace template tokens in one pass; user text is never interpreted as a token.
+        return Regex.Replace(template, @"\{\{(HotelName|GuestName|ReservationId|StayDates|Currency|GrandTotal|GuestRoomRows|Year|ConfirmationMessage)\}\}", match => match.Groups[1].Value switch
+        {
+            "HotelName" => EscapeEmailHtml(hotelName),
+            "GuestName" => EscapeEmailHtml(guestName),
+            "ReservationId" => EscapeEmailHtml(regId),
+            "StayDates" => EscapeEmailHtml(stayDates),
+            "Currency" => EscapeEmailHtml(currency),
+            "GrandTotal" => total.ToString("0.00", CultureInfo.InvariantCulture),
+            "GuestRoomRows" => guestRoomRows,
+            "Year" => DateTime.UtcNow.Year.ToString(CultureInfo.InvariantCulture),
+            "ConfirmationMessage" => BuildGuestConfirmationMessageHtml(guestName, confirmationMessage),
+            _ => match.Value
+        });
     }
 
     // The hotel-facing notification retains assigned room numbers.
@@ -2127,7 +2177,7 @@ WHERE CONVERT(varchar(50),hotel_id)=@hotel;", cn);
         value=(value??string.Empty).Trim(); if(!Regex.IsMatch(value,@"^[+()\-\s0-9]{7,20}$"))return false;
         var digits=value.Count(char.IsDigit); return digits is >=7 and <=15;
     }
-    private static string NormalizeCurrencyCode(string? raw)
+    internal static string NormalizeCurrencyCode(string? raw)
     {
         var s=(raw??string.Empty).Trim().ToUpperInvariant();
         return s switch { "£" or "GBP"=>"GBP","$" or "USD"=>"USD","€" or "EUR"=>"EUR","₨" or "PKR"=>"PKR","₹" or "INR"=>"INR","¥" or "JPY"=>"JPY",_=>s.Length==3?s:"GBP" };

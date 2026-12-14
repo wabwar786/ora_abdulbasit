@@ -816,6 +816,7 @@
                     <div><h2>In-house guests</h2><p>@Model.InHouseGuests guest@(Model.InHouseGuests == 1 ? "" : "s") on @Model.ActualHotelToday.ToString("dd MMM")</p></div>
                     <div class="dashboard-guest-filters">
                         <button type="button" class="dashboard-pill is-active" data-guest-filter="all">All</button>
+                        <button type="button" class="dashboard-pill" data-guest-filter="vip">VIP</button>
                         <button type="button" class="dashboard-pill" data-guest-filter="due">Due out</button>
                         <button type="button" class="dashboard-pill" data-guest-filter="balance">Balance</button>
                     </div>
@@ -847,9 +848,16 @@
 
 
                                 {
-                                    <tr data-guest-due="@(guest.DueOutToday ? "1" : "0")" data-guest-balance="@(guest.Balance > 0 ? "1" : "0")">
+                                    <tr class="@(guest.IsVip ? "dashboard-guest-vip-row" : "")" data-guest-vip="@(guest.IsVip ? "1" : "0")" data-guest-due="@(guest.DueOutToday ? "1" : "0")" data-guest-balance="@(guest.Balance > 0 ? "1" : "0")">
                                         <td><strong>@guest.RoomNo</strong></td>
-                                        <td>@guest.GuestName<div class="dashboard-subtext">@guest.ReservationId · @guest.Guests guest@(guest.Guests == 1 ? "" : "s")</div></td>
+                                        <td>
+                                            @guest.GuestName
+                                            @if (guest.IsVip)
+                                            {
+                                                <span class="dashboard-guest-vip-tag" title="VIP guest"><i class="fa-solid fa-star" aria-hidden="true"></i> VIP</span>
+                                            }
+                                            <div class="dashboard-subtext">@guest.ReservationId · @guest.Guests guest@(guest.Guests == 1 ? "" : "s")</div>
+                                        </td>
                                         <td>@guest.ArrivalDate.ToString("dd MMM")–@guest.DepartureDate.ToString("dd MMM")</td>
                                         <td>@guest.Nights</td>
                                         <td class="dashboard-right">
@@ -877,6 +885,7 @@
 
 
                             }
+                            <tr data-guest-filter-empty hidden><td colspan="5" class="dashboard-empty-cell">No matching guests.</td></tr>
                         </tbody>
                     </table>
                 </div>

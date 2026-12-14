@@ -35,6 +35,8 @@
     function enable(id, on) { var el = $(id); if (el) el.disabled = !on; }
     function isHold() { return val('q_mode').toLowerCase() === 'hold'; }
     function actionWord() { return isHold() ? 'hold' : 'charge'; }
+    var dineAttempt = root.getAttribute('data-dine-attempt') || '';
+    var startingDine = false;
 
     var token = (function () {
         var el = root.querySelector('input[name="__RequestVerificationToken"]');
@@ -254,8 +256,8 @@
         switchAnim('fail');
         if (reason) logln(reason, 'bad');
         logFailToServer(reason);
-        enable('btnCancel', false);
-        enable('btnCharge', true);
+        enable('btnCancel', !!dineAttempt && !!latestPaymentIntentId);
+        enable('btnCharge', !dineAttempt);
     }
 
     function logFailToServer(reason) {
@@ -328,7 +330,8 @@
 
         switchAnim('working');
         enable('btnCharge', false);
-        enable('btnCancel', true);
+        startingDine = !!dineAttempt;
+        enable('btnCancel', !startingDine);
         startCountdown(TIMEOUT_SECONDS);
 
         logln((isHold() ? 'Creating manual-capture hold for ' : 'Creating PaymentIntent for ')
@@ -337,6 +340,7 @@
         var began = Date.now();
         post(url('start'), {
             ReaderId: val('hdnReaderId'),
+            DineAttempt: dineAttempt,
             Description: description,
             RegId: val('q_regId'),
             VisitId: val('q_visitId'),
@@ -351,6 +355,8 @@
             Currency: val('hdnCurrency'),
             Mode: val('q_mode') || 'charge'
         }).then(function (res) {
+            startingDine = false;
+            if (dineAttempt) enable('btnCancel', !!res?.id);
             var round = Date.now() - began;
             if (res && res.id) latestPaymentIntentId = res.id;
 
@@ -367,6 +373,7 @@
             logln('Handing off to device…');
             pollUntilDone(res.id);
         }).catch(function (e) {
+            startingDine = false;
             failUI('Create PI error: ' + (e && e.message ? e.message : 'unknown'));
         });
     }
@@ -407,6 +414,7 @@
     }
 
     function cancelFlow() {
+        if (startingDine) return;
         enable('btnCancel', false);
         clearInterval(poller); poller = null;
         logln('Cancelling device action…', 'warn');
@@ -417,8 +425,16 @@
                 if (!latestPaymentIntentId) { resetAndIdle(); return; }
                 logln('Cancelling PaymentIntent…', 'warn');
                 return post(url('cancelintent'), { paymentIntentId: latestPaymentIntentId })
-                    .catch(function () { })
-                    .then(function () { resetAndIdle(); });
+                    .then(function (res) {
+                        if (!dineAttempt) { resetAndIdle(); return; }
+                        if (res && res.ok && res.cancelled === true) {
+                            resetLocalTimers();
+                            window.close(); // POS independently checks Stripe before unlocking.
+                        } else failUI('Cancellation not confirmed. Check payment status before retrying.');
+                    }).catch(function () {
+                        if (dineAttempt) failUI('Cancellation not confirmed. Check payment status before retrying.');
+                        else resetAndIdle();
+                    });
             });
     }
 
@@ -484,7 +500,7 @@
 
         /* a charge in flight must not be lost by closing the popup by accident */
         window.addEventListener('beforeunload', function (e) {
-            if (poller) { e.preventDefault(); e.returnValue = ''; }
+            if (poller || startingDine) { e.preventDefault(); e.returnValue = ''; }
         });
     })();
 })();

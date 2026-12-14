@@ -271,6 +271,9 @@ VALUES
                 new("metadata[note]", TerminalCardPaymentRules.CleanDescription(description))
             };
 
+            if (!string.IsNullOrEmpty(payload.DineAttemptId))
+                form.Add(new KeyValuePair<string,string>("metadata[restaurant_pdq_attempt]",payload.DineAttemptId));
+
             // the old platform fee: amount x stripefee %, rounded away from zero
             var percent = account.PlatformFeePercent / 100m;
             if (percent > 0m)

@@ -174,6 +174,7 @@ else
                             <th class="bcinvoice-r">Rate/Day</th>
                             <th class="bcinvoice-c">Nights</th>
                             <th class="bcinvoice-r">Total Rate</th>
+                            <th class="bcinvoice-r">Discount</th>
                             <th class="bcinvoice-r">@(Model.Tax.Type.Length > 0 ? Model.Tax.Type : "VAT")(@Model.Tax.RateText%)</th>
                             @if (Model.Tax.ShowBedTaxColumn)
                             {
@@ -184,7 +185,7 @@ else
                     </thead>
                     <tbody>
                     @{
-                        var columnCount = Model.Tax.ShowBedTaxColumn ? 10 : 9;
+                        var columnCount = Model.Tax.ShowBedTaxColumn ? 11 : 10;
                         var serial = 0;
                     }
                     @foreach (var row in Model.Charges)
@@ -215,7 +216,8 @@ else
                             <td class="bcinvoice-c">@row.RoomNo</td>
                             <td class="bcinvoice-r">@(symbol.Length > 0 ? symbol + " " + row.RatePerDay : row.RatePerDay)</td>
                             <td class="bcinvoice-c">@row.Nights</td>
-                            <td class="bcinvoice-r">@Money(row.Net)</td>
+                            <td class="bcinvoice-r">@Money(row.RateBeforeDiscount)</td>
+                            <td class="bcinvoice-r">@(row.IsRoomRent || row.Discount != 0m ? Money(row.Discount) : "—")</td>
                             <td class="bcinvoice-r">@Money(row.Vat)</td>
                             @if (Model.Tax.ShowBedTaxColumn)
                             {

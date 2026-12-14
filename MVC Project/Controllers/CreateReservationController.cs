@@ -44,6 +44,7 @@ public sealed class CreateReservationController : Controller
     public async Task<IActionResult> Cities(string country, CancellationToken ct) => HasSession() ? Json(await _service.GetCitiesAsync(country, ct)) : UnauthorizedJson();
 
     [HttpGet("RatePlans")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> RatePlans(string categoryId, CancellationToken ct)
     {
         if (!HasSession()) return UnauthorizedJson();

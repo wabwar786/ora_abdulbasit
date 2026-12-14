@@ -501,7 +501,8 @@ ORDER BY category_name,plan_name,plan_id;", cn))
                 SessionValue("UserId"),
                 BaseUrl(),
                 request,
-                ct);
+                ct,
+                SessionValue("Role").Equals("Council", StringComparison.OrdinalIgnoreCase));
 
             if (result.Success && result.Data is FrontDeskEmailComposerDto data)
             {
@@ -571,7 +572,8 @@ ORDER BY category_name,plan_name,plan_id;", cn))
 
     [HttpPost("SendEmail"), ValidateAntiForgeryToken]
     public Task<IActionResult> SendEmail([FromBody] FrontDeskEmailSendRequest request, CancellationToken ct) => Mutate("payEmailWrap", ct, 
-        () => _calendar.SendEmailAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct));
+        () => _calendar.SendEmailAsync(SessionValue("hotel"), SessionValue("UserId"), SessionValue("UserName"), Ip(), request, ct,
+            SessionValue("Role").Equals("Council", StringComparison.OrdinalIgnoreCase)));
 
     [HttpPost("NoShow"), ValidateAntiForgeryToken]
     public Task<IActionResult> NoShow([FromBody] FrontDeskNoShowRequest request, CancellationToken ct) => Mutate("NoShow", ct, 

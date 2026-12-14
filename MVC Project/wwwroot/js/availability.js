@@ -21,9 +21,14 @@
     const dirtyCount = document.getElementById('dirtyCount');
     const autoUpdateButton = document.getElementById('autoUpdateButton');
     const categorySelect = document.getElementById('categoryId');
-    let appliedCategoryValue = categorySelect?.value || '';
+    const initialCategory = categorySelect?.value || '';
+    let selectedCategories = initialCategory ? new Set([initialCategory]) : null;
+    let gridIncludesAllCategories = !initialCategory;
+    const categoryOptions = Array.from(categorySelect?.options || []).filter(o => o.value).map(o => [o.value, o.textContent.trim()]);
     const ratePlanSelect = document.getElementById('inventoryRatePlanId');
-    let appliedRatePlanValue = '';
+    let selectedPlans = null;
+    let planOptions = [];
+    let categoryPicker, planPicker;
     const startInput = document.getElementById('start');
     const endInput = document.getElementById('end');
     const filterForm = document.getElementById('inventoryFilterForm');
@@ -122,47 +127,147 @@
         });
     }
 
-    // Display-only rate plan filter; category/date requests and save payloads are unchanged.
-    function applyRatePlanFilter() {
-        if (!gridHost || !ratePlanSelect) return;
-        const selected = appliedRatePlanValue;
+    // null means all available options; otherwise keep exact IDs, not display names.
+    function includesSelection(selection, id) { return selection === null || selection.has(id); }
+    function matchesFilters(categoryId, planId) {
+        return includesSelection(selectedCategories, categoryId) && includesSelection(selectedPlans, planId);
+    }
+    function normalizeSelection(selection, options) {
+        if (selection === null) return null;
+        const available = new Set(options.map(([id]) => id));
+        const retained = new Set([...selection].filter(id => available.has(id)));
+        return !retained.size || retained.size === available.size ? null : retained;
+    }
+    function applyInventoryFilters() {
+        if (!gridHost) return;
         const matchingCategories = new Set();
         gridHost.querySelectorAll('.inventory-rate-row').forEach(row => {
-            const matches = !selected || row.dataset.plan === selected;
+            const matches = matchesFilters(row.dataset.category, row.dataset.plan);
             row.classList.toggle('inventory-plan-filter-hidden', !matches);
             if (matches) matchingCategories.add(row.dataset.category);
         });
+        let visibleCategories = 0;
         gridHost.querySelectorAll('.inventory-category-row').forEach(row => {
-            row.classList.toggle('inventory-plan-filter-hidden', !!selected && !matchingCategories.has(row.dataset.category));
+            const matches = includesSelection(selectedCategories, row.dataset.category) &&
+                (selectedPlans === null || matchingCategories.has(row.dataset.category));
+            row.classList.toggle('inventory-plan-filter-hidden', !matches);
+            if (matches) visibleCategories++;
         });
-        // Keep expanded/collapsed state separate from filter visibility.
         gridHost.querySelectorAll('.restriction-row').forEach(row => {
-            row.classList.toggle('inventory-plan-filter-hidden', !!selected && row.dataset.restrictionPlan !== selected);
+            row.classList.toggle('inventory-plan-filter-hidden', !matchesFilters(row.dataset.category, row.dataset.restrictionPlan));
         });
+        const existing = gridHost.querySelector('.inventory-filter-empty');
+        if (!visibleCategories && gridHost.querySelector('.inventory-category-row')) {
+            if (!existing) {
+                const message = document.createElement('div');
+                message.className = 'inventory-filter-empty';
+                message.textContent = 'No inventory matches the selected filters.';
+                gridHost.appendChild(message);
+            }
+        } else existing?.remove();
     }
-
     function refreshRatePlanOptions() {
-        if (!ratePlanSelect || !gridHost) return;
+        if (!gridHost) return;
         const plans = new Map();
         gridHost.querySelectorAll('.inventory-rate-row[data-plan]').forEach(row => {
+            if (!includesSelection(selectedCategories, row.dataset.category)) return;
             const id = row.dataset.plan;
             const name = row.querySelector('[data-planname]')?.dataset.planname || id;
             if (id && !plans.has(id)) plans.set(id, name);
         });
         const options = [...plans].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true, sensitivity: 'base' }) || a[0].localeCompare(b[0]));
-        const nameCounts = new Map();
-        options.forEach(([, name]) => nameCounts.set(name.toLowerCase(), (nameCounts.get(name.toLowerCase()) || 0) + 1));
-        const fragment = document.createDocumentFragment();
-        fragment.appendChild(new Option('All Rate Plans', ''));
-        options.forEach(([id, name]) => {
-            fragment.appendChild(new Option(nameCounts.get(name.toLowerCase()) > 1 ? `${name} (${id})` : name, id));
+        const counts = new Map();
+        options.forEach(([, name]) => counts.set(name.toLowerCase(), (counts.get(name.toLowerCase()) || 0) + 1));
+        planOptions = options.map(([id, name]) => [id, counts.get(name.toLowerCase()) > 1 ? `${name} (${id})` : name]);
+        selectedPlans = normalizeSelection(selectedPlans, planOptions);
+        planPicker?.sync();
+        categoryPicker?.sync();
+        if (autoUpdateButton) autoUpdateButton.title = selectedCategories && selectedCategories.size > 1
+            ? 'Auto Update supports one category or all categories. Select one or all before running.' : '';
+        applyInventoryFilters();
+    }
+
+    function createMultiPicker(select, label, allLabel, getOptions, getSelection, onApply) {
+        if (!select) return null;
+        const wrap = select.parentElement;
+        wrap.classList.add('inventory-multi-wrap');
+        const container = document.createElement('div');
+        container.className = 'inventory-multi';
+        container.innerHTML = `<button type="button" class="inventory-multi-trigger" aria-expanded="false"><span></span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+            <div class="inventory-multi-panel" hidden role="group"><input class="inventory-multi-search" type="search" autocomplete="off" placeholder="Search...">
+            <div class="inventory-multi-actions"><button type="button" data-multi-all>Select all</button><button type="button" data-multi-clear>Clear</button></div>
+            <div class="inventory-multi-list"></div><div class="inventory-multi-footer"><span class="inventory-multi-count" aria-live="polite"></span><button type="button" class="inventory-multi-apply">Apply</button></div></div>`;
+        select.hidden = true;
+        select.disabled = true;
+        wrap.appendChild(container);
+        const trigger = container.querySelector('.inventory-multi-trigger');
+        const text = trigger.querySelector('span');
+        const panel = container.querySelector('.inventory-multi-panel');
+        const search = container.querySelector('.inventory-multi-search');
+        const list = container.querySelector('.inventory-multi-list');
+        const count = container.querySelector('.inventory-multi-count');
+        const apply = container.querySelector('.inventory-multi-apply');
+        const triggerId = select.id + 'MultiTrigger';
+        trigger.id = triggerId;
+        panel.id = select.id + 'MultiPanel';
+        trigger.setAttribute('aria-controls', panel.id);
+        panel.setAttribute('aria-label', label + ' choices');
+        search.setAttribute('aria-label', 'Search ' + label.toLowerCase());
+        wrap.parentElement.querySelector('label')?.setAttribute('for', triggerId);
+        let draft = new Set();
+        function close() { panel.hidden = true; trigger.setAttribute('aria-expanded', 'false'); }
+        function sync() {
+            const options = getOptions(), selection = getSelection();
+            const names = options.filter(([id]) => includesSelection(selection, id)).map(([,name]) => name);
+            const summary = selection === null ? allLabel : names.length === 1 ? names[0] : `${names.length} selected`;
+            text.textContent = summary;
+            trigger.title = names.length ? names.join(', ') : allLabel;
+            trigger.setAttribute('aria-label', label + ': ' + summary);
+            trigger.disabled = options.length === 0 || !!gridRequestController;
+            if (!panel.hidden) close();
+        }
+        function updateCount() {
+            count.textContent = `${draft.size} selected`;
+            apply.disabled = draft.size === 0;
+        }
+        function render() {
+            const q = search.value.trim().toLowerCase();
+            const options = getOptions().filter(([,name]) => name.toLowerCase().includes(q));
+            list.replaceChildren();
+            options.forEach(([id,name]) => {
+                const row = document.createElement('label'); row.className = 'inventory-multi-option';
+                const check = document.createElement('input'); check.type = 'checkbox'; check.checked = draft.has(id);
+                const title = document.createElement('span'); title.textContent = name;
+                check.addEventListener('change', () => { if (check.checked) draft.add(id); else draft.delete(id); updateCount(); });
+                row.append(check,title); list.appendChild(row);
+            });
+            if (!options.length) { const empty = document.createElement('div'); empty.className = 'inventory-multi-no-options'; empty.textContent = 'No matching options'; list.appendChild(empty); }
+            updateCount();
+        }
+        trigger.addEventListener('click', () => {
+            if (!panel.hidden) { close(); return; }
+            if (hasUnsavedRates()) { showToast('Save or cancel the changed rates before changing filters.', 'warning'); return; }
+            if (gridRequestController) return;
+            const selection = getSelection();
+            draft = new Set(getOptions().filter(([id]) => includesSelection(selection,id)).map(([id]) => id));
+            search.value = ''; panel.hidden = false; trigger.setAttribute('aria-expanded','true'); render(); search.focus();
         });
-        ratePlanSelect.replaceChildren(fragment);
-        // Retain the filter across refreshes where the selected plan still exists.
-        if (!plans.has(appliedRatePlanValue)) appliedRatePlanValue = '';
-        ratePlanSelect.value = appliedRatePlanValue;
-        ratePlanSelect.disabled = plans.size === 0;
-        applyRatePlanFilter();
+        search.addEventListener('input', render);
+        search.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+        container.querySelector('[data-multi-all]').addEventListener('click', () => { draft = new Set(getOptions().map(([id]) => id)); render(); });
+        container.querySelector('[data-multi-clear]').addEventListener('click', () => { draft.clear(); render(); });
+        apply.addEventListener('click', async () => {
+            if (!draft.size || gridRequestController || hasUnsavedRates()) { showToast('Save any rate changes before applying filters.', 'warning'); return; }
+            const next = normalizeSelection(new Set(draft), getOptions());
+            close();
+            await onApply(next);
+            sync();
+            trigger.focus();
+        });
+        document.addEventListener('click', e => { if (!container.contains(e.target)) close(); });
+        container.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) { e.preventDefault(); e.stopPropagation(); close(); trigger.focus(); } });
+        sync();
+        return { sync };
     }
 
     function currentGridScroll() {
@@ -176,7 +281,7 @@
             else url.searchParams.delete('start');
             if (endInput?.value) url.searchParams.set('end', endInput.value);
             else url.searchParams.delete('end');
-            if (categorySelect?.value) url.searchParams.set('categoryId', categorySelect.value);
+            if (selectedCategories?.size === 1) url.searchParams.set('categoryId', [...selectedCategories][0]);
             else url.searchParams.delete('categoryId');
             window.history.replaceState({}, '', url.toString());
         } catch { }
@@ -206,8 +311,10 @@
         const params = new URLSearchParams();
         if (startInput?.value) params.set('start', startInput.value);
         if (endInput?.value) params.set('end', endInput.value);
-        if (categorySelect?.value) params.set('categoryId', categorySelect.value);
+        // Load the permitted full grid so both filters can be combined locally.
 
+
+        categoryPicker?.sync(); planPicker?.sync();
         gridHost.classList.add('is-loading');
         gridHost.setAttribute('aria-busy', 'true');
 
@@ -222,7 +329,9 @@
             if (!response.ok) throw new Error('Unable to refresh inventory.');
             const html = await response.text();
             restrictionRangeCache.clear();
+            if (controller.signal.aborted) return false;
             gridHost.innerHTML = html;
+            gridIncludesAllCategories = true;
             refreshRatePlanOptions();
             refreshDirtyState();
             syncAddressBar();
@@ -244,6 +353,7 @@
                 gridHost.classList.remove('is-loading');
                 gridHost.removeAttribute('aria-busy');
                 gridRequestController = null;
+                categoryPicker?.sync(); planPicker?.sync();
             }
         }
     }
@@ -418,26 +528,19 @@
     // =============================================================
     // Category + Auto Update
     // =============================================================
-    ratePlanSelect?.addEventListener('change', function () {
-        if (hasUnsavedRates()) {
-            ratePlanSelect.value = appliedRatePlanValue;
-            showToast('Save or cancel the changed rates before changing rate plan.', 'warning');
-            return;
+    categoryPicker = createMultiPicker(categorySelect, 'Category', 'All Categories', () => categoryOptions, () => selectedCategories, async next => {
+        const previous = selectedCategories;
+        selectedCategories = next;
+        // An initial URL may have loaded only one category. Fetch the full grid once.
+        if (!gridIncludesAllCategories && !await refreshGrid({ preserveScroll: false })) {
+            selectedCategories = previous;
         }
-        appliedRatePlanValue = ratePlanSelect.value;
-        applyRatePlanFilter();
+        refreshRatePlanOptions();
+        syncAddressBar();
     });
-
-    categorySelect?.addEventListener('change', async function () {
-        if (hasUnsavedRates()) {
-            categorySelect.value = appliedCategoryValue;
-            showToast('Save or cancel the changed rates before changing category.', 'warning');
-            return;
-        }
-        const requestedValue = categorySelect.value;
-        const refreshed = await refreshGrid({ preserveScroll: false });
-        if (refreshed) appliedCategoryValue = requestedValue;
-        else categorySelect.value = appliedCategoryValue;
+    planPicker = createMultiPicker(ratePlanSelect, 'Rate Plan', 'All Rate Plans', () => planOptions, () => selectedPlans, async next => {
+        selectedPlans = next;
+        applyInventoryFilters();
     });
 
     autoUpdateButton?.addEventListener('click', async function () {
@@ -445,12 +548,17 @@
             showToast('Please select Start Date and End Date.', 'warning');
             return;
         }
+        if (gridRequestController) return;
+        if (selectedCategories && selectedCategories.size > 1) {
+            showToast('Auto Update supports one category or all categories. Select one or all categories first.', 'warning');
+            return;
+        }
         setLoading(autoUpdateButton, true, 'Starting');
         try {
             const data = await postJson(autoUpdateUrl, {
                 startDate: startInput.value,
                 endDate: endInput.value,
-                categoryId: categorySelect?.value || ''
+                categoryId: selectedCategories?.size === 1 ? [...selectedCategories][0] : ''
             });
             showToast(data.message || 'Auto Update started in background.', 'success');
         } catch (error) {
@@ -690,7 +798,7 @@
         const dateCount = page.querySelectorAll('.inventory-date-heading[data-date]').length;
         const tr = document.createElement('tr');
         tr.className = 'restriction-row restriction-loading-placeholder';
-        tr.classList.toggle('inventory-plan-filter-hidden', !!appliedRatePlanValue && planId !== appliedRatePlanValue);
+        tr.classList.toggle('inventory-plan-filter-hidden', !matchesFilters(categoryId, planId));
         tr.dataset.category = categoryId;
         tr.dataset.restrictionPlan = planId;
         tr.dataset.restriction = '__loading__';
@@ -761,7 +869,7 @@
 
                 const tr = document.createElement('tr');
                 tr.className = 'restriction-row';
-                tr.classList.toggle('inventory-plan-filter-hidden', !!appliedRatePlanValue && planId !== appliedRatePlanValue);
+                tr.classList.toggle('inventory-plan-filter-hidden', !matchesFilters(categoryId, planId));
                 tr.hidden = true;
                 tr.dataset.restrictionPlan = planId;
                 tr.dataset.category = categoryId;

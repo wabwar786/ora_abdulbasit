@@ -1100,10 +1100,18 @@
             button.addEventListener('click', function () {
                 var mode = button.getAttribute('data-guest-filter') || 'all';
                 document.querySelectorAll('[data-guest-filter]').forEach(function (x) { x.classList.toggle('is-active', x === button); });
-                document.querySelectorAll('[data-guest-due]').forEach(function (row) {
-                    var visible = mode === 'all' || (mode === 'due' && row.getAttribute('data-guest-due') === '1') || (mode === 'balance' && row.getAttribute('data-guest-balance') === '1');
+                var rows = document.querySelectorAll('[data-guest-due]');
+                var visibleCount = 0;
+                rows.forEach(function (row) {
+                    var visible = mode === 'all' ||
+                        (mode === 'vip' && row.getAttribute('data-guest-vip') === '1') ||
+                        (mode === 'due' && row.getAttribute('data-guest-due') === '1') ||
+                        (mode === 'balance' && row.getAttribute('data-guest-balance') === '1');
                     row.hidden = !visible;
+                    if (visible) visibleCount++;
                 });
+                var empty = document.querySelector('[data-guest-filter-empty]');
+                if (empty) empty.hidden = rows.length === 0 || visibleCount !== 0;
             });
         });
     }
