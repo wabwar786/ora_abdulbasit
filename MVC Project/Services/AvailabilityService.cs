@@ -68,7 +68,11 @@ public sealed class AvailabilityService : IAvailabilityService
         var isRoundTotalTask = LoadHotelRoundTotalCachedAsync(
             hotelId, cancellationToken);
 
-        await Task.WhenAll(permissionsTask, categoriesTask, hotelBaseRateTask, isRoundTotalTask);
+        var weekendTask = HotelWeekendPermission.IsFridaySaturdayAsync(
+            _connectionString, hotelId, cancellationToken);
+
+        await Task.WhenAll(permissionsTask, categoriesTask, hotelBaseRateTask, isRoundTotalTask, weekendTask);
+        var fridaySaturdayWeekend = await weekendTask;
         var permissions = await permissionsTask;
         var allCategories = await categoriesTask;
         var hotelBaseRate = await hotelBaseRateTask;
@@ -128,6 +132,7 @@ public sealed class AvailabilityService : IAvailabilityService
             model.Dates.Add(new AvailabilityDateHeader
             {
                 Date = date,
+                FridaySaturdayWeekend = fridaySaturdayWeekend,
                 IsToday = date == today
             });
         }

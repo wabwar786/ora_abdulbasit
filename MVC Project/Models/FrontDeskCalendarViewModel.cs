@@ -46,6 +46,8 @@ public sealed class FrontDeskCalendarPermissions
 
 public sealed class FrontDeskCalendarPayload
 {
+    // Hotel-level display preference resolved from the Calendar permission.
+    public bool FridaySaturdayWeekend { get; set; }
     public DateTime StartDate { get; set; }
     public DateTime EndDate { get; set; }
     public DateTime HotelToday { get; set; }

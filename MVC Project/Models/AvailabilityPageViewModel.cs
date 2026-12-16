@@ -38,7 +38,10 @@ public sealed class AvailabilityCategoryOption
 public sealed class AvailabilityDateHeader
 {
     public DateTime Date { get; set; }
-    public bool IsWeekend => Date.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday;
+    public bool FridaySaturdayWeekend { get; set; }
+    public bool IsWeekend => FridaySaturdayWeekend
+        ? Date.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday
+        : Date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
     public bool IsToday { get; set; }
 }
 

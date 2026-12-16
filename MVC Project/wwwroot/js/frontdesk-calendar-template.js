@@ -145,7 +145,13 @@
   function holdMinor(major,currency){return Math.round(Number(major||0)*holdMinorFactor(currency));}
   function initials(name) { return String(name || 'G').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase() || 'G'; }
   function sameDate(a,b) { return iso(a) === iso(b); }
-  function isWeekend(d) { const x=dateOnly(d).getDay(); return x===5 || x===6; }
+  function isWeekend(d) {
+    const x = dateOnly(d).getDay();
+    // The hotel permission, not the browser or logged-in user's role, selects the days.
+    return state.payload?.fridaySaturdayWeekend === true
+      ? x === 5 || x === 6
+      : x === 6 || x === 0;
+  }
   function normalizeStatus(v) { return String(v || '').trim().toLowerCase(); }
   function normalizeStatusKey(v) { return normalizeStatus(v).replace(/[^a-z0-9]+/g,''); }
   function isCheckedInStatus(v) {

@@ -720,12 +720,16 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
             }
         }
 
+        var fridaySaturdayWeekend = await HotelWeekendPermission.IsFridaySaturdayAsync(
+            _connectionString, hotelId, ct);
+
         // UNASSIGNED is a virtual lane per category. It is intentionally not returned as a physical room.
         return new FrontDeskCalendarPayload
         {
             StartDate = start,
             EndDate = end,
             HotelToday = hotelToday,
+            FridaySaturdayWeekend = fridaySaturdayWeekend,
             ViewDays = days,
             CurrencySymbol = await GetCurrencySymbolAsync(hotelId, ct),
             Categories = categories,
