@@ -809,12 +809,7 @@ WHERE hotel_id=@hotel AND reg_id=@reg;", cn, tx))
                 await update.ExecuteNonQueryAsync(ct);
             }
 
-            await using (var del = new SqlCommand("DELETE FROM dbo.NewReservationsTB WHERE hotel_id=@hotel AND reg_id=@reg", cn, tx))
-            {
-                del.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
-                del.Parameters.Add("@reg", SqlDbType.VarChar, 50).Value = regId;
-                await del.ExecuteNonQueryAsync(ct);
-            }
+            await PreserveBookingIdAndDeleteReservationAsync(cn, tx, hotelId, regId, ct);
 
             await InsertSystemLogAsync(cn, tx, hotelId, userId, userName, ip, "Proceed From Reservation", regId, ct);
             await ReservationAuditWriter.WriteAsync(cn, tx, hotelId, regId, userId, userName, ip,
@@ -3060,12 +3055,7 @@ VALUES(@reg,@visit,@arrival,@departure,'1',@hotel,@systemUser,@systemName,@ip);"
                 await invoice.ExecuteNonQueryAsync(ct);
             }
 
-            await using (var del = new SqlCommand("DELETE FROM dbo.NewReservationsTB WHERE hotel_id=@hotel AND reg_id=@reg", cn, tx))
-            {
-                del.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
-                del.Parameters.Add("@reg", SqlDbType.VarChar, 50).Value = g.RegId;
-                await del.ExecuteNonQueryAsync(ct);
-            }
+            await PreserveBookingIdAndDeleteReservationAsync(cn, tx, hotelId, g.RegId, ct);
 
             if (request.PaidAmount > 0 || request.RoomSecurity > 0 || complementary)
             {
@@ -6608,7 +6598,7 @@ END", cn, tx);
     {
         // If a reservation snapshot exists, retain fields that are not on the new HTML (channel/council/group/payment metadata).
         var hasNr = false;
-        await using (var exists = new SqlCommand("SELECT COUNT(*) FROM dbo.NewReservationsTB WHERE hotel_id=@hotel AND reg_id=@reg", cn, tx))
+        await using (var exists = new SqlCommand("SELECT COUNT(*) FROM dbo.NewReservationsTB WITH (UPDLOCK, HOLDLOCK) WHERE hotel_id=@hotel AND reg_id=@reg", cn, tx))
         {
             exists.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId; exists.Parameters.Add("@reg", SqlDbType.VarChar, 50).Value = regId;
             hasNr = Convert.ToInt32(await exists.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) > 0;
@@ -6647,14 +6637,155 @@ FROM dbo.NewReservationsTB NR WHERE NR.hotel_id=@hotel AND NR.reg_id=@reg ORDER 
             catch (SqlException ex) { _logger.LogDebug(ex, "Full reservation snapshot copy failed; using compatible insert."); }
         }
 
-        await using var insert = new SqlCommand(@"
-INSERT INTO dbo.GuestInformationLogTB
-(customerno,ArrivalDate,ArrivalTime,DepartureDate,DepartureTime,GuestName,LastName,Address,Country,City,NumberOfAdults,NumberOfMinors,CNIC,vatno,VisaPassportNo,Email,PhoneNo,
- Agency,Status,totalnights,reg_id,res_status,hotel_id,council_id,user_id,visit_id,ipAddress,systemUser,systemName,reason,notes,reservtype,Bookid,groupname,Complementary)
-VALUES(@customerno,@arrival,@arrivalTime,@departure,@departureTime,@first,@last,@address,@country,@city,@adults,@minors,@cnic,@vatno,@passport,@email,@phone,
- @source,@company,@nights,@reg,'reservation',@hotel,@council,@user,@visit,@ip,@systemUser,@systemName,@reason,@notes,@reservtype,@bookid,@groupname,@complementary);", cn, tx);
+        // Keep the compatible insert for walk-ins and local reservations, but include
+        // the channel booking_id whenever the original reservation has one.
+        // Bookid is the OTA reference and must not be substituted for booking_id.
+        const string guestColumns = @"
+customerno,ArrivalDate,ArrivalTime,DepartureDate,DepartureTime,GuestName,LastName,Address,Country,City,NumberOfAdults,NumberOfMinors,CNIC,vatno,VisaPassportNo,Email,PhoneNo,
+Agency,Status,totalnights,reg_id,res_status,hotel_id,council_id,user_id,visit_id,ipAddress,systemUser,systemName,reason,notes,reservtype,Bookid,groupname,Complementary";
+        const string guestValues = @"
+@customerno,@arrival,@arrivalTime,@departure,@departureTime,@first,@last,@address,@country,@city,@adults,@minors,@cnic,@vatno,@passport,@email,@phone,
+@source,@company,@nights,@reg,'reservation',@hotel,@council,@user,@visit,@ip,@systemUser,@systemName,@reason,@notes,@reservtype,@bookid,@groupname,@complementary";
+
+        // The SQL fragments above are constants; all guest input remains parameterized.
+        await using var insert = new SqlCommand($@"
+IF EXISTS (
+    SELECT 1 FROM dbo.NewReservationsTB WITH (UPDLOCK, HOLDLOCK)
+    WHERE hotel_id=@hotel AND reg_id=@reg
+      AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max),booking_id))),N'') IS NOT NULL
+)
+BEGIN
+    INSERT INTO dbo.GuestInformationLogTB ({guestColumns},booking_id)
+    SELECT TOP (1) {guestValues},NR.booking_id
+    FROM dbo.NewReservationsTB NR WITH (UPDLOCK, HOLDLOCK)
+    WHERE NR.hotel_id=@hotel AND NR.reg_id=@reg
+      AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max),NR.booking_id))),N'') IS NOT NULL
+    ORDER BY NR.ID DESC;
+END
+ELSE
+BEGIN
+    INSERT INTO dbo.GuestInformationLogTB ({guestColumns})
+    VALUES ({guestValues});
+END;", cn, tx);
         AddGuestLogParameters(insert, hotelId, userId, regId, visitId, customNo, userName, ip, g);
         await insert.ExecuteNonQueryAsync(ct);
+    }
+
+    private static async Task PreserveBookingIdAndDeleteReservationAsync(
+        SqlConnection cn, SqlTransaction tx, string hotelId, string regId, CancellationToken ct)
+    {
+        // Both Save Guest and direct Check-In must pass through here, including
+        // the existing-guest-log path which does not run the reservation INSERT.
+        // Hold the source reservation rows until the copy and deletion are committed.
+        const string sql = @"
+DECLARE @sourceBookingId nvarchar(max);
+
+SELECT @sourceBookingId = MAX(
+    CASE WHEN NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max),booking_id))),N'') IS NOT NULL
+         THEN CONVERT(nvarchar(max),booking_id) END)
+FROM dbo.NewReservationsTB WITH (UPDLOCK, HOLDLOCK)
+WHERE hotel_id=@hotel AND reg_id=@reg;
+
+IF @sourceBookingId IS NOT NULL
+BEGIN
+    -- Do not discard different external booking IDs under a single registration.
+    IF EXISTS (
+        SELECT 1 FROM dbo.NewReservationsTB
+        WHERE hotel_id=@hotel AND reg_id=@reg
+          AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max),booking_id))),N'') IS NOT NULL
+          AND CONVERT(nvarchar(max),booking_id)<>@sourceBookingId
+    )
+    BEGIN
+        THROW 51061, 'Multiple channel booking IDs found for this reservation. The original reservation has been retained.', 1;
+    END;
+
+    -- Backfill only missing IDs. Do not overwrite a different existing booking ID.
+    UPDATE dbo.GuestInformationLogTB
+    SET booking_id=@sourceBookingId
+    WHERE hotel_id=@hotel AND reg_id=@reg
+      AND LTRIM(RTRIM(ISNULL(res_status,''))) IN ('reservation','check in','checked in','checkin')
+      AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max),booking_id))),N'') IS NULL;
+
+    -- Validate before deleting the only source of this channel booking ID.
+    IF NOT EXISTS (
+        SELECT 1 FROM dbo.GuestInformationLogTB WITH (UPDLOCK, HOLDLOCK)
+        WHERE hotel_id=@hotel AND reg_id=@reg
+          AND LTRIM(RTRIM(ISNULL(res_status,''))) IN ('reservation','check in','checked in','checkin')
+    ) OR EXISTS (
+        SELECT 1 FROM dbo.GuestInformationLogTB WITH (UPDLOCK, HOLDLOCK)
+        WHERE hotel_id=@hotel AND reg_id=@reg
+          AND LTRIM(RTRIM(ISNULL(res_status,''))) IN ('reservation','check in','checked in','checkin')
+          AND (NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(max),booking_id))),N'') IS NULL
+               OR CONVERT(nvarchar(max),booking_id)<>@sourceBookingId)
+    )
+    BEGIN
+        THROW 51062, 'The original channel booking ID could not be preserved. The original reservation has been retained.', 1;
+    END;
+END;
+
+-- Preserve the existing safe card metadata before the reservation snapshot is removed.
+-- The Stripe webhook already uses card_number for last4. Never duplicate PAN/CVV.
+-- Match the latest reservation to this hotel/reg and never mix different cards.
+UPDATE g
+SET
+    card_number=CASE WHEN oldCard.Last4='' AND oldCard.EmptyNumber=1 AND srcCard.Last4<>'' THEN srcCard.Last4 ELSE g.card_number END,
+    card_type=CASE WHEN oldCard.EmptyBrand=1 AND srcCard.Brand<>'' THEN srcCard.Brand ELSE g.card_type END,
+    cardholder_name=CASE WHEN oldCard.EmptyHolder=1 AND srcCard.Holder<>'' THEN srcCard.Holder ELSE g.cardholder_name END,
+    expiration_date=CASE WHEN oldCard.EmptyExpiry=1 AND srcCard.Expiry<>'' THEN srcCard.Expiry ELSE g.expiration_date END,
+    pmid=CASE WHEN oldCard.EmptyMethod=1 AND srcCard.HasMethod=1 THEN nr.pmid ELSE g.pmid END,
+    is_virtual=CASE WHEN LOWER(LTRIM(RTRIM(CONVERT(nvarchar(20),nr.is_virtual)))) IN ('true','1','yes') THEN nr.is_virtual ELSE g.is_virtual END
+FROM dbo.GuestInformationLogTB g
+CROSS JOIN (
+    SELECT TOP(1) card_number,card_type,cardholder_name,expiration_date,pmid,is_virtual,booking_id
+    FROM dbo.NewReservationsTB WITH (UPDLOCK,HOLDLOCK)
+    WHERE hotel_id=@hotel AND reg_id=@reg ORDER BY ID DESC
+) nr
+CROSS APPLY (SELECT
+    REPLACE(REPLACE(LTRIM(RTRIM(ISNULL(CONVERT(nvarchar(max),nr.card_number),''))),' ',''),'-','') AS SourcePan,
+    REPLACE(REPLACE(LTRIM(RTRIM(ISNULL(CONVERT(nvarchar(max),g.card_number),''))),' ',''),'-','') AS TargetPan
+) pan
+CROSS APPLY (SELECT
+    CASE WHEN (LEN(pan.SourcePan)=4 OR LEN(pan.SourcePan) BETWEEN 12 AND 19)
+         AND pan.SourcePan COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9*Xx]%'
+         AND RIGHT(pan.SourcePan,4) COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9]%'
+         THEN RIGHT(pan.SourcePan,4) ELSE '' END AS Last4,
+    CASE WHEN LOWER(LTRIM(RTRIM(CONVERT(nvarchar(50),nr.card_type)))) IN
+      ('visa','mastercard','master card','amex','american express','discover','maestro','jcb','diners','unionpay')
+      THEN LTRIM(RTRIM(CONVERT(nvarchar(50),nr.card_type))) ELSE '' END AS Brand,
+    CASE WHEN LEN(CONVERT(nvarchar(max),nr.cardholder_name)) BETWEEN 1 AND 100
+      AND CONVERT(nvarchar(max),nr.cardholder_name) NOT LIKE '%[0-9][0-9][0-9][0-9]%'
+      AND LOWER(LTRIM(RTRIM(CONVERT(nvarchar(100),nr.cardholder_name)))) NOT IN ('n/a','na','not-available','null','none','unknown')
+      THEN LTRIM(RTRIM(CONVERT(nvarchar(100),nr.cardholder_name))) ELSE '' END AS Holder,
+    CASE WHEN LEN(LTRIM(RTRIM(CONVERT(nvarchar(max),nr.expiration_date)))) BETWEEN 4 AND 10
+      AND LTRIM(RTRIM(CONVERT(nvarchar(max),nr.expiration_date))) COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9/-]%'
+      THEN LTRIM(RTRIM(CONVERT(nvarchar(10),nr.expiration_date))) ELSE '' END AS Expiry,
+    CASE WHEN LEFT(LTRIM(RTRIM(CONVERT(nvarchar(200),nr.pmid))),3)='pm_' AND LEN(LTRIM(RTRIM(CONVERT(nvarchar(200),nr.pmid))))>3 THEN 1 ELSE 0 END AS HasMethod
+) srcCard
+CROSS APPLY (SELECT
+    CASE WHEN (LEN(pan.TargetPan)=4 OR LEN(pan.TargetPan) BETWEEN 12 AND 19)
+      AND pan.TargetPan COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9*Xx]%'
+      AND RIGHT(pan.TargetPan,4) COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9]%'
+      THEN RIGHT(pan.TargetPan,4) ELSE '' END AS Last4,
+    CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(CONVERT(nvarchar(max),g.card_number),'')))) IN ('','n/a','na','not-available','null','none','unknown') THEN 1 ELSE 0 END AS EmptyNumber,
+    CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(CONVERT(nvarchar(max),g.card_type),'')))) IN ('','n/a','na','not-available','null','none','unknown') THEN 1 ELSE 0 END AS EmptyBrand,
+    CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(CONVERT(nvarchar(max),g.cardholder_name),'')))) IN ('','n/a','na','not-available','null','none','unknown') THEN 1 ELSE 0 END AS EmptyHolder,
+    CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(CONVERT(nvarchar(max),g.expiration_date),'')))) IN ('','n/a','na','not-available','null','none','unknown') THEN 1 ELSE 0 END AS EmptyExpiry,
+    CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(CONVERT(nvarchar(max),g.pmid),'')))) IN ('','n/a','na','not-available','null','none','unknown') THEN 1 ELSE 0 END AS EmptyMethod
+) oldCard
+WHERE g.hotel_id=@hotel AND g.reg_id=@reg
+  AND LOWER(LTRIM(RTRIM(ISNULL(g.res_status,'')))) IN ('reservation','check in','checked in','checkin')
+  AND (srcCard.Last4<>'' OR srcCard.HasMethod=1)
+  AND (oldCard.EmptyNumber=1 OR (oldCard.Last4<>'' AND oldCard.Last4=srcCard.Last4)
+       OR (srcCard.HasMethod=1 AND CONVERT(nvarchar(200),g.pmid)=CONVERT(nvarchar(200),nr.pmid)))
+  AND (oldCard.EmptyMethod=1 OR (srcCard.HasMethod=1 AND CONVERT(nvarchar(200),g.pmid)=CONVERT(nvarchar(200),nr.pmid))
+       OR (srcCard.HasMethod=0 AND oldCard.Last4<>'' AND oldCard.Last4=srcCard.Last4))
+  AND (oldCard.EmptyNumber=1 OR srcCard.Last4='' OR oldCard.Last4=srcCard.Last4);
+
+DELETE FROM dbo.NewReservationsTB WHERE hotel_id=@hotel AND reg_id=@reg;";
+        await using var cmd = new SqlCommand(sql, cn, tx);
+        cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
+        cmd.Parameters.Add("@reg", SqlDbType.VarChar, 50).Value = regId;
+        await cmd.ExecuteNonQueryAsync(ct);
     }
 
     private static void AddGuestLogParameters(SqlCommand cmd, string hotelId, string userId, string regId, string visitId, int customNo, string userName, string ip, GuestCheckInInput g)

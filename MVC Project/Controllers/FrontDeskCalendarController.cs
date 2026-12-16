@@ -391,6 +391,15 @@ ORDER BY category_name,plan_name,plan_id;", cn))
         try
         {
             var row = await _calendar.GetBookingDetailsAsync(SessionValue("hotel"), regId ?? "", paymentId, cancellationToken);
+            if (row != null && !SessionValue("Role").Equals("Council", StringComparison.OrdinalIgnoreCase)
+                && await AllowsCalendarAction("ReservationViewDetails", cancellationToken)
+                && await AllowsCalendarAction("vcPayment", cancellationToken))
+            {
+                var cards = await FrontDeskCalendarService.LoadVirtualCardSummariesAsync(
+                    _connectionString, SessionValue("hotel"), new[] { row.RegId }, cancellationToken);
+                if (cards.TryGetValue(row.RegId.Trim(), out var vcc)) row.VirtualCard = vcc;
+            }
+            Response.Headers.CacheControl = "no-store, no-cache";
             return row == null ? NotFound(new { ok = false, message = "Booking details were not found." }) : Json(new { ok = true, data = row });
         }
         catch (Exception ex)

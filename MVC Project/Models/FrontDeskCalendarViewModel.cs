@@ -77,11 +77,29 @@ public sealed class FrontDeskRoomDto
     public string CategoryId { get; set; } = string.Empty;
     public string CategoryName { get; set; } = string.Empty;
     public string Condition { get; set; } = "Clean";
+    // Current hotel-local physical room status, independent of reservation bar colours.
+    public string RoomStatus { get; set; } = string.Empty;
+    public string RoomStatusNote { get; set; } = string.Empty;
+    public string HousekeepingStatus { get; set; } = string.Empty; // Reserved for later housekeeping integration.
+    public DateTime? CurrentStayArrival { get; set; }
+    public DateTime? CurrentStayDeparture { get; set; }
     public DateTime? DirtyDate { get; set; }
     public bool IsAssignedToCouncil { get; set; }
     // Exact room-assignment window from dbo.UserRoomAccess.
     public DateTime? CouncilAssignmentStartDate { get; set; }
     public DateTime? CouncilAssignmentEndDate { get; set; }
+}
+
+// Display-only summary: no PAN, CVV or provider payment-method identifier.
+public sealed class FrontDeskVirtualCardDto
+{
+    public bool LookupFailed { get; set; }
+    public bool Available { get; set; }
+    public string Last4 { get; set; } = string.Empty;
+    public string Brand { get; set; } = string.Empty;
+    public string Expiry { get; set; } = string.Empty;
+    public string Holder { get; set; } = string.Empty;
+    public bool HasSavedPaymentMethod { get; set; }
 }
 
 public sealed class FrontDeskBookingDto
@@ -128,6 +146,7 @@ public sealed class FrontDeskBookingDto
     public string PaymentStatus { get; set; } = string.Empty;
     public string ChannexBookingId { get; set; } = string.Empty;
     public bool IsVirtualCard { get; set; }
+    public FrontDeskVirtualCardDto? VirtualCard { get; set; }
     public bool ShowAutoPay { get; set; }
     public string CreatedRole { get; set; } = string.Empty;
     public string CreatedByUserId { get; set; } = string.Empty;
@@ -201,6 +220,7 @@ public sealed class FrontDeskBookingDetailsDto
     public string FrontDeskNotes { get; set; } = string.Empty;
     public string ChannexBookingId { get; set; } = string.Empty;
     public bool IsVirtualCard { get; set; }
+    public FrontDeskVirtualCardDto? VirtualCard { get; set; }
     public bool ShowAutoPay { get; set; }
     public bool ShowChannexChat { get; set; }
     public IReadOnlyList<FrontDeskPaymentLogDto> Payments { get; set; } = Array.Empty<FrontDeskPaymentLogDto>();
@@ -259,6 +279,8 @@ public sealed class FrontDeskNoteRequest
 public sealed class FrontDeskRoomCleanRequest
 {
     [Required, StringLength(50)] public string RoomNo { get; set; } = string.Empty;
+    // Maintenance requires a separate explicit confirmation; a normal clean cannot clear it.
+    public bool ResolveMaintenance { get; set; }
 }
 
 public class FrontDeskRoomBlockRequest

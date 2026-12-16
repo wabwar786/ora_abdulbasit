@@ -241,9 +241,37 @@
     function syncDerivedMode() {
         const derive = $('chkDerive')?.checked === true;
         const derivedPanel = $('derivedPanel');
-        const manualPanel = $('manualRatesPanel');
         if (derivedPanel) derivedPanel.hidden = !derive;
-        if (manualPanel) manualPanel.hidden = derive;
+        page.querySelectorAll('[data-manual-rate-col]').forEach(el => { el.hidden = derive; });
+        syncCategoryLinks();
+    }
+
+    function editableRoomLinks() {
+        return [...page.querySelectorAll('[data-rate-room] [data-room-linked]:not(:disabled)')];
+    }
+
+    function syncSelectAllRoomLinks() {
+        const selectAll = page.querySelector('[data-select-all-room-links]');
+        if (!selectAll) return;
+
+        const links = editableRoomLinks();
+        const selected = links.filter(link => link.checked).length;
+        selectAll.disabled = links.length === 0;
+        selectAll.checked = links.length > 0 && selected === links.length;
+        selectAll.indeterminate = selected > 0 && selected < links.length;
+    }
+
+    function syncCategoryLinks() {
+        const derive = $('chkDerive')?.checked === true;
+        page.querySelectorAll('[data-rate-room]').forEach(row => {
+            const linked = row.querySelector('[data-room-linked]')?.checked === true;
+            const adjustment = row.querySelector('[data-room-adjustment]');
+            const status = row.querySelector('[data-link-status]');
+            if (adjustment) adjustment.disabled = !linked || derive;
+            if (status) status.textContent = linked ? 'Linked' : 'Not linked';
+            row.classList.toggle('rp-category-unlinked', !linked);
+        });
+        syncSelectAllRoomLinks();
     }
 
     function syncAll() {
@@ -257,6 +285,7 @@
             categoryId: row.dataset.categoryId || '',
             roomType: row.dataset.roomType || '',
             perRoom: Number(row.querySelector('[data-room-adjustment]')?.value || 0),
+            linked: row.querySelector('[data-room-linked]')?.checked === true,
             active: String(row.querySelector('[data-room-active]')?.value || 'true').toLowerCase() !== 'false'
         }));
     }
@@ -377,6 +406,16 @@
             return;
         }
 
+        const rooms = collectRooms();
+        if (!rooms.some(room => room.linked)) {
+            showMessage('ratesSaveMessage', 'Select at least one room category.', 'error');
+            return;
+        }
+        const removing = [...page.querySelectorAll('[data-rate-room][data-was-linked="true"]')]
+            .filter(row => !row.querySelector('[data-room-linked]')?.checked);
+        if (removing.length && !window.confirm('Unlink ' + removing.map(row => row.dataset.roomType).join(', ') +
+            '? Current and future rates and restrictions for these local category links will be removed. Existing reservations and historical rates will not be changed.')) return;
+
         try {
             setActionBusy(button, true, 'Saving...');
             const result = await postJson(page.dataset.saveRatesUrl, {
@@ -386,7 +425,7 @@
                 operator: String($('ddlOperator')?.value || 'Plus'),
                 deriveAmount: numberValue('txtDeriveAmount', 0),
                 deriveType: String($('ddlDeriveType')?.value || 'Value'),
-                rooms: collectRooms()
+                rooms
             });
 
             const kind = result.ok ? (result.warning ? 'warning' : 'success') : 'error';
@@ -394,6 +433,10 @@
             showToast(result.message, kind);
 
             if (result.ok) {
+                const savedLinks = new Map(rooms.map(room => [room.categoryId, room.linked]));
+                page.querySelectorAll('[data-rate-room]').forEach(row => {
+                    row.dataset.wasLinked = String(savedLinks.get(row.dataset.categoryId) === true);
+                });
                 // No navigation and no full-page refresh. The current editor stays in place.
                 // Refresh metadata silently so "Derived from" and server-calculated values
                 // remain correct without interrupting the user.
@@ -471,6 +514,11 @@
         if (target.id === 'chkinstpay') syncAutoCharge('instant');
         if (target.id === 'ddlChargeLeadHours') syncAutoCharge('schedule');
         if (target.id === 'chkDerive') syncDerivedMode();
+        if (target.matches('[data-select-all-room-links]')) {
+            editableRoomLinks().forEach(link => { link.checked = target.checked; });
+            syncCategoryLinks();
+        }
+        if (target.matches('[data-room-linked]')) syncCategoryLinks();
     });
 
     page.addEventListener('click', async event => {

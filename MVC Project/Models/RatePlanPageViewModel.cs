@@ -69,6 +69,9 @@ public sealed class RatePlanRoomRateModel
     public string RoomType { get; set; } = string.Empty;
     public decimal PerRoom { get; set; }
     public bool Active { get; set; } = true;
+    // Separate membership from stop-sell. Null means an outdated client omitted selection.
+    public bool? Linked { get; set; }
+    public bool ChannelMapped { get; set; }
 }
 
 public sealed class SaveBaseRateRequest

@@ -1447,3 +1447,81 @@ body.fdc-move-drop-pending .fdc-drag-focus-backdrop{
 #fdcOverlay.fdc-professional-mode:has(.fdc-email-composer) .fdc-modal-body{flex:1 1 auto;min-height:0;overflow-y:auto}
 #fdcConfirmationFrame{height:min(50vh,600px);min-height:240px}
 #fdcConfirmationRetry{margin-bottom:8px}
+
+/* Hotel-today physical room statuses (reservation bar colours are unchanged). */
+.fdc-room-label[data-current-room-status],
+.fdc-room-status-pill[data-current-room-status] {
+  background:var(--fdc-status-bg,#edf0f4);
+  color:var(--fdc-status-fg,#475569);
+}
+#fdcCalendar .fdc-room-label[data-current-room-status]:hover,
+#fdcCalendar .fdc-room-label[data-current-room-status]:focus-visible {
+  background:var(--fdc-status-hover,#e2e8f0);
+}
+.fdc-room-label[data-current-room-status]:focus-visible{outline:2px solid #2563eb;outline-offset:-3px}
+.fdc-room-label[data-current-room-status].council-assigned{
+  /* Preserve assigned-room indication alongside the new live status fill. */
+  box-shadow:inset 4px 0 #d3a224;
+}
+[data-current-room-status="occupied"]{--fdc-status-bg:#cbdff8;--fdc-status-fg:#174477;--fdc-status-hover:#b7d2f3}
+[data-current-room-status="vacant-clean"]{--fdc-status-bg:#cde9d8;--fdc-status-fg:#18573b;--fdc-status-hover:#bce0c9}
+[data-current-room-status="vacant-dirty"]{--fdc-status-bg:#000000;--fdc-status-fg:#ffffff;--fdc-status-hover:#252525}
+[data-current-room-status="blocked"]{--fdc-status-bg:#f7c9cd;--fdc-status-fg:#8c2028;--fdc-status-hover:#f4b7bd}
+[data-current-room-status="need-maintenance"]{--fdc-status-bg:#e6dafa;--fdc-status-fg:#633294;--fdc-status-hover:#dbc8f6}
+.fdc-room-label[data-current-room-status] b{color:inherit}
+.fdc-room-swatch.occupied{background:#cbdff8}
+.fdc-room-swatch.vacant-clean{background:#cde9d8}
+.fdc-legend-pop i.fdc-room-swatch.vacant-dirty{background:#000000;border:1px solid #ffffff80}
+.fdc-legend-pop i.fdc-room-swatch.blocked{background:#f7c9cd}
+.fdc-room-swatch.need-maintenance{background:#e6dafa}
+.fdc-legend-pop .fdc-room-legend-title{margin-top:9px;padding-top:8px;border-top:1px solid #39516a}
+.fdc-legend-pop{max-height:calc(100vh - 115px);overflow-y:auto}
+.fdc-dirty-tag{background:#000000;color:#ffffff}
+.fdc-dirty-tag.fdc-maintenance-tag{background:#633294}
+.fdc-room-status-detail{display:grid;gap:12px}
+.fdc-room-status-line{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+.fdc-room-status-pill{display:inline-flex;padding:6px 11px;border-radius:6px;font-size:12px;font-weight:800;white-space:nowrap}
+.fdc-room-status-note{padding:12px;background:#f6f7fa;border:1px solid #e1e5eb;border-radius:8px;color:#1e293b;font-size:12px;line-height:1.5}
+.fdc-room-status-note b{display:block;margin-bottom:5px}
+.fdc-room-status-note div,.fdc-status-tip-note{white-space:pre-wrap;overflow-wrap:anywhere}
+.fdc-status-tip-note{max-height:160px;overflow:hidden}
+.fdc-room-status-detail p{margin:0;color:#52647b;font-size:12px;line-height:1.45}
+.fdc-view-maintenance small{white-space:normal;overflow-wrap:anywhere}
+
+/* Current room occupancy vs reservations, independent of housekeeping. */
+[data-current-room-status="occupied"]{--fdc-status-bg:#cde9d8;--fdc-status-fg:#18573b;--fdc-status-hover:#bce0c9}
+[data-current-room-status="reserved"]{--fdc-status-bg:#cbdff8;--fdc-status-fg:#174477;--fdc-status-hover:#b7d2f3}
+[data-current-room-status="vacant-clean"]{--fdc-status-bg:#fff;--fdc-status-fg:#182b41;--fdc-status-hover:#f1f5f9}
+.fdc-room-swatch.occupied{background:#cde9d8}
+.fdc-room-swatch.reserved{background:#cbdff8}
+.fdc-legend-pop i.fdc-room-swatch.vacant-clean{background:#fff;border:1px solid #b9c7d5}
+.fdc-room-status-pill[data-current-room-status="vacant-clean"]{border:1px solid #d9e1eb}
+.fdc-vcc-panel h4{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.fdc-vcc-icon{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;border-radius:7px;background:#e6eef8;color:#22476e;font-size:17px}
+.fdc-vcc-available{margin-left:auto;background:#e1f6e9;color:#17633e;border:1px solid #bce7ca;border-radius:20px;padding:4px 8px;font-size:10px;font-weight:700}
+.fdc-vcc-card{background:linear-gradient(132deg,#132c46,#24557c);border:1px solid #305e85;color:#fff;border-radius:12px;padding:16px;box-shadow:0 4px 12px #132c4622}
+.fdc-vcc-card-top,.fdc-vcc-card-bottom{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.fdc-vcc-card-top span,.fdc-vcc-card-bottom span{display:block;color:#c9deee;font-size:10px;font-weight:700;letter-spacing:.06em}
+.fdc-vcc-card-top strong{font-size:13px;text-transform:uppercase}
+.fdc-vcc-number{font-size:17px;font-weight:700;letter-spacing:.07em;margin:22px 0 18px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.fdc-vcc-card-bottom strong{display:block;font-size:12px;margin-top:5px;overflow-wrap:anywhere}
+.fdc-vcc-card-bottom>div:last-child{text-align:right;flex-shrink:0}
+.fdc-vcc-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;font-size:11px;color:#41627a}
+.fdc-vcc-meta>span:last-child{margin-left:auto;color:#6b7a8d}
+.fdc-vcc-dot{display:inline-block;background:#27945e;width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.fdc-vcc-unavailable{display:flex;align-items:center;gap:8px;border:1px dashed #d6dfe8;border-radius:8px;padding:12px;background:#f8fafc;font-size:12px;color:#64748b;font-weight:600}
+.fdc-vcc-unavailable .fdc-vcc-dot{background:#94a3b8}
+.fdc-vcc-tip{border:1px solid #57718b;border-radius:7px;padding:8px;margin-top:8px;background:#233c54;color:#fff}
+.fdc-vcc-tip-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:3px}
+.fdc-vcc-tip-head span{color:#9de4b8;font-size:10px}
+.fdc-vcc-tip-number{display:block;font-size:12px;letter-spacing:.03em}
+.fdc-vcc-tip.fdc-vcc-empty{background:#25374b;color:#d9e2ed}
+
+
+
+/* Subtle continuous blue divider along the sticky room-number column. */
+#fdcCalendar .fdc-rooms-head,
+#fdcCalendar .fdc-category-label,
+#fdcCalendar .fdc-room-label{
+  border-right:1px solid #b3c7df;
+}

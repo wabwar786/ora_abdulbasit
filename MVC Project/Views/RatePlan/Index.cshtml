@@ -1,4 +1,4 @@
-﻿@model Orapmshms.Models.RatePlanPageViewModel
+@model Orapmshms.Models.RatePlanPageViewModel
 @using System.Globalization
 @{
     ViewData["Title"] = "Rate Plans";
@@ -514,13 +514,26 @@
                             </div>
                         </div>
 
-                        <div id="manualRatesPanel" hidden="@(editor.Derive)">
+                        <div id="manualRatesPanel">
+                            <div class="rp-info-note">
+                                <i class="fa-solid fa-circle-info"></i>
+                                <span>Select the room categories linked to this rate plan. Unchecked categories will not offer this rate plan.</span>
+                            </div>
                             <div class="rp-rate-table-wrap">
                                 <table class="rp-rate-table">
                                     <thead>
                                         <tr>
-                                            <th>Room Type</th>
-                                            <th class="rp-number-col">Per Room Adjustment</th>
+                                            <th class="rp-link-col" scope="col">
+                                                <label class="rp-category-select-all">
+                                                    <input type="checkbox" class="rp-category-link" data-select-all-room-links
+                                                           aria-label="Select all room categories"
+                                                           checked="@(editor.Rooms.Count > 0 && editor.Rooms.All(room => room.Linked == true))"
+                                                           disabled="@(editor.Rooms.Count == 0)" />
+                                                    <span>Select all</span>
+                                                </label>
+                                            </th>
+                                            <th>Room Category</th>
+                                            <th class="rp-number-col" data-manual-rate-col hidden="@(editor.Derive)">Per Room Adjustment</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -528,7 +541,7 @@
 
                                         {
                                             <tr>
-                                                <td colspan="2">
+                                                <td colspan="3">
                                                     <div class="rp-empty-state">
                                                         <i class="fa-regular fa-folder-open"></i>
                                                         <span>No Room Rent categories are available.</span>
@@ -546,23 +559,34 @@
                                             {
                                                 <tr data-rate-room
                                                     data-category-id="@room.CategoryId"
-                                                    data-room-type="@room.RoomType">
+                                                    data-room-type="@room.RoomType"
+                                                    data-was-linked="@(room.Linked == true ? "true" : "false")">
+                                                    <td class="rp-link-col">
+                                                        <input type="checkbox" class="rp-category-link" data-room-linked
+                                                               aria-label="Link @room.RoomType to this rate plan"
+                                                               checked="@(room.Linked == true)" />
+                                                    </td>
                                                     <td>
                                                         <div class="rp-room-cell">
                                                             <span class="rp-room-icon"><i class="fa-solid fa-bed"></i></span>
                                                             <div>
                                                                 <strong>@room.RoomType</strong>
-                                                                <small>Base rate + adjustment</small>
+                                                                <small data-link-status>@(room.Linked == true ? "Linked" : "Not linked")</small>
+                                                                @if (room.ChannelMapped)
+                                                                {
+                                                                    <small>Channex mapped</small>
+                                                                }
                                                             </div>
                                                         </div>
                                                     </td>
-                                                    <td class="rp-number-col">
+                                                    <td class="rp-number-col" data-manual-rate-col hidden="@(editor.Derive)">
                                                         <div class="rp-adjustment-input">
                                                             <span>@currency</span>
                                                             <input type="number"
                                                                    step="0.01"
                                                                    class="rp-input"
                                                                    data-room-adjustment
+                                                                   disabled="@(room.Linked != true || editor.Derive)"
                                                                    value="@room.PerRoom.ToString("0.##", CultureInfo.InvariantCulture)" />
                                                         </div>
                                                         <input type="hidden"

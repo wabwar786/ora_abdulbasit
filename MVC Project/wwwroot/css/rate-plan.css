@@ -2201,3 +2201,13 @@
             min-width: 140px;
         }
 }
+
+/* Category membership is independent of stop-sell. */
+.rp-rate-table .rp-link-col { width: 100px; text-align: center; }
+.rp-category-select-all { display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; cursor: pointer; }
+.rp-category-select-all .rp-category-link { margin: 0; flex: 0 0 16px; }
+.rp-category-select-all .rp-category-link:disabled { cursor: not-allowed; }
+.rp-category-link { width: 16px; height: 16px; accent-color: #173b58; cursor: pointer; vertical-align: middle; }
+.rp-category-unlinked .rp-room-icon { opacity: .55; }
+.rp-category-unlinked .rp-adjustment-input { opacity: .5; }
+.rp-rate-table [hidden] { display: none !important; }

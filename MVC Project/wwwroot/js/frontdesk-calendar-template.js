@@ -246,6 +246,7 @@
     if (state.request) state.request.abort();
     state.request = new AbortController();
     state.loading = true;
+    closeTip();
     const oldLeft=scroll.scrollLeft, oldTop=scroll.scrollTop;
     calendar.style.setProperty('--view-days', state.days);
     calendar.innerHTML='<div class="fdc-loading"><span></span><b>Loading calendar…</b></div>';
@@ -253,7 +254,7 @@
       const url = new URL(cfg.dataUrl, location.origin);
       url.searchParams.set('start', iso(start));
       url.searchParams.set('days', state.days);
-      const json = await api(url.toString(), {signal:state.request.signal});
+      const json = await api(url.toString(), {signal:state.request.signal,cache:'no-store'});
       state.payload = json.data;
       const fresh=state.payload?.permissions;
       if(fresh){
@@ -335,8 +336,40 @@
     updateRangeButton();
   }
 
+  const ROOM_STATUS_KEYS=Object.freeze({
+    'Occupied':'occupied', 'Reserved':'reserved', 'Vacant':'vacant-clean', 'Vacant Dirty':'vacant-dirty',
+    'Blocked':'blocked', 'Unknown':'unknown'
+  });
+  function currentRoomStatus(room){
+    // Live property-local status is supplied by the server, independent of the visible dates.
+    // Never infer it from the housekeeping condition or an obsolete status value.
+    return Object.prototype.hasOwnProperty.call(ROOM_STATUS_KEYS,room?.roomStatus)?room.roomStatus:'Unknown';
+  }
+  function roomIsDirty(room,status=currentRoomStatus(room)){
+    return status==='Vacant Dirty'||(status==='Reserved'&&room?.housekeepingStatus==='Vacant Dirty');
+  }
+  function roomLabelColorKey(room,status=currentRoomStatus(room)){
+    // Dirty takes priority over the reserved colour, not over the underlying booking status.
+    return roomIsDirty(room,status)?ROOM_STATUS_KEYS['Vacant Dirty']:ROOM_STATUS_KEYS[status];
+  }
+  function roomCanMarkClean(room,status=currentRoomStatus(room)){
+    return roomIsDirty(room,status)&&calendarAllows('clean')&&!/^need maintenance/i.test(String(room?.roomStatusNote||'').trim());
+  }
+  function roomCurrentStayText(room,status){
+    if(!['Occupied','Reserved'].includes(status)||!room?.currentStayArrival||!room?.currentStayDeparture)return '';
+    return fmt(room.currentStayArrival,true)+' – '+fmt(room.currentStayDeparture,true);
+  }
+  function roomStatusFromElement(element){
+    const row=element?.closest('.fdc-room-row');
+    if(!row || row.classList.contains('unassigned-row'))return null;
+    return (state.payload?.rooms||[]).find(room=>
+      String(room.roomNo).toUpperCase()===String(row.dataset.room).toUpperCase() &&
+      String(room.categoryId)===String(row.dataset.category))||null;
+  }
   function roomRow(room, cat, dates, unassigned, slimCount=0) {
-    const dirty=normalizeStatus(room.condition).includes('dirty');
+    const status=currentRoomStatus(room);
+    const statusKey=roomLabelColorKey(room,status);
+    const dirty=!unassigned&&roomIsDirty(room,status);
     const councilAssigned=!unassigned && (room.isAssignedToCouncil===true || String(room.isAssignedToCouncil).toLowerCase()==='true');
     const councilStart=dateOnly(room.councilAssignmentStartDate);
     const councilEnd=dateOnly(room.councilAssignmentEndDate);
@@ -352,11 +385,11 @@
     };
     const councilVisible=councilAssigned && dates.some(isCouncilDate);
     let html=`<div class="fdc-room-row ${unassigned?'unassigned-row':''}" style="--slim-count:${Math.max(0,slimCount)}" data-room="${esc(room.roomNo)}" data-category="${esc(room.categoryId)}" data-category-name="${esc(room.categoryName||cat.name)}">`;
-    html += `<div class="fdc-room-label ${dirty?'dirty':''} ${unassigned?'unassigned':''} ${councilVisible?'council-assigned':''}" data-room-label${state.roomView==='number'?` title="${esc(room.categoryName||cat.name)}"`:''}><b>${unassigned?'Unassigned':esc(room.roomNo)}</b></div>`;
+    html += `<div class="fdc-room-label ${unassigned?'unassigned':''} ${councilVisible?'council-assigned':''}" data-room-label${!unassigned?` data-current-room-status="${statusKey}" role="button" tabindex="0" aria-label="${esc('Room '+room.roomNo+' · '+status+(dirty&&status==='Reserved'?' · Dirty':'')+' · '+(room.categoryName||cat.name)+' · View current status')}"`:''}><b>${unassigned?'Unassigned':esc(room.roomNo)}</b></div>`;
     dates.forEach((d,i)=>{
-      const dirtyToday=dirty && (!room.dirtyDate || sameDate(d,room.dirtyDate));
       const councilCell=isCouncilDate(d);
-      html += `<div class="fdc-cell ${isWeekend(d)?'weekend':''} ${dirtyToday?'has-dirty':''} ${councilCell?'council-assigned':''}" data-day="${i}" data-date="${iso(d)}" data-room="${esc(room.roomNo)}" data-category="${esc(room.categoryId)}" data-category-name="${esc(room.categoryName||cat.name)}">${dirtyToday?'<span class="fdc-dirty-tag">Dirty</span>':''}</div>`;
+      const dirtyToday=dirty&&sameDate(d,state.hotelToday);
+      html += `<div class="fdc-cell ${isWeekend(d)?'weekend':''} ${councilCell?'council-assigned':''} ${dirtyToday?'has-dirty':''}" data-day="${i}" data-date="${iso(d)}" data-room="${esc(room.roomNo)}" data-category="${esc(room.categoryId)}" data-category-name="${esc(room.categoryName||cat.name)}">${dirtyToday&&status==='Vacant Dirty'?'<span class="fdc-dirty-tag">Dirty</span>':''}</div>`;
     });
     return html+'</div>';
   }
@@ -470,7 +503,7 @@
     delete context.dataset.booking;
   }
   function closeTip(){ tip.classList.remove('open'); }
-  const modalModeClasses=['fdc-cancel-mode','fdc-category-rate-mode','fdc-professional-mode','fdc-room-action-mode','fdc-block-form-mode','fdc-block-details-mode','fdc-resize-mode','fdc-extend-mode','fdc-assign-mode','fdc-occupancy-mode','fdc-move-date-mode'];
+  const modalModeClasses=['fdc-room-status-mode','fdc-cancel-mode','fdc-category-rate-mode','fdc-professional-mode','fdc-room-action-mode','fdc-block-form-mode','fdc-block-details-mode','fdc-resize-mode','fdc-extend-mode','fdc-assign-mode','fdc-occupancy-mode','fdc-move-date-mode'];
   function openModal(title, body, foot='', mode='') {
     overlay.classList.remove(...modalModeClasses);
     String(mode||'').split(/\s+/).filter(Boolean).forEach(x=>overlay.classList.add(x));
@@ -489,6 +522,32 @@
   }
   function closeDrawer(){ drawer.classList.remove('open'); drawer.setAttribute('aria-hidden','true'); if(drawerPay)drawerPay.innerHTML=''; drawerFoot.innerHTML=''; state.currentDetails=null; }
 
+  function openRoomStatusDetails(room){
+    if(!room)return;
+    closeTip();
+    const status=currentRoomStatus(room);
+    const note=String(room.roomStatusNote||'').trim();
+    const stay=roomCurrentStayText(room,status);
+    const dirty=roomIsDirty(room,status);
+    const canClean=roomCanMarkClean(room,status);
+    const body=`<div class="fdc-pro-summary compact">
+      <div class="fdc-pro-summary-icon">⌂</div>
+      <div><span>Live room status · ${esc(fmt(state.hotelToday,true))}</span><b>Room ${esc(room.roomNo)}</b><small>${esc(room.categoryName||'')}</small></div>
+    </div><div class="fdc-room-status-detail">
+      <div class="fdc-room-status-line"><span>Status</span><b class="fdc-room-status-pill" data-current-room-status="${ROOM_STATUS_KEYS[status]}">${esc(status)}</b></div>
+      ${stay?`<div class="fdc-room-status-line"><span>Stay dates</span><b>${esc(stay)}</b></div>`:''}
+      ${status==='Blocked'?`<div class="fdc-room-status-note"><b>Block reason</b><div>${esc(note||'No description recorded.')}</div></div>`:''}
+      ${dirty&&status==='Reserved'?'<div class="fdc-room-status-line"><span>Room condition</span><b class="fdc-room-status-pill" data-current-room-status="vacant-dirty">Dirty</b></div>':''}
+      ${dirty&&note?`<div class="fdc-room-status-note"><b>Housekeeping description</b><div>${esc(note)}</div></div>`:''}
+      ${dirty&&!note?'<p>Room requires cleaning before use.</p>':''}
+      ${status==='Unknown'?'<p>Live status could not be determined. Refresh the calendar.</p>':''}
+    </div>`;
+    const foot='<button type="button" class="fdc-btn fdc-btn-secondary" data-close-modal>Close</button>'+
+      (canClean?'<button type="button" class="fdc-btn success" id="fdcActivateDirtyRoom">Mark Clean</button>':'');
+    openModal('Room Status',body,foot,'fdc-professional-mode fdc-room-status-mode');
+    $('fdcActivateDirtyRoom')?.addEventListener('click',e=>markClean(room.roomNo,e.currentTarget));
+  }
+
   function openRoomAction(cell){
     const date=cell.dataset.date, room=cell.dataset.room, cid=cell.dataset.category, cname=cell.dataset.categoryName;
     const isUnassigned=String(room).toUpperCase()==='UNASSIGNED';
@@ -500,7 +559,6 @@
       <button type="button" class="fdc-action-card fdc-room-action-reserve" data-action="new-reservation"><span class="fdc-action-card-icon">＋</span><span><b>New Reservation</b><small>Create a booking for this room and date.</small></span></button>
       <button type="button" class="fdc-action-card fdc-room-action-checkin" data-action="checkin"><span class="fdc-action-card-icon">→</span><span><b>Check-In</b><small>Open the check-in workspace.</small></span></button>
       ${!isUnassigned?'<button type="button" class="fdc-action-card fdc-room-action-block" data-action="block"><span class="fdc-action-card-icon">▣</span><span><b>Block Room</b><small>Block this room for a selected date range.</small></span></button>':''}
-      ${cell.classList.contains('has-dirty')?'<button type="button" class="fdc-action-card" data-action="clean"><span class="fdc-action-card-icon">✓</span><span><b>Mark Clean</b><small>Set this room back to available.</small></span></button>':''}
     </div>`;
     openModal('Room Action',body,'<button type="button" class="fdc-btn fdc-btn-secondary" data-close-modal>Close</button>','fdc-professional-mode fdc-room-action-mode');
     modalBody.querySelectorAll('[data-action]').forEach(el=>{if(!calendarAllows(el.dataset.action)) el.remove();});
@@ -510,7 +568,6 @@
     });
     modalBody.querySelector('[data-action="checkin"]')?.addEventListener('click',e=>{setButtonBusy(e.currentTarget,true,'Opening…');location.href=cfg.checkinUrl;});
     modalBody.querySelector('[data-action="block"]')?.addEventListener('click',()=>openBlockForm({roomNo:room,categoryId:cid,categoryName:cname,startDate:date,endDate:date}));
-    modalBody.querySelector('[data-action="clean"]')?.addEventListener('click',e=>markClean(room,e.currentTarget));
   }
 
   function openBlockForm(x, existing=null){
@@ -542,8 +599,9 @@
     };
   }
 
-  async function markClean(roomNo,button=null){
-    try{ await mutate(cfg.cleanUrl,{roomNo},'Updating room…',button); closeModal(); await loadCalendar(state.start,true); }catch{}
+  async function markClean(roomNo,button=null,resolveMaintenance=false){
+    if(!calendarAllows('clean'))return showToast('Calendar permission is required.',true);
+    try{ await mutate(cfg.cleanUrl,{roomNo,resolveMaintenance},'Updating room…',button); closeModal(); await loadCalendar(state.start,true); }catch{}
   }
 
 
@@ -617,6 +675,25 @@
     }
   }
 
+  // Render only the deliberately restricted display DTO, never raw card data.
+  function virtualCardHtml(card,compact=false){
+    if(!card) return '';
+    if(card.lookupFailed===true) return compact
+      ? '<div class="fdc-vcc-tip fdc-vcc-empty">Unable to load VC details</div>'
+      : '<section class="fdc-panel fdc-vcc-panel"><h4>Virtual credit card</h4><div class="fdc-vcc-unavailable">Unable to load VC details. Refresh and try again.</div></section>';
+    if(card.available!==true) return compact
+      ? '<div class="fdc-vcc-tip fdc-vcc-empty"><span>Virtual card:</span> <strong>VC not available</strong></div>'
+      : '<section class="fdc-panel fdc-vcc-panel"><h4><span class="fdc-vcc-icon" aria-hidden="true">▤</span> Virtual credit card</h4><div class="fdc-vcc-unavailable"><span class="fdc-vcc-dot"></span> VC not available</div></section>';
+    const last4=/^[0-9]{4}$/.test(String(card.last4||''))?String(card.last4):'';
+    const brand=esc(card.brand||'Virtual card');
+    const expiry=esc(card.expiry||'Not available');
+    const holder=card.holder?esc(card.holder):'';
+    const number=last4?'•••• •••• •••• '+last4:'Card number not available';
+    const method=card.hasSavedPaymentMethod===true?'Saved payment method':'Card details on file';
+    if(compact) return `<div class="fdc-vcc-tip"><div class="fdc-vcc-tip-head"><strong>Virtual credit card</strong><span>Available</span></div><strong class="fdc-vcc-tip-number">${brand} · ${number}</strong><div>Expiry: ${expiry}</div>${holder?`<div>Holder: ${holder}</div>`:''}</div>`;
+    return `<section class="fdc-panel fdc-vcc-panel"><h4><span class="fdc-vcc-icon" aria-hidden="true">▤</span> Virtual credit card <span class="fdc-vcc-available">Available</span></h4><div class="fdc-vcc-card"><div class="fdc-vcc-card-top"><span>VIRTUAL CARD</span><strong>${brand}</strong></div><div class="fdc-vcc-number">${number}</div><div class="fdc-vcc-card-bottom"><div><span>CARDHOLDER</span><strong>${holder||'Not available'}</strong></div><div><span>EXPIRY</span><strong>${expiry}</strong></div></div></div><div class="fdc-vcc-meta"><span class="fdc-vcc-dot"></span>${method}<span>Masked for security</span></div></section>`;
+  }
+
   function detailsHtml(d,holds=[]){
     const s=normalizeStatus(d.status);
     const checked=isCheckedInStatus(s);
@@ -674,6 +751,7 @@
         ${balance>0.005?`<div class="fdc-payment-due-note">${money(balance)} remains to be collected.</div>`:'<div class="fdc-payment-settled-note">Payment received in full.</div>'}
         ${logs||cfg.canAddPastPayment==='1'?`<div class="fdc-payment-log"><div class="fdc-payment-history-head"><strong>Payment history</strong>${cfg.canAddPastPayment==='1' && balance>0.005?`<button type="button" class="fdc-payment-past" data-drawer-action="past-payment">+ Past Payment</button>`:''}</div>${logs||'<small>No payments recorded.</small>'}</div>`:''}
       </div>
+      ${virtualCardHtml(d.virtualCard)}
       ${holdPanel}
       ${d.frontDeskNotes?`<div class="fdc-panel"><h4>Notebook</h4><p class="fdc-drawer-notes">${esc(d.frontDeskNotes)}</p></div>`:''}
       ${d.notes?`<div class="fdc-panel"><h4>Notes</h4><p class="fdc-drawer-notes">${esc(d.notes)}</p></div>`:''}`;
@@ -1598,7 +1676,7 @@ ${tag}`:tag;
 
   function openCellContext(cell,x,y){
     closeContext(true);state.selectedCell?.classList.remove('selected');state.selectedCell=cell;cell.classList.add('selected');
-    const room=cell.dataset.room, dirty=cell.classList.contains('has-dirty');
+    const room=cell.dataset.room, dirty=cell.classList.contains('has-dirty')&&roomCanMarkClean(roomStatusFromElement(cell));
     context.innerHTML=`<button data-ctx="reserve">New Reservation</button>${String(room).toUpperCase()!=='UNASSIGNED'?'<button data-ctx="block">Block Room</button>':''}${dirty?'<button data-ctx="clean">Mark Clean</button>':''}`;
     context.querySelectorAll('[data-ctx]').forEach(el=>{if(!calendarAllows(el.dataset.ctx)) el.remove();});
     context.style.left=`${Math.min(x,innerWidth-225)}px`;context.style.top=`${Math.min(y,innerHeight-150)}px`;context.classList.add('open');
@@ -2705,6 +2783,27 @@ ${tag}`:tag;
     openResizeConfirm(r.item,a,oldD,d,delta);
   }
 
+  function positionCalendarTip(e){
+    const bounds=tip.getBoundingClientRect();
+    tip.style.left=`${Math.max(12,Math.min(e.clientX+14,innerWidth-bounds.width-12))}px`;
+    tip.style.top=`${Math.max(12,Math.min(e.clientY+14,innerHeight-bounds.height-12))}px`;
+  }
+  function showRoomStatusTip(room,e){
+    if(!room||state.drag||state.resize||page.classList.contains('is-dragging')||overlay.classList.contains('open'))return;
+    const status=currentRoomStatus(room);
+    const note=String(room.roomStatusNote||'').trim();
+    const stay=roomCurrentStayText(room,status);
+    tip.innerHTML=`<b>Room ${esc(room.roomNo)} · ${esc(room.categoryName||'')}</b>
+      <div><span>Hotel date:</span> ${esc(fmt(state.hotelToday,true))}</div>
+      <div><span>Live status:</span> <strong>${esc(status)}</strong></div>
+      ${stay?`<div><span>Stay:</span> ${esc(stay)}</div>`:''}
+      ${roomIsDirty(room,status)&&status==='Reserved'?'<div><span>Room condition:</span> Dirty</div>':''}
+      ${roomIsDirty(room,status)&&note?`<div class="fdc-status-tip-note"><span>Housekeeping description:</span> ${esc(note)}</div>`:''}
+      ${status==='Blocked'?`<div class="fdc-status-tip-note"><span>Reason:</span> ${esc(note||'No description recorded.')}</div>`:''}`;
+    tip.classList.add('open');
+    positionCalendarTip(e);
+  }
+
   function showBookingTip(bar,e){
     if(state.drag||state.resize||page.classList.contains('is-dragging')) return;
     const b=bookingFrom(bar);if(!b)return;
@@ -2720,7 +2819,8 @@ ${tag}`:tag;
       <div><span>Source:</span> ${esc(b.source||'—')}</div>
       <div><span>Payment:</span> ${esc(b.paymentStatus||'—')}${Number(b.balance||0)>0?` · ${money(b.balance)} due`:''}</div>
       <div><span>Occupancy:</span> ${Math.max(0,Number(b.adults)||0)} Adults · ${Math.max(0,Number(b.children)||0)} Children · ${Math.max(0,Number(b.infants)||0)} Infants</div>
-      <div><span>FDO Notes:</span> <span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(String(b.frontDeskNotes||'').trim()||'—')}</span></div>`;
+      <div><span>FDO Notes:</span> <span style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(String(b.frontDeskNotes||'').trim()||'—')}</span></div>
+      ${virtualCardHtml(b.virtualCard,true)}`;
     tip.classList.add('open');
     const tipBounds=tip.getBoundingClientRect();
     const x=Math.max(12,Math.min(e.clientX+14,innerWidth-tipBounds.width-12));
@@ -2773,12 +2873,21 @@ ${tag}`:tag;
 
   calendar.addEventListener('click',e=>{
     const collapse=e.target.closest('[data-collapse]');if(collapse){const id=collapse.dataset.collapse;state.collapsed.has(id)?state.collapsed.delete(id):state.collapsed.add(id);render();return;}
+    const label=e.target.closest('[data-room-label][data-current-room-status]');
+    if(label){openRoomStatusDetails(roomStatusFromElement(label));return;}
     const block=e.target.closest('.fdc-bar[data-block-id]');if(block){openBlockDetails(blockFrom(block));return;}
     const cell=e.target.closest('.fdc-cell');if(cell&&!e.target.closest('.fdc-bar')){state.selectedCell?.classList.remove('selected');state.selectedCell=cell;cell.classList.add('selected');}
   });
   calendar.addEventListener('dblclick',e=>{
+    const label=e.target.closest('[data-room-label][data-current-room-status]');
+    if(label){openRoomStatusDetails(roomStatusFromElement(label));return;}
     const bar=e.target.closest('.fdc-bar[data-booking]');if(bar){const booking=bookingFrom(bar);if(booking?.isMissingRoomRent)openAssignMissingRoomDialog(booking);else openDetails(booking);return;}
-    const cell=e.target.closest('.fdc-cell');if(cell&&!e.target.closest('.fdc-bar'))openRoomAction(cell);
+    const cell=e.target.closest('.fdc-cell');
+    if(cell&&!e.target.closest('.fdc-bar'))openRoomAction(cell);
+  });
+  calendar.addEventListener('keydown',e=>{
+    const label=e.target.closest('[data-room-label][data-current-room-status]');
+    if(label&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openRoomStatusDetails(roomStatusFromElement(label));}
   });
   calendar.addEventListener('contextmenu',e=>{
     const bookingBar=e.target.closest('.fdc-bar[data-booking]');
@@ -2796,9 +2905,17 @@ ${tag}`:tag;
       closeContext();
     }
   });
-  calendar.addEventListener('mouseover',e=>{const bar=e.target.closest('.fdc-bar[data-booking]');if(bar)showBookingTip(bar,e);});
-  calendar.addEventListener('mousemove',e=>{if(tip.classList.contains('open')){tip.style.left=`${Math.min(e.clientX+14,innerWidth-290)}px`;tip.style.top=`${Math.min(e.clientY+14,innerHeight-120)}px`;}});
-  calendar.addEventListener('mouseout',e=>{if(e.target.closest('.fdc-bar[data-booking]'))closeTip();});
+  calendar.addEventListener('mouseover',e=>{
+    const bar=e.target.closest('.fdc-bar[data-booking]');
+    if(bar){showBookingTip(bar,e);return;}
+    const roomSource=e.target.closest('[data-room-label][data-current-room-status]');
+    if(roomSource)showRoomStatusTip(roomStatusFromElement(roomSource),e);
+  });
+  calendar.addEventListener('mousemove',e=>{if(tip.classList.contains('open'))positionCalendarTip(e);});
+  calendar.addEventListener('mouseout',e=>{
+    const source=e.target.closest('.fdc-bar[data-booking], [data-room-label][data-current-room-status]');
+    if(source && !(e.relatedTarget instanceof Node && source.contains(e.relatedTarget)))closeTip();
+  });
   calendar.addEventListener('dragstart',e=>{const bar=e.target.closest('.fdc-bar[data-booking]');if(bar)dragStart(e,bar);});
   calendar.addEventListener('dragend',()=>{if(!state.dropPending)finishDragUi();});
   // Long reservation bars are absolutely positioned OVER their date cells. A forward
@@ -2906,7 +3023,7 @@ ${tag}`:tag;
     if(!e.target.closest('#fdcRangePicker')&&!e.target.closest('#fdcRange')) rangePicker.classList.remove('open');
   });
   window.addEventListener('scroll',closeContext,true);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(overlay.classList.contains('fdc-move-date-mode'))closeModal();closeContext();closeTip();}});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(overlay.classList.contains('fdc-move-date-mode')||overlay.classList.contains('fdc-room-status-mode'))closeModal();closeContext();closeTip();}});
 
   context.addEventListener('click',e=>{
     const bookingButton=e.target.closest('[data-booking-ctx]');

@@ -105,7 +105,8 @@ public sealed class FrontDeskCalendarService : IFrontDeskCalendarService
         days = Math.Clamp(days <= 0 ? 20 : days, 1, 60);
         start = start.Date;
         var end = start.AddDays(days - 1);
-        var hotelToday = _hotelClock.GetHotelToday(hotelId);
+        var hotelNow = _hotelClock.GetHotelNow(hotelId);
+        var hotelToday = hotelNow.Date;
         var isCouncil = role.Equals("Council", StringComparison.OrdinalIgnoreCase);
 
         var categories = new List<FrontDeskCategoryDto>();
@@ -148,6 +149,12 @@ SELECT
     ISNULL(r.room_category,'') AS room_category,
     ISNULL(CONVERT(varchar(100),cr.localcategoryid),'') AS localcategoryid,
     ISNULL(r.room_status,'') AS room_status,
+    ISNULL(CONVERT(nvarchar(4000),r.reason),N'') AS RoomReason,
+    CASE WHEN todayBlock.BlockID IS NOT NULL THEN CAST(1 AS bit) ELSE CAST(0 AS bit) END AS HasCurrentBlock,
+    ISNULL(todayBlock.BlockReason,N'') AS CurrentBlockReason,
+    ISNULL(liveStay.LiveStatus,'') AS LiveStatus,
+    liveStay.Arrival AS CurrentStayArrival,
+    liveStay.Departure AS CurrentStayDeparture,
     CASE WHEN ISNULL(ca.CouncilAssignmentCount,0) > 0 THEN 1 ELSE 0 END AS IsAssignedToCouncil,
     ca.CouncilAssignmentStartDate,
     ca.CouncilAssignmentEndDate
@@ -155,6 +162,51 @@ FROM dbo.RoomsTB r WITH (READPAST)
 LEFT JOIN dbo.create_room cr WITH (READPAST)
     ON cr.hotel_id=r.Hotel_id AND cr.description=r.room_category
    AND LTRIM(RTRIM(ISNULL(cr.category,'')))='Room Rent'
+OUTER APPLY
+(
+    -- Status is for the hotel's current day, not the first date of the visible range.
+    SELECT TOP (1) b.BlockID, CONVERT(nvarchar(4000),b.Reason) AS BlockReason
+    FROM dbo.RoomBlocksTB b WITH (READPAST)
+    WHERE b.HotelID=r.Hotel_id AND LTRIM(RTRIM(b.RoomNo))=LTRIM(RTRIM(r.room_no)) AND ISNULL(b.IsActive,0)=1
+      AND COALESCE(TRY_CONVERT(date,b.BlockStartDate,110),TRY_CONVERT(date,b.BlockStartDate,23),TRY_CONVERT(date,b.BlockStartDate))<=@hotelToday
+      AND COALESCE(TRY_CONVERT(date,b.BlockEndDate,110),TRY_CONVERT(date,b.BlockEndDate,23),TRY_CONVERT(date,b.BlockEndDate))>=@hotelToday
+    ORDER BY b.BlockID DESC
+) todayBlock
+OUTER APPLY
+(
+    -- Only room-level Room Rent stays that overlap the selected property's TODAY.
+    -- Past rows still marked check in must never make a vacant room look occupied.
+    SELECT TOP (1) CASE WHEN st.StatusKey IN ('check in','checked in','checkin') THEN 'Occupied'
+                        ELSE 'Reserved' END AS LiveStatus,
+           st.Arrival, st.Departure
+    FROM dbo.payments p
+    CROSS APPLY (SELECT
+        LOWER(LTRIM(RTRIM(ISNULL(p.res_status,'')))) AS StatusKey,
+        COALESCE(TRY_CONVERT(date,p.ArrivalDate,110),TRY_CONVERT(date,p.ArrivalDate,23),TRY_CONVERT(date,p.ArrivalDate,103),TRY_CONVERT(date,p.ArrivalDate)) AS Arrival,
+        COALESCE(TRY_CONVERT(date,p.DepartureDate,110),TRY_CONVERT(date,p.DepartureDate,23),TRY_CONVERT(date,p.DepartureDate,103),TRY_CONVERT(date,p.DepartureDate)) AS Departure
+    ) st
+    LEFT JOIN dbo.ProvisionalReservationDeadlines dl ON dl.hotel_id=p.hotel_id AND dl.reg_id=p.reg_id
+    OUTER APPLY (SELECT TOP(1) DATEADD(day,1,COALESCE(TRY_CONVERT(date,g.expirydate,110),TRY_CONVERT(date,g.expirydate,23),TRY_CONVERT(date,g.expirydate,103))) AS Deadline
+                 FROM dbo.GuestInformationLogTB g WHERE g.hotel_id=p.hotel_id AND g.reg_id=p.reg_id ORDER BY g.id DESC) gd
+    OUTER APPLY (SELECT TOP(1) DATEADD(day,1,COALESCE(TRY_CONVERT(date,n.expirydate,110),TRY_CONVERT(date,n.expirydate,23),TRY_CONVERT(date,n.expirydate,103))) AS Deadline
+                 FROM dbo.NewReservationsTB n WHERE n.hotel_id=p.hotel_id AND n.reg_id=p.reg_id ORDER BY n.id DESC) nd
+    WHERE p.hotel_id=r.Hotel_id AND LTRIM(RTRIM(p.room_no))=LTRIM(RTRIM(r.room_no))
+      AND LTRIM(RTRIM(ISNULL(p.descr,'')))='Room Rent'
+      AND (EXISTS (SELECT 1 FROM dbo.GuestInformationLogTB g WHERE g.hotel_id=p.hotel_id AND g.reg_id=p.reg_id)
+        OR EXISTS (SELECT 1 FROM dbo.NewReservationsTB n WHERE n.hotel_id=p.hotel_id AND n.reg_id=p.reg_id))
+      AND st.Arrival<=@hotelToday
+      AND st.Departure>=st.Arrival
+      AND (p.actual_checkout_date IS NULL OR TRY_CONVERT(date,p.actual_checkout_date)>@hotelToday)
+      AND (
+          -- Inclusive departure day for in-house guests who have not checked out.
+          (st.StatusKey IN ('check in','checked in','checkin')
+              AND st.Departure>=@hotelToday)
+          OR (st.StatusKey IN ('reservation','booked','confirmed','provisional','tentative')
+              AND st.Departure>@hotelToday
+              AND (st.StatusKey NOT IN ('provisional','tentative') OR COALESCE(dl.deadline_at,gd.Deadline,nd.Deadline) IS NULL OR COALESCE(dl.deadline_at,gd.Deadline,nd.Deadline)>@hotelNow))
+      )
+    ORDER BY CASE WHEN st.StatusKey IN ('check in','checked in','checkin') THEN 0 ELSE 1 END,p.ID DESC
+) liveStay
 OUTER APPLY
 (
     SELECT
@@ -244,7 +296,7 @@ PaymentRows AS
       -- orphan payment rows from rendering ghost bookings on either calendar.
       AND (g.reg_id IS NOT NULL OR n.reg_id IS NOT NULL)
       AND LTRIM(RTRIM(ISNULL(p.descr,'')))='Room Rent'
-      AND LOWER(LTRIM(RTRIM(ISNULL(p.res_status,'')))) IN ('reservation','check in','check out','provisional','tentative')
+      AND LOWER(LTRIM(RTRIM(ISNULL(p.res_status,'')))) IN ('reservation','booked','confirmed','check in','checked in','checkin','check out','checked out','checkout','provisional','tentative')
       AND COALESCE(TRY_CONVERT(date,p.ArrivalDate,110),TRY_CONVERT(date,p.ArrivalDate,23),TRY_CONVERT(date,p.ArrivalDate,103),TRY_CONVERT(date,p.ArrivalDate)) <= @viewEnd
       AND (COALESCE(TRY_CONVERT(date,p.DepartureDate,110),TRY_CONVERT(date,p.DepartureDate,23),TRY_CONVERT(date,p.DepartureDate,103),TRY_CONVERT(date,p.DepartureDate)) >= @viewStart
            OR (p.actual_checkout_date >= @viewStart AND p.actual_checkout_date <= @viewEnd))
@@ -358,6 +410,8 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
         cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
         cmd.Parameters.Add("@userId", SqlDbType.VarChar, 100).Value = userId;
         cmd.Parameters.Add("@isCouncil", SqlDbType.Bit).Value = isCouncil;
+        cmd.Parameters.Add("@hotelToday", SqlDbType.Date).Value = hotelToday;
+        cmd.Parameters.Add("@hotelNow", SqlDbType.DateTime2).Value = hotelNow;
         cmd.Parameters.Add("@viewStart", SqlDbType.Date).Value = start;
         cmd.Parameters.Add("@viewEnd", SqlDbType.Date).Value = end;
 
@@ -384,8 +438,22 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
             while (await rd.ReadAsync(ct))
             {
                 var raw = S(rd, "room_status");
+                // Current payments/blocks still determine occupancy. The stored
+                // checkout/dirty flag is only a separate cleanliness indicator.
+                var dirty = IsDirtyRoomStatus(raw);
+                var (roomStatus, roomStatusNote) = GetCurrentRoomStatus(
+                    B(rd, "HasCurrentBlock"), S(rd, "CurrentBlockReason"), S(rd, "LiveStatus"), dirty);
+                var showDirty = dirty && (roomStatus is "Vacant Dirty" or "Reserved");
+                var roomReason = S(rd, "RoomReason").Trim();
+                // Housekeeping stores its room description (including "Need Maintenance: ...")
+                // in RoomsTB.reason. Show the saved text for every dirty room, not just maintenance.
+                // Keep the live status and active block reason unchanged.
+                if (showDirty && !string.IsNullOrWhiteSpace(roomReason))
+                    roomStatusNote = roomReason;
+                // Preserve the legacy Condition data for the month-wise calendar.
                 var condition = raw.Equals("NotClean", StringComparison.OrdinalIgnoreCase) ||
-                                raw.Equals("CheckOut", StringComparison.OrdinalIgnoreCase)
+                                raw.Equals("CheckOut", StringComparison.OrdinalIgnoreCase) ||
+                                raw.Equals("Dirty", StringComparison.OrdinalIgnoreCase)
                     ? "Dirty"
                     : raw.Equals("Blocked", StringComparison.OrdinalIgnoreCase) ? "Blocked" : "Clean";
 
@@ -395,6 +463,11 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
                     CategoryName = S(rd, "room_category"),
                     CategoryId = S(rd, "localcategoryid"),
                     Condition = condition,
+                    RoomStatus = roomStatus,
+                    RoomStatusNote = roomStatusNote,
+                    HousekeepingStatus = showDirty ? "Vacant Dirty" : string.Empty,
+                    CurrentStayArrival = D(rd, "CurrentStayArrival"),
+                    CurrentStayDeparture = D(rd, "CurrentStayDeparture"),
                     DirtyDate = condition == "Dirty" ? hotelToday : null,
                     IsAssignedToCouncil = B(rd, "IsAssignedToCouncil"),
                     CouncilAssignmentStartDate = D(rd, "CouncilAssignmentStartDate"),
@@ -404,6 +477,10 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
         }
 
         var permissions = await GetPermissionsAsync(hotelId, userId, role, ct);
+        // Card metadata uses the existing payment and reservation-view grants,
+        // independent of whether the hotel has an online payment gateway configured.
+        var cardScope = await FrontDeskCalendarActionScope.LoadAsync(_connectionString, hotelId, userId, ct);
+        var canViewVcc = !isCouncil && cardScope.Allows("vcPayment") && cardScope.Allows("ReservationViewDetails");
         permissions.Actions["DragAfterCheckOut"] = await CanDragAfterCheckOutAsync(hotelId, userId, ct);
         // Staff calendar refresh must carry effective payment availability, not just
         // raw action grants. Keep legacy account payload behaviour unchanged.
@@ -439,7 +516,7 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
                     var expiryRaw = S(rd, "expirydate");
                     if (!string.IsNullOrWhiteSpace(expiryRaw) &&
                         TryParseProvisionalDeadline(expiryRaw, out var expiryDate) &&
-                        expiryDate <= _hotelClock.GetHotelNow(hotelId))
+                        expiryDate <= hotelNow)
                     {
                         continue;
                     }
@@ -545,7 +622,7 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
                 if (!arrival.HasValue || !departure.HasValue || departure <= arrival) continue;
                 var status = S(rd, "res_status");
                 if (LegacyStatusCode(status) == "P" &&
-                    TryParseProvisionalDeadline(S(rd, "expirydate"), out var expiry) && expiry <= _hotelClock.GetHotelNow(hotelId))
+                    TryParseProvisionalDeadline(S(rd, "expirydate"), out var expiry) && expiry <= hotelNow)
                     continue;
 
                 var sourceCategory = S(rd, "room_category").Trim();
@@ -625,6 +702,9 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
 
         if (visibleRegIds.Count > 0)
         {
+            var virtualCards = canViewVcc
+                ? await LoadVirtualCardSummariesAsync(_connectionString, hotelId, visibleRegIds, ct)
+                : new Dictionary<string, FrontDeskVirtualCardDto>(StringComparer.OrdinalIgnoreCase);
             var notesByRegId = await LoadNotebookDetailsAsync(hotelId, visibleRegIds, ct);
             var roomChangedRegIds = await LoadRoomChangedIndicatorRegIdsAsync(hotelId, visibleRegIds, ct);
             var restaurantPendingRegIds = await LoadRestaurantPendingRegIdsAsync(hotelId, ct);
@@ -632,6 +712,7 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
             foreach (var booking in bookings)
             {
                 var normalizedRegId = NormalizeRegId(booking.RegId);
+                booking.VirtualCard = virtualCards.TryGetValue(normalizedRegId, out var vcc) ? vcc : null;
                 booking.FrontDeskNotes = notesByRegId.TryGetValue(normalizedRegId, out var notes) ? notes : string.Empty;
                 booking.HasNote = !string.IsNullOrWhiteSpace(booking.FrontDeskNotes);
                 booking.HasRoomChange = roomChangedRegIds.Contains(normalizedRegId);
@@ -1119,23 +1200,90 @@ INSERT INTO dbo.GuestNoteBook(reg_id,description,hotel_id) VALUES(@reg,@notes,@h
         }
     }
 
+    private static bool IsDirtyRoomStatus(string rawStatus)
+    {
+        var key = (rawStatus ?? string.Empty).Trim().ToLowerInvariant().Replace(" ", "").Replace("-", "");
+        return key is "checkout" or "notclean" or "notcleaned" or "dirty" or "vacantdirty";
+    }
+
+    private static (string Status, string Note) GetCurrentRoomStatus(
+        bool hasCurrentBlock, string blockReason, string liveStatus, bool dirty)
+    {
+        // Occupancy is unchanged from V2. Only an otherwise vacant room may
+        // receive the yellow checkout-dirty fill. Reserved rooms stay blue.
+        if (hasCurrentBlock) return ("Blocked", (blockReason ?? string.Empty).Trim());
+        if (liveStatus == "Occupied") return ("Occupied", "");
+        if (liveStatus == "Reserved") return ("Reserved", "");
+        if (dirty) return ("Vacant Dirty", "");
+        return ("Vacant", "");
+    }
+
     public async Task<FrontDeskOperationResult> MarkRoomCleanAsync(
         string hotelId, string userId, string userName, string ip,
         FrontDeskRoomCleanRequest request, CancellationToken ct = default)
     {
-        if (request == null || string.IsNullOrWhiteSpace(request.RoomNo)) return FrontDeskOperationResult.Fail("Room number is required.");
+        EnsureSession(hotelId, userId);
+        if (request == null || string.IsNullOrWhiteSpace(request.RoomNo) ||
+            request.RoomNo.Trim().Equals("UNASSIGNED", StringComparison.OrdinalIgnoreCase))
+            return FrontDeskOperationResult.Fail("A physical room number is required.");
+
         await using var cn = new SqlConnection(_connectionString);
         await cn.OpenAsync(ct);
+        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+        // Use the existing RoomClean endpoint and its controller permission. Never
+        // activate blocked/occupied rooms, and do not release unresolved maintenance.
         await using var cmd = new SqlCommand(@"
-UPDATE dbo.RoomsTB
-SET room_status='Available'
-WHERE Hotel_id=@hotel AND room_no=@room AND room_status IN ('NotClean','CheckOut','Dirty');", cn);
+UPDATE r
+SET room_status='Available',
+    reason=CASE WHEN @resolveMaintenance=1 THEN N'' ELSE r.reason END
+FROM dbo.RoomsTB r
+CROSS APPLY (SELECT LOWER(REPLACE(REPLACE(LTRIM(RTRIM(ISNULL(CONVERT(nvarchar(50),r.room_status),N''))),N' ',N''),N'-',N'')) AS StatusKey,
+                    CASE WHEN LOWER(LTRIM(RTRIM(ISNULL(CONVERT(nvarchar(4000),r.reason),N'')))) LIKE N'need maintenance%'
+                         THEN 1 ELSE 0 END AS HasMaintenanceNote) currentStatus
+WHERE r.Hotel_id=@hotel AND r.room_no=@room
+  AND (
+       (@resolveMaintenance=0 AND currentStatus.StatusKey IN ('notclean','notcleaned','checkout','dirty','vacantdirty') AND currentStatus.HasMaintenanceNote=0)
+       OR
+       (@resolveMaintenance=1 AND (
+           currentStatus.StatusKey IN ('needmaintenance','maintenance')
+           OR (currentStatus.StatusKey IN ('notclean','notcleaned','checkout','dirty','vacantdirty') AND currentStatus.HasMaintenanceNote=1)))
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM dbo.payments p WITH (UPDLOCK,HOLDLOCK)
+      WHERE p.hotel_id=r.Hotel_id AND LTRIM(RTRIM(p.room_no))=LTRIM(RTRIM(r.room_no))
+        AND LTRIM(RTRIM(ISNULL(p.descr,'')))='Room Rent'
+        AND LOWER(LTRIM(RTRIM(ISNULL(p.res_status,'')))) IN ('check in','checked in','checkin')
+        AND COALESCE(TRY_CONVERT(date,p.ArrivalDate,110),TRY_CONVERT(date,p.ArrivalDate,23),TRY_CONVERT(date,p.ArrivalDate,103),TRY_CONVERT(date,p.ArrivalDate))<=@hotelToday
+        AND COALESCE(TRY_CONVERT(date,p.DepartureDate,110),TRY_CONVERT(date,p.DepartureDate,23),TRY_CONVERT(date,p.DepartureDate,103),TRY_CONVERT(date,p.DepartureDate))>=@hotelToday
+        AND (p.actual_checkout_date IS NULL OR TRY_CONVERT(date,p.actual_checkout_date)>@hotelToday)
+        AND (EXISTS (SELECT 1 FROM dbo.GuestInformationLogTB g WHERE g.hotel_id=p.hotel_id AND g.reg_id=p.reg_id)
+          OR EXISTS (SELECT 1 FROM dbo.NewReservationsTB n WHERE n.hotel_id=p.hotel_id AND n.reg_id=p.reg_id))
+  )
+  AND NOT EXISTS (
+      SELECT 1 FROM dbo.RoomBlocksTB b WITH (UPDLOCK,HOLDLOCK)
+      WHERE b.HotelID=r.Hotel_id AND LTRIM(RTRIM(b.RoomNo))=LTRIM(RTRIM(r.room_no)) AND ISNULL(b.IsActive,0)=1
+        AND COALESCE(TRY_CONVERT(date,b.BlockStartDate,110),TRY_CONVERT(date,b.BlockStartDate,23),TRY_CONVERT(date,b.BlockStartDate))<=@hotelToday
+        AND COALESCE(TRY_CONVERT(date,b.BlockEndDate,110),TRY_CONVERT(date,b.BlockEndDate,23),TRY_CONVERT(date,b.BlockEndDate))>=@hotelToday
+  )
+  AND (NOT EXISTS (SELECT 1 FROM dbo.Hms_accounts ha
+                   WHERE CONVERT(varchar(100),ha.user_id)=@user AND LOWER(LTRIM(RTRIM(ISNULL(ha.role,''))))='council')
+       OR EXISTS (SELECT 1 FROM dbo.UserRoomAccess a WHERE a.HotelId=r.Hotel_id AND a.RoomNo=r.room_no
+                   AND CONVERT(varchar(100),a.UserId)=@user));", cn, tx);
         cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
         cmd.Parameters.Add("@room", SqlDbType.VarChar, 50).Value = request.RoomNo.Trim();
+        cmd.Parameters.Add("@user", SqlDbType.VarChar, 100).Value = userId;
+        cmd.Parameters.Add("@hotelToday", SqlDbType.Date).Value = _hotelClock.GetHotelToday(hotelId);
+        cmd.Parameters.Add("@resolveMaintenance", SqlDbType.Bit).Value = request.ResolveMaintenance;
         var changed = await cmd.ExecuteNonQueryAsync(ct);
-        if (changed == 0) return FrontDeskOperationResult.Fail("Room is not currently marked dirty.");
-        await InsertLogAsync(cn, null, hotelId, userId, userName, ip, string.Empty, "ROOM CLEAN", $"Room {request.RoomNo} marked Available.", ct);
-        return FrontDeskOperationResult.Ok($"Room {request.RoomNo} is now available.");
+        if (changed == 0)
+        {
+            await tx.RollbackAsync(ct);
+            return FrontDeskOperationResult.Fail("Room status has changed, the room is blocked, maintenance is unresolved, or you do not have room access. Refresh the calendar and check its current status.");
+        }
+        await InsertLogAsync(cn, tx, hotelId, userId, userName, ip, string.Empty, "ROOM CLEAN",
+            request.ResolveMaintenance ? $"Room {request.RoomNo} maintenance resolved and marked Available." : $"Room {request.RoomNo} marked Available.", ct);
+        await tx.CommitAsync(ct);
+        return FrontDeskOperationResult.Ok($"Room {request.RoomNo} has been marked clean.");
     }
 
     public Task<FrontDeskOperationResult> BlockRoomAsync(
@@ -4720,6 +4868,110 @@ GROUP BY pa.action_id,pa.action_name;", cn);
     {
         var s = (status ?? string.Empty).Trim().ToLowerInvariant();
         return s is "check out" or "checked out" or "checkout" or "cancelled" or "canceled";
+    }
+
+    // Batch only the visible, authorized reservation IDs. SQL never returns a full
+    // card number, CVV, or provider token to the calendar application.
+    public static async Task<Dictionary<string, FrontDeskVirtualCardDto>> LoadVirtualCardSummariesAsync(
+        string connectionString, string hotelId, IReadOnlyCollection<string> regIds, CancellationToken ct)
+    {
+        var result = new Dictionary<string, FrontDeskVirtualCardDto>(StringComparer.OrdinalIgnoreCase);
+        var ids = regIds.Select(NormalizeRegId).Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (ids.Length == 0) return result;
+        try
+        {
+            await using var cn = new SqlConnection(connectionString);
+            await cn.OpenAsync(ct);
+            foreach (var batch in ids.Chunk(400))
+            {
+                await using var cmd = cn.CreateCommand();
+                cmd.CommandTimeout = 15;
+                cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
+                var names = batch.Select((id, i) =>
+                {
+                    var name = "@reg" + i.ToString(CultureInfo.InvariantCulture);
+                    cmd.Parameters.Add(name, SqlDbType.VarChar, 100).Value = id;
+                    return name;
+                }).ToArray();
+                var list = string.Join(",", names);
+                cmd.CommandText = @"
+;WITH G AS (
+    SELECT reg_id, CONVERT(nvarchar(20),is_virtual) AS is_virtual,
+           CONVERT(nvarchar(max),card_number) AS card_number,
+           CONVERT(nvarchar(max),card_type) AS card_type,
+           CONVERT(nvarchar(max),cardholder_name) AS cardholder_name,
+           CONVERT(nvarchar(max),expiration_date) AS expiration_date,
+           CONVERT(nvarchar(max),pmid) AS pmid,
+           ROW_NUMBER() OVER(PARTITION BY reg_id ORDER BY ID DESC) rn
+    FROM dbo.GuestInformationLogTB WHERE hotel_id=@hotel AND reg_id IN (" + list + @")
+), N AS (
+    SELECT reg_id, CONVERT(nvarchar(20),is_virtual) AS is_virtual,
+           CONVERT(nvarchar(max),card_number) AS card_number,
+           CONVERT(nvarchar(max),card_type) AS card_type,
+           CONVERT(nvarchar(max),cardholder_name) AS cardholder_name,
+           CONVERT(nvarchar(max),expiration_date) AS expiration_date,
+           CONVERT(nvarchar(max),pmid) AS pmid,
+           ROW_NUMBER() OVER(PARTITION BY reg_id ORDER BY ID DESC) rn
+    FROM dbo.NewReservationsTB WHERE hotel_id=@hotel AND reg_id IN (" + list + @")
+), Candidates AS (
+    SELECT 1 AS priority, reg_id, is_virtual, card_number, card_type, cardholder_name, expiration_date, pmid FROM G WHERE rn=1
+    UNION ALL
+    SELECT 2, reg_id, is_virtual, card_number, card_type, cardholder_name, expiration_date, pmid FROM N WHERE rn=1
+), SafeCards AS (
+    SELECT priority, reg_id,
+           CASE WHEN LEN(c.Pan) BETWEEN 4 AND 19
+                  AND c.Pan COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9*Xx]%'
+                  AND RIGHT(c.Pan,4) COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9]%'
+                  AND (LEN(c.Pan)=4 OR LEN(c.Pan)>=12)
+                THEN RIGHT(c.Pan,4) ELSE '' END AS Last4,
+           CASE WHEN LOWER(LTRIM(RTRIM(CONVERT(nvarchar(50),card_type)))) IN
+               ('visa','mastercard','master card','amex','american express','discover','maestro','jcb','diners','unionpay')
+                THEN LTRIM(RTRIM(CONVERT(nvarchar(50),card_type))) ELSE '' END AS Brand,
+           CASE WHEN LEN(CONVERT(nvarchar(max),cardholder_name))<=100
+                 AND CONVERT(nvarchar(max),cardholder_name) NOT LIKE '%[0-9][0-9][0-9][0-9]%'
+                 AND LOWER(LTRIM(RTRIM(CONVERT(nvarchar(100),cardholder_name)))) NOT IN ('n/a','na','not-available','null','none','unknown')
+                THEN LTRIM(RTRIM(CONVERT(nvarchar(100),cardholder_name))) ELSE '' END AS Holder,
+           CASE WHEN LEN(LTRIM(RTRIM(CONVERT(nvarchar(max),expiration_date)))) BETWEEN 4 AND 10
+                  AND LTRIM(RTRIM(CONVERT(nvarchar(max),expiration_date))) COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9/-]%'
+                THEN LTRIM(RTRIM(CONVERT(nvarchar(10),expiration_date))) ELSE '' END AS Expiry,
+           CAST(CASE WHEN LEFT(LTRIM(RTRIM(CONVERT(nvarchar(200),pmid))),3)='pm_' AND LEN(LTRIM(RTRIM(CONVERT(nvarchar(200),pmid))))>3
+                     THEN 1 ELSE 0 END AS bit) AS HasMethod
+    FROM Candidates
+    CROSS APPLY (SELECT REPLACE(REPLACE(LTRIM(RTRIM(CONVERT(nvarchar(max),card_number))),' ',''),'-','') AS Pan) c
+    WHERE LOWER(LTRIM(RTRIM(CONVERT(nvarchar(20),is_virtual)))) IN ('true','1','yes')
+), Ranked AS (
+    SELECT *,ROW_NUMBER() OVER(PARTITION BY reg_id ORDER BY priority) AS rn
+    FROM SafeCards WHERE Last4<>'' OR HasMethod=1
+)
+SELECT reg_id,Last4,Brand,Holder,Expiry,HasMethod FROM Ranked WHERE rn=1;";
+                await using var rd = await cmd.ExecuteReaderAsync(ct);
+                foreach (var id in batch) result[id] = new FrontDeskVirtualCardDto();
+                while (await rd.ReadAsync(ct))
+                {
+                    var last4 = S(rd, "Last4");
+                    if (last4.Length != 4 || last4.Any(c => c < '0' || c > '9')) last4 = "";
+                    var hasMethod = B(rd, "HasMethod");
+                    result[NormalizeRegId(S(rd, "reg_id"))] = new FrontDeskVirtualCardDto
+                    {
+                        Available = last4.Length == 4 || hasMethod,
+                        Last4 = last4,
+                        Brand = S(rd, "Brand"),
+                        Holder = S(rd, "Holder"),
+                        Expiry = S(rd, "Expiry"),
+                        HasSavedPaymentMethod = hasMethod
+                    };
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (SqlException)
+        {
+            // Optional card metadata may not prevent normal calendar/checkout use.
+            // Do not misreport a database lookup failure as a missing card.
+            result.Clear();
+            foreach (var id in ids) result[id] = new FrontDeskVirtualCardDto { LookupFailed = true };
+        }
+        return result;
     }
 
     private async Task<Dictionary<string, string>> LoadNotebookDetailsAsync(

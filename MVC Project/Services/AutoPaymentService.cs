@@ -705,7 +705,8 @@ VALUES
             };
 
             var customerService = new CustomerService();
-            var platformCustomer = await customerService.CreateAsync(
+            var platformCustomer = await StripeCustomerEmail.CreateAsync(
+                customerService,
                 new CustomerCreateOptions
                 {
                     Email = guestEmail,

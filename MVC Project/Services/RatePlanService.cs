@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -394,6 +394,20 @@ WHEN NOT MATCHED THEN
             .GroupBy(x => x.CategoryId, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
 
+        if (rooms.Any(r => string.IsNullOrWhiteSpace(r.CategoryId)) ||
+            rooms.Select(r => r.CategoryId).Distinct(StringComparer.OrdinalIgnoreCase).Count() != rooms.Count)
+            return RatePlanOperationResult.Fail("Room category IDs are missing or duplicated. Correct the category setup before saving rates.");
+
+        // Require a complete explicit selection; an old browser must never silently unlink categories.
+        if (submitted.Count != rooms.Count || request.Rooms?.Count != rooms.Count ||
+            rooms.Any(r => !submitted.TryGetValue(r.CategoryId, out var input) || !input.Linked.HasValue))
+            return RatePlanOperationResult.Fail("Room categories have changed or the page is outdated. Refresh Rate Plan and try again.");
+        var selectedRooms = rooms.Where(r => submitted[r.CategoryId].Linked == true).ToList();
+        if (selectedRooms.Count == 0)
+            return RatePlanOperationResult.Fail("Select at least one room category for this rate plan.");
+        var unselectedRooms = rooms.Where(r => submitted[r.CategoryId].Linked == false).ToList();
+        var removedCategories = new List<string>();
+
         var currency = await GetHotelCurrencyAsync(connection, hotelId, cancellationToken);
         if (string.IsNullOrWhiteSpace(currency)) currency = "GBP";
 
@@ -405,17 +419,50 @@ WHEN NOT MATCHED THEN
         var useDefaultOnlyUpload = false;
 
         // IMPORTANT: keep this transaction deliberately small. Only category_plan metadata/defaults
-        // are changed here. The much larger datesrates rebuild is done after commit in short,
+        // and any explicitly unlinked category's current/future dates are changed here.
+        // The much larger datesrates rebuild is done after commit in short,
         // set-based statements and then again by the background Channex worker for the full horizon.
         await using (var transaction = (SqlTransaction)await connection.BeginTransactionAsync(cancellationToken))
         {
             try
             {
+                // Legacy category identifiers must be reconciled before editing links; never
+                // silently leave an invisible link or create a duplicate external-ID mapping.
+                await using (var check = new SqlCommand(@"
+SELECT TOP (1) 1
+FROM dbo.category_plan cp WITH (UPDLOCK,HOLDLOCK)
+WHERE cp.hotel_id=@hotel AND cp.planname=@plan
+AND NOT EXISTS (SELECT 1 FROM dbo.create_room cr
+    WHERE cr.hotel_id=cp.hotel_id AND cr.category='Room Rent'
+      AND CONVERT(nvarchar(100),cr.localcategoryid)=CONVERT(nvarchar(100),cp.category_id));", connection, transaction))
+                {
+                    check.Parameters.Add("@hotel", SqlDbType.NVarChar, 50).Value = hotelId;
+                    check.Parameters.Add("@plan", SqlDbType.NVarChar, 200).Value = planName;
+                    var unmatched = await check.ExecuteScalarAsync(cancellationToken);
+                    if (unmatched != null)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return RatePlanOperationResult.Fail("This rate plan has an existing category mapping that does not match a local Room Rent category. Reconcile the mapping before changing links.");
+                    }
+                }
                 await RateAuditContext.CapturePlansAsync(connection, audit, cancellationToken, transaction);
+                foreach (var room in unselectedRooms)
+                {
+                    // Unlinking is deliberately distinct from closing sales. Do not delete a
+                    // Channex-mapped rate plan or break another plan's parent relationship.
+                    var unlink = await UnlinkLocalCategoryAsync(connection, transaction, hotelId,
+                        planName, meta.LocalPlanId, room, today, cancellationToken);
+                    if (unlink.Error != null)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return RatePlanOperationResult.Fail(unlink.Error);
+                    }
+                    if (unlink.Removed) removedCategories.Add(room.RoomType);
+                }
                 if (!request.Derive)
                 {
                     var globalBase = await GetBaseRateAsync(connection, hotelId, transaction, cancellationToken);
-                    foreach (var room in rooms)
+                    foreach (var room in selectedRooms)
                     {
                         var input = submitted.TryGetValue(room.CategoryId, out var submittedRoom)
                             ? submittedRoom
@@ -449,7 +496,7 @@ WHEN NOT MATCHED THEN
                         return RatePlanOperationResult.Fail("The selected parent plan does not have room rates yet.");
 
                     var signedAmount = deriveOperator == "Minus" ? -request.DeriveAmount : request.DeriveAmount;
-                    foreach (var room in rooms)
+                    foreach (var room in selectedRooms)
                     {
                         if (!parentRates.TryGetValue(room.CategoryId, out var parentRate))
                             return RatePlanOperationResult.Fail($"Parent plan '{parentPlan}' is missing the room rate for '{room.RoomType}'.");
@@ -479,7 +526,7 @@ WHEN NOT MATCHED THEN
 
                 var graph = await LoadPlanGraphAsync(connection, transaction, hotelId, cancellationToken);
                 idsToPush = GetPlanAndDescendantIds(graph, meta.LocalPlanId, planName);
-                // Saving rate-plan prices MUST NOT rewrite or delete dated rows.
+                // Saving rate-plan prices MUST NOT rewrite or delete dated rows for retained links.
                 // category_plan is the default; Inventory resolves uploadfrom=0 rows
                 // against the current default at read time. Bulk/Cell/Yield overrides
                 // and every dated restriction remain untouched.
@@ -626,8 +673,8 @@ WHEN NOT MATCHED THEN
 
         await WriteAuditAsync(hotelId, userName, ip,
             request.Derive
-                ? $"Rates | Save Rate | Plan={planName} | Derived rates saved from {request.DerivedFrom} ({deriveOperator} {request.DeriveAmount:0.##} {amountType}). | BookingCutoffQueued={bookingCutoffQueued}"
-                : $"Rates | Save Rate | Plan={planName} | Rates saved (rate = global base + per-room adjustment). | BookingCutoffQueued={bookingCutoffQueued}",
+                ? $"Rates | Save Rate | Plan={planName} | Derived rates saved from {request.DerivedFrom} ({deriveOperator} {request.DeriveAmount:0.##} {amountType}). | LinkedCategories={selectedRooms.Count} | Unlinked={string.Join(", ", removedCategories)} | BookingCutoffQueued={bookingCutoffQueued}"
+                : $"Rates | Save Rate | Plan={planName} | Rates saved (rate = global base + per-room adjustment). | LinkedCategories={selectedRooms.Count} | Unlinked={string.Join(", ", removedCategories)} | BookingCutoffQueued={bookingCutoffQueued}",
             cancellationToken);
 
         return RatePlanOperationResult.Ok(
@@ -877,11 +924,11 @@ ORDER BY id DESC;", connection))
             editor.Operator = amount < 0m ? "Minus" : "Plus";
             editor.DeriveAmount = Math.Abs(amount);
         }
-        else
         {
-            var rows = editor.Rooms.ToDictionary(x => x.CategoryId, StringComparer.OrdinalIgnoreCase);
+            var rows = editor.Rooms.GroupBy(x => x.CategoryId, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
             await using var command = new SqlCommand(@"
-SELECT category_id,percentage,stopsell
+SELECT category_id,percentage,stopsell,plainid
 FROM dbo.category_plan
 WHERE hotel_id=@hotel AND planname=@name;", connection);
             command.Parameters.Add("@hotel", SqlDbType.NVarChar, 50).Value = hotelId;
@@ -891,12 +938,58 @@ WHERE hotel_id=@hotel AND planname=@name;", connection);
             {
                 var categoryId = Convert.ToString(reader["category_id"]) ?? string.Empty;
                 if (!rows.TryGetValue(categoryId, out var room)) continue;
-                room.PerRoom = ToDecimal(reader["percentage"]);
+                room.Linked = true;
+                room.ChannelMapped |= !string.IsNullOrWhiteSpace(Convert.ToString(reader["plainid"]));
+                if (!editor.Derive) room.PerRoom = ToDecimal(reader["percentage"]);
                 room.Active = ToInt(reader["stopsell"]) == 0;
             }
         }
 
         return editor;
+    }
+
+    private static async Task<(bool Removed, string? Error)> UnlinkLocalCategoryAsync(
+        SqlConnection connection, SqlTransaction transaction, string hotelId, string planName,
+        int localPlanId, RatePlanRoomRateModel room, DateTime today, CancellationToken cancellationToken)
+    {
+        // Check mapping and dependencies under the same transaction as the save.
+        // A linked Channex plan must be explicitly decommissioned via the channel manager first.
+        const string sql = @"
+IF NOT EXISTS (SELECT 1 FROM dbo.category_plan WITH (UPDLOCK,HOLDLOCK)
+    WHERE hotel_id=@hotel AND planname=@plan AND category_id=@category)
+    SELECT 0;
+ELSE IF EXISTS (SELECT 1 FROM dbo.category_plan WITH (UPDLOCK,HOLDLOCK)
+    WHERE hotel_id=@hotel AND planname=@plan AND category_id=@category
+      AND NULLIF(LTRIM(RTRIM(CONVERT(nvarchar(100),plainid))),N'') IS NOT NULL)
+    SELECT 2;
+ELSE IF EXISTS (SELECT 1 FROM dbo.category_plan WITH (UPDLOCK,HOLDLOCK)
+    WHERE hotel_id=@hotel AND parent_planid=@plan AND category_id=@category)
+    SELECT 3;
+ELSE
+BEGIN
+    -- Remove only the selected plan/category's current/future inventory rows.
+    -- Historical rows and all reservation/payment records are retained.
+    DELETE FROM dbo.datesrates
+    WHERE hotel_id=@hotel AND TRY_CONVERT(int,planid)=@localplanid
+      AND category_id=@category AND [date]>=@today;
+    DELETE FROM dbo.category_plan
+    WHERE hotel_id=@hotel AND planname=@plan AND category_id=@category;
+    SELECT 1;
+END;";
+        await using var command = new SqlCommand(sql, connection, transaction);
+        command.Parameters.Add("@hotel", SqlDbType.NVarChar, 50).Value = hotelId;
+        command.Parameters.Add("@plan", SqlDbType.NVarChar, 200).Value = planName;
+        command.Parameters.Add("@localplanid", SqlDbType.Int).Value = localPlanId;
+        command.Parameters.Add("@category", SqlDbType.NVarChar, 100).Value = room.CategoryId;
+        command.Parameters.Add("@today", SqlDbType.Date).Value = today.Date;
+        var result = ToInt(await command.ExecuteScalarAsync(cancellationToken));
+        return result switch
+        {
+            2 => (false, $"'{room.RoomType}' is linked to Channex. Remove its channel mapping safely before unlinking this category."),
+            3 => (false, $"'{room.RoomType}' is used by a derived rate plan. Unlink it from the derived plan first."),
+            1 => (true, null),
+            _ => (false, null)
+        };
     }
 
     private static async Task<List<RatePlanRoomRateModel>> LoadRoomDefinitionsAsync(
@@ -919,7 +1012,8 @@ ORDER BY ISNULL(orderid,999999),description;", connection);
                 CategoryId = Convert.ToString(reader["localcategoryid"]) ?? string.Empty,
                 RoomType = Convert.ToString(reader["description"]) ?? string.Empty,
                 PerRoom = 0m,
-                Active = true
+                Active = true,
+                Linked = false
             });
         }
         return rooms;

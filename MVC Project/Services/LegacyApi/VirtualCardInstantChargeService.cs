@@ -1249,7 +1249,8 @@ VALUES
                 // when the same instant-charge request is retried.
                 // -------------------------------------------------------------
                 var customerService = new CustomerService();
-                var platformCustomer = await customerService.CreateAsync(
+                var platformCustomer = await global::Orapmshms.Services.StripeCustomerEmail.CreateAsync(
+                    customerService,
                     new CustomerCreateOptions
                     {
                         Email = guestEmail,
