@@ -674,6 +674,9 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
             }
         }
 
+        // Finish the calendar reader before the batched corporate balance lookup.
+        await rd.DisposeAsync();
+
         // Council rooms are already restricted by UserRoomAccess in the SQL above.
         // Filter after the master-only fallback so it cannot reintroduce empty categories.
         if (isCouncil)
@@ -702,6 +705,7 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
 
         if (visibleRegIds.Count > 0)
         {
+            var companyDebts = await CompanyLedgerPayments.DebtsAsync(cn, hotelId, visibleRegIds, ct);
             var virtualCards = canViewVcc
                 ? await LoadVirtualCardSummariesAsync(_connectionString, hotelId, visibleRegIds, ct)
                 : new Dictionary<string, FrontDeskVirtualCardDto>(StringComparer.OrdinalIgnoreCase);
@@ -712,6 +716,16 @@ ORDER BY m.arrival,m.reg_id OPTION (MAXDOP 1);";
             foreach (var booking in bookings)
             {
                 var normalizedRegId = NormalizeRegId(booking.RegId);
+                // A credit checkout closes the guest folio without receiving money.
+                // Every room bar must use the actual remaining company debt instead.
+                if (companyDebts.TryGetValue(normalizedRegId, out var debt))
+                {
+                    booking.PaymentStatus = debt.CalendarPaymentStatus;
+                    booking.Balance = debt.NeedsPaymentReview ? 0m : Math.Max(0m, debt.Outstanding);
+                    if (!debt.NeedsPaymentReview && debt.TotalReceived.HasValue)
+                        booking.Paid = debt.TotalReceived.Value;
+                    booking.ShowAutoPay = false;
+                }
                 booking.VirtualCard = virtualCards.TryGetValue(normalizedRegId, out var vcc) ? vcc : null;
                 booking.FrontDeskNotes = notesByRegId.TryGetValue(normalizedRegId, out var notes) ? notes : string.Empty;
                 booking.HasNote = !string.IsNullOrWhiteSpace(booking.FrontDeskNotes);
@@ -987,6 +1001,19 @@ ORDER BY id DESC;";
         }
 
         await rd.DisposeAsync();
+        // A transferred guest is already checked out. The payment drawer can
+        // collect the actual unpaid company balance, including legacy receipts.
+        var companyDebt=await CompanyLedgerPayments.DebtAsync(cn,null,hotelId,NormalizeRegId(details.RegId),ct);
+        if(companyDebt!=null)
+        {
+            details.PaymentReviewRequired=companyDebt.NeedsPaymentReview;
+            details.Balance=companyDebt.NeedsPaymentReview?0m:Math.Max(0m,companyDebt.Outstanding);
+            if(!companyDebt.NeedsPaymentReview && companyDebt.TotalReceived.HasValue)
+                details.Paid=companyDebt.TotalReceived.Value;
+            // Never automatically charge a guest's stored card for a corporate debt.
+            // Staff may use the existing manual payment or explicit online/PDQ option.
+            details.ShowAutoPay=false;
+        }
         // Older releases added positive delta rows for corrections. Keep those
         // ledger rows visible until an authorised in-place edit consolidates them.
         // In-place editing changes the original amount; do not display stale

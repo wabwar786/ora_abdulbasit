@@ -217,6 +217,7 @@ public sealed class FrontDeskBookingDetailsDto
     public decimal Discount { get; set; }
     public decimal Paid { get; set; }
     public decimal Balance { get; set; }
+    public bool PaymentReviewRequired { get; set; }
     public decimal RoomSecurity { get; set; }
     public string Notes { get; set; } = string.Empty;
     public string FrontDeskNotes { get; set; } = string.Empty;

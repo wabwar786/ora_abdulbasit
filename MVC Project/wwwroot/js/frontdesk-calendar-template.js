@@ -486,7 +486,7 @@
   function paymentDotClass(status){
     const s=normalizeStatus(status);
     if(s==='not paid') return 'not-paid';
-    if(s==='partially paid') return 'part-paid';
+    if(s==='partially paid'||s==='payment review required') return 'part-paid';
     if(s==='fully paid') return 'fully-paid';
     return 'payment-hidden';
   }
@@ -752,9 +752,9 @@
       <div class="fdc-panel"><h4>Charges & Payments</h4>
         ${row('Total',money(d.total))}
         ${row('Payable',money(d.total))}
-        ${row('Deposits / Paid',money(d.paid))}
-        ${row('Balance',`<span class="${balance>0.005?'fdc-amount-due':'fdc-amount-settled'}">${money(balance)}</span>`)}
-        ${balance>0.005?`<div class="fdc-payment-due-note">${money(balance)} remains to be collected.</div>`:'<div class="fdc-payment-settled-note">Payment received in full.</div>'}
+        ${row('Deposits / Paid',d.paymentReviewRequired?'Review required':money(d.paid))}
+        ${d.paymentReviewRequired?row('Balance','Review required'):row('Balance',`<span class="${balance>0.005?'fdc-amount-due':'fdc-amount-settled'}">${money(balance)}</span>`)}
+        ${d.paymentReviewRequired?'<div class="fdc-payment-due-note">Review the company payment history before collecting another payment.</div>':balance>0.005?`<div class="fdc-payment-due-note">${money(balance)} remains to be collected.</div>`:'<div class="fdc-payment-settled-note">Payment received in full.</div>'}
         ${logs||cfg.canAddPastPayment==='1'?`<div class="fdc-payment-log"><div class="fdc-payment-history-head"><strong>Payment history</strong>${cfg.canAddPastPayment==='1' && balance>0.005?`<button type="button" class="fdc-payment-past" data-drawer-action="past-payment">+ Past Payment</button>`:''}</div>${logs||'<small>No payments recorded.</small>'}</div>`:''}
       </div>
       ${virtualCardHtml(d.virtualCard)}
@@ -1566,6 +1566,7 @@ ${tag}`:tag;
   }
 
   function openPayment(d,button=null,options={}){
+    if(d.paymentReviewRequired) return showToast('Review the company payment history before collecting another payment.',true);
     if(!calendarAllows("payment",d)) return showToast("Payment permission is required.",true);
     if(cfg.staffOnly==='1' && cfg.canManualPayment!=='1' && cfg.canOnlineCard!=='1' && cfg.canPdqPayment!=='1')
       return showToast("No permitted payment method is available for this property.",true);

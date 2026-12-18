@@ -252,6 +252,10 @@ public sealed class CheckInController : Controller
     public Task<IActionResult> UndoCheckout([FromBody] UndoCheckoutRequest request, CancellationToken ct)
         => Run(() => _service.UndoCheckoutAsync(HotelId, UserId, UserName, ClientIp(), request, ct));
 
+    [HttpGet("CompanyCredit")]
+    public async Task<IActionResult> CompanyCredit(string regId,CancellationToken ct)
+        => HasSession() && !IsCouncil && !string.IsNullOrWhiteSpace(regId) ? Json(await _service.GetCompanyCreditAsync(HotelId,regId,ct)) : UnauthorizedJson();
+
     [HttpGet("CheckoutRooms")]
     public async Task<IActionResult> CheckoutRooms(string regId, CancellationToken ct)
         => HasSession() ? Json(await _service.GetCheckoutRoomsAsync(HotelId, regId, ct)) : UnauthorizedJson();
@@ -259,7 +263,9 @@ public sealed class CheckInController : Controller
     [HttpPost("CheckOut")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> CheckOut([FromBody] CheckOutRequest request, CancellationToken ct)
-        => Run(() => _service.CheckOutAsync(HotelId, UserId, UserName, ClientIp(), request, ct));
+        => IsCouncil && CorporateLedgerSql.IsCompanyCredit(request?.PaymentMethod)
+            ? Task.FromResult<IActionResult>(Forbid())
+            : Run(() => _service.CheckOutAsync(HotelId, UserId, UserName, ClientIp(), request, ct));
 
     [HttpPost("Extend")]
     [ValidateAntiForgeryToken]

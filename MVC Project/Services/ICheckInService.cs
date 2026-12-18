@@ -35,6 +35,7 @@ public interface ICheckInService
     Task<IReadOnlyList<CheckoutRoomOption>> GetUndoCheckoutRoomsAsync(string hotelId, string userId, string regId, CancellationToken ct = default);
     Task<CheckInOperationResult> UndoCheckoutAsync(string hotelId, string userId, string userName, string ip, UndoCheckoutRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<CheckoutRoomOption>> GetCheckoutRoomsAsync(string hotelId, string regId, CancellationToken ct = default);
+    Task<object> GetCompanyCreditAsync(string hotelId, string regId, CancellationToken ct);
     Task<CheckInOperationResult> CheckOutAsync(string hotelId, string userId, string userName, string ip, CheckOutRequest request, CancellationToken ct = default);
     Task<CheckInOperationResult> ExtendReservationAsync(string hotelId, string hotelName, string userId, string userName, string ip, ExtendReservationRequest request, CancellationToken ct = default);
     Task<CheckInOperationResult> ApplyDiscountAsync(string hotelId, string userId, string userName, string ip, ApplyDiscountRequest request, CancellationToken ct = default);

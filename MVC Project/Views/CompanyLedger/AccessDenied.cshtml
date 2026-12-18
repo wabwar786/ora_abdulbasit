@@ -1,0 +1,20 @@
+@model string
+@{
+    Layout = "_PmsLayout";
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/company-ledger.css" asp-append-version="true" />
+}
+<main class="cl-page">
+    <header class="cl-head">
+        <div>
+            <h1>@ViewData["Title"]</h1>
+        </div>
+    </header>
+    <section class="cl-panel" style="max-width:680px;padding:20px">
+        <div class="cl-message error" role="alert">@Model</div>
+        <a class="cl-button cl-outline" href="@Url.Content("~/Calendar")">
+            <i class="fa-solid fa-calendar-days" aria-hidden="true"></i> Back to calendar
+        </a>
+    </section>
+</main>

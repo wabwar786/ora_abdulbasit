@@ -89,9 +89,9 @@ public sealed class CheckInService : ICheckInService
         ApplyPermissions(model, permission);
 
         model.PaymentMethods = (await LoadSimpleLookupAsync(cn,
-            "SELECT method FROM dbo.PaymentMethodTB WHERE hotel_id=@hotel ORDER BY orderid", "method", hotelId, ct)).ToList();
+            "SELECT method FROM dbo.PaymentMethodTB WHERE hotel_id=@hotel AND LOWER(LTRIM(RTRIM(method))) NOT IN ('credit','bill to company','credit / bill to company','credit/bill to company') ORDER BY orderid", "method", hotelId, ct)).ToList();
         model.Companies = (await LoadSimpleLookupAsync(cn,
-            "SELECT company FROM dbo.CompaniesTB WHERE hotel_id=@hotel ORDER BY company", "company", hotelId, ct)).ToList();
+            "SELECT company FROM dbo.CompaniesTB WHERE hotel_id=@hotel AND ISNULL(is_active,1)=1 ORDER BY company", "company", hotelId, ct)).ToList();
         model.Sources = (await LoadSimpleLookupAsync(cn,
             "SELECT source FROM dbo.SourceTB WHERE hotel_id=@hotel ORDER BY source", "source", hotelId, ct)).ToList();
         model.Countries = (await LoadCountriesAsync(cn, ct)).ToList();
@@ -789,6 +789,10 @@ OPTION (MAXRECURSION 370);";
                 regId = await ResolveReservationRegIdAsync(cn, tx, hotelId, legacyReservationId, ct);
             if (regId.Length == 0) regId = now.ToString("yyMMddHHmmss", CultureInfo.InvariantCulture);
 
+            if (!await CorporateLedgerSql.ValidSelectionAsync(cn, tx, hotelId, regId, g.Company, ct))
+                return CheckInOperationResult.Fail("Select an active company for this hotel.");
+            if(await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,regId,ct)>0)
+                return CheckInOperationResult.Fail("This reservation was billed to a company and cannot be checked in again.");
             var visitId = await GetNextVisitIdAsync(cn, tx, hotelId, ct);
             var customNo = await UpsertGuestMasterAsync(cn, tx, hotelId, userId, userName, ip, regId, visitId, g, ct);
 
@@ -920,6 +924,11 @@ WHERE hotel_id=@hotel AND reg_id=@reg;", cn, tx))
                 await tx.RollbackAsync(ct);
                 return CheckInOperationResult.Fail("The reservation checkout status changed. Reload and try again.");
             }
+            if (!await CorporateLedgerSql.ValidSelectionAsync(cn, tx, hotelId, g.RegId, g.Company, ct))
+                return CheckInOperationResult.Fail("Select an active company for this hotel.");
+            if (await CorporateLedgerSql.TransferredAsync(cn, tx, hotelId, g.RegId, ct)>0 &&
+                !string.Equals(await CorporateLedgerSql.SavedCompanyAsync(cn,tx,hotelId,g.RegId,ct),g.Company?.Trim()??"",StringComparison.OrdinalIgnoreCase))
+                return CheckInOperationResult.Fail("The invoiced company cannot be changed after credit checkout.");
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, g.RegId, ct);
             var dateTaxChoice = new DateChangeTaxChoice();
             if (editingCheckedOut && requestedDatesDiffer)
@@ -1388,6 +1397,8 @@ WHERE hotel_id=@hotel AND reg_id=@reg;", cn, tx);
         var operationStage = "capturing reservation history";
         try
         {
+            if(await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,request.RegId,ct)>0)
+                return CheckInOperationResult.Fail("Reconcile the company invoice before changing this folio.");
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, request.RegId, ct);
             if (isCouncil && isRoomRent)
             {
@@ -1587,6 +1598,8 @@ WHERE Hotel_id=@hotel AND room_no=@room;", cn, tx);
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         try
         {
+            if(await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,regId,ct)>0)
+                return CheckInOperationResult.Fail("Reconcile the company invoice before changing this folio.");
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, regId, ct);
             var row = await GetChargeRowAsync(cn, tx, hotelId, regId, paymentId, ct);
             if (row == null) return CheckInOperationResult.Fail("The charge no longer exists.");
@@ -1679,6 +1692,8 @@ WHERE Hotel_id=@hotel AND room_no=@room
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            if(await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,request.RegId,ct)>0)
+                return CheckInOperationResult.Fail("Reconcile the company invoice before changing this folio.");
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, request.RegId, ct);
             var row = await GetChargeRowAsync(cn, tx, hotelId, request.RegId, request.PaymentId, ct);
             if (row == null) return CheckInOperationResult.Fail("Charge not found.");
@@ -1782,6 +1797,8 @@ WHERE ID=@id
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            if(await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,request.RegId,ct)>0)
+                return CheckInOperationResult.Fail("Reconcile the company invoice before changing this folio.");
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, request.RegId, ct);
             var row = await GetChargeRowAsync(cn, tx, hotelId, request.RegId, request.PaymentId, ct);
             if (row == null || !CanEditRoomDiscount(permissions, row.Description, row.ReservationStatus))
@@ -2001,6 +2018,7 @@ WHERE ID=@id
         RecordCheckInPaymentRequest request, CancellationToken ct = default)
     {
         if (request == null || string.IsNullOrWhiteSpace(request.RegId)) return CheckInOperationResult.Fail("Reservation ID is required.");
+        if (CorporateLedgerSql.IsCompanyCredit(request.Method)) return CheckInOperationResult.Fail("Bill to Company is not a guest payment. Use final checkout.");
         if (request.Amount < 0) return CheckInOperationResult.Fail("Paid amount cannot be negative.");
         if (request.Amount > 0 && string.IsNullOrWhiteSpace(request.Method)) return CheckInOperationResult.Fail("Please select a payment method.");
 
@@ -2013,6 +2031,15 @@ WHERE ID=@id
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         try
         {
+            // Existing Calendar and Check-In payment routes can settle a billed
+            // reservation. The ledger reads the actual payment log, not a second receipt.
+            var companyDebt=await CompanyLedgerPayments.DebtAsync(cn,tx,hotelId,request.RegId,ct,forUpdate:true);
+            if(companyDebt!=null)
+            {
+                if(companyDebt.Warning!=null) return CheckInOperationResult.Fail("Review the company ledger payment history before taking another payment.");
+                if(request.RoomSecurity>0 || request.Method.Equals("Complementary",StringComparison.OrdinalIgnoreCase))
+                    return CheckInOperationResult.Fail("Use a normal payment method for a billed company balance.");
+            }
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, request.RegId, ct);
             var guest = await GetGuestSummaryAsync(cn, tx, hotelId, request.RegId, ct);
             if (guest == null) return CheckInOperationResult.Fail("Guest record not found.");
@@ -2033,7 +2060,7 @@ WHERE ID=@id
             if (amount > 0)
             {
                 var newPaid = totals.PaidAmount + amount;
-                var remaining = totals.GrandTotal - newPaid;
+                var remaining = companyDebt!=null ? Math.Max(0m,companyDebt.Outstanding-amount) : totals.GrandTotal - newPaid;
                 var payable = complementary ? 0m : totals.GrandTotal;
                 insertedPaymentLogId = await InsertPaymentLogInternalAsync(cn, tx, hotelId, userId, userName, ip, request, guest, totals,
                     amount, payable, newPaid, remaining, ct);
@@ -2062,8 +2089,8 @@ WHERE ID=@id
             var updatedTotals = await UpdatePaymentTotalsAsync(cn, tx, hotelId, request.RegId, ct, request.Method,
                 paidAfterArchivePayment: preserveArchivedBalance && amount > 0m
                     ? totals.PaidAmount + amount : null,
-                requireUpdate: preserveArchivedBalance,
-                statusOverride: preserveArchivedBalance ? guest.Status : null);
+                requireUpdate: preserveArchivedBalance || companyDebt!=null,
+                statusOverride: preserveArchivedBalance || companyDebt!=null ? guest.Status : null);
             await InsertReservationActionLogAsync(cn, tx, hotelId, userId, userName, ip, request.RegId,
                 "PAYMENT", $"{request.Method}: {amount:0.00}; security={request.RoomSecurity:0.00}", ct);
             await tx.CommitAsync(ct);
@@ -2075,6 +2102,7 @@ WHERE ID=@id
             var canRefund =
                 insertedPaymentLogId > 0 &&
                 amount > 0m &&
+                companyDebt==null &&
                 permissions.HasAction("Refund");
 
             return CheckInOperationResult.Ok(
@@ -2115,14 +2143,14 @@ WHERE ID=@id
         await using var cn = new SqlConnection(_connectionString);
         await cn.OpenAsync(ct);
         return (await LoadSimpleLookupAsync(cn,
-            "SELECT method FROM dbo.PaymentMethodTB WHERE hotel_id=@hotel AND NULLIF(LTRIM(RTRIM(method)),'') IS NOT NULL ORDER BY orderid,method",
+            "SELECT method FROM dbo.PaymentMethodTB WHERE hotel_id=@hotel AND NULLIF(LTRIM(RTRIM(method)),'') IS NOT NULL AND LOWER(LTRIM(RTRIM(method))) NOT IN ('credit','bill to company','credit / bill to company','credit/bill to company') ORDER BY orderid,method",
             "method", hotelId, ct)).ToList();
     }
 
     private static async Task<bool> ConfiguredPaymentMethodAsync(
         SqlConnection cn, SqlTransaction? tx, string hotelId, string method, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(method) || method.Length > 100) return false;
+        if (string.IsNullOrWhiteSpace(method) || method.Length > 100 || CorporateLedgerSql.IsCompanyCredit(method)) return false;
         await using var cmd = new SqlCommand(@"
 SELECT TOP (1) 1 FROM dbo.PaymentMethodTB
 WHERE hotel_id=@hotel AND LOWER(LTRIM(RTRIM(method)))=LOWER(@method);", cn, tx);
@@ -2186,6 +2214,8 @@ SELECT CASE WHEN OBJECT_ID('dbo.PaymentAdjustmentAuditTB','U') IS NOT NULL
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            if (await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,regId,ct)>0)
+                return CheckInOperationResult.Fail("Reconcile the company invoice before editing guest payments.");
             // Same reservation-level SQL lock as Add Past Payment, so two staff
             // members cannot overwrite each other's adjustment simultaneously.
             await using (var lockCmd = new SqlCommand(@"
@@ -2486,6 +2516,8 @@ VALUES(@hotel,@reg,@logId,@originalAt,@newPaymentAt,@old,@effective,@new,@delta,
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            if (await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,regId,ct)>0)
+                return CheckInOperationResult.Fail("Reconcile the company invoice before editing guest payments.");
             // Serialize corrections to the same booking, including two managers
             // attempting to adjust the same original payment simultaneously.
             await using (var lockCmd = new SqlCommand(@"
@@ -2693,6 +2725,8 @@ VALUES(@hotel,@reg,@type,@original,@added,@previous,@corrected,@delta,@date,
         await using var cn = new SqlConnection(_connectionString);
         await cn.OpenAsync(ct);
 
+        if (await CorporateLedgerSql.TransferredAsync(cn,null,hotelId,request.RegId,ct)>0)
+            return CheckInOperationResult.Fail("Reconcile the company invoice before refunding this folio.");
         var calendarPaymentRights = await CalendarFinancialPermissions.LoadAsync(cn, hotelId, userId, ct);
         if (!calendarPaymentRights.CanRefund)
             return CheckInOperationResult.Fail("You do not have refund permission.");
@@ -2913,6 +2947,7 @@ WHERE reg_id=@reg AND hotel_id=@hotel;", cn, tx))
         string hotelId, string userId, string userName, string ip,
         SaveCheckInRequest request, CancellationToken ct = default)
     {
+        if (CorporateLedgerSql.IsCompanyCredit(request?.PaymentMethod)) return CheckInOperationResult.Fail("Bill to Company is available only at final checkout.");
         var g = request?.Guest ?? new GuestCheckInInput();
         if (string.IsNullOrWhiteSpace(g.RegId)) return CheckInOperationResult.Fail("Save or load the guest first.");
         if (ContainsParentheses(g.Phone)) return CheckInOperationResult.Fail("Phone number cannot contain parentheses.");
@@ -2950,6 +2985,8 @@ WHERE reg_id=@reg AND hotel_id=@hotel;", cn, tx))
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            if (!await CorporateLedgerSql.ValidSelectionAsync(cn, tx, hotelId, g.RegId, g.Company, ct))
+                return CheckInOperationResult.Fail("Select an active company for this hotel.");
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, g.RegId, ct);
             // A NewReservationsTB row may reach this endpoint directly. Preserve the WebForms snapshot copy first.
             if (!await GuestLogExistsAsync(cn, tx, hotelId, g.RegId, ct))
@@ -3222,6 +3259,8 @@ ORDER BY p.ID;", cn, tx);
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         try
         {
+            if (await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,request.RegId,ct)>0)
+                return CheckInOperationResult.Fail("This checkout has a company invoice. Reconcile it before undoing checkout.");
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, request.RegId, ct);
             if (await HasIssuedFiscalInvoiceForChargeAsync(cn, tx, hotelId, request.RegId, ct))
                 return CheckInOperationResult.Fail("An FBR/PRA invoice has been issued. Reconcile the fiscal invoice before undoing checkout.");
@@ -3374,6 +3413,22 @@ ORDER BY TRY_CONVERT(int,p.room_no),p.room_no,p.ID;",cn);
         return result;
     }
 
+    public async Task<object> GetCompanyCreditAsync(string hotelId,string regId,CancellationToken ct)
+    {
+        await using var cn=new SqlConnection(_connectionString);
+        await cn.OpenAsync(ct);
+        await using var tx=(SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.ReadCommitted,ct);
+        var name=await CorporateLedgerSql.SavedCompanyAsync(cn,tx,hotelId,regId,ct);
+        var company=await CorporateLedgerSql.FindCompanyAsync(cn,tx,hotelId,name,ct);
+        var remaining=await GetLatestPaymentUpdateRemainingAsync(cn,tx,hotelId,regId,ct)
+            ?? (await LoadTotalsAsync(cn,tx,hotelId,regId,false,ct)).Remaining;
+        var eligible=company?.Active==true && company.Credit && remaining>0
+            && await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,regId,ct)==0;
+        await tx.CommitAsync(ct);
+        var fiscalEnabled=eligible && await FiscalIntegrationService.HasAnyEnabledIntegrationAsync(cn,hotelId,ct);
+        return new { eligible=eligible && !fiscalEnabled, company=name, remaining, reason=fiscalEnabled?"Company credit requires fiscal payment-mode setup for this property.":"" };
+    }
+
     public async Task<CheckInOperationResult> CheckOutAsync(
         string hotelId, string userId, string userName, string ip, CheckOutRequest request, CancellationToken ct = default)
     {
@@ -3391,6 +3446,9 @@ ORDER BY TRY_CONVERT(int,p.room_no),p.room_no,p.ID;",cn);
 
         // Normal checkout reuses the last payment method already recorded for the guest.
         // The user should not have to select a payment method again just to check out.
+        var billCompany = CorporateLedgerSql.IsCompanyCredit(request.PaymentMethod);
+        if (billCompany && fbrEnabled) return CheckInOperationResult.Fail("Company credit requires a verified fiscal payment-mode mapping for this property.");
+        long? companyInvoiceId = null;
         var effectivePaymentMethod = (request.PaymentMethod ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(effectivePaymentMethod))
         {
@@ -3416,7 +3474,8 @@ ORDER BY currentdate DESC, source_order, id DESC;", cn);
             effectivePaymentMethod = Convert.ToString(await methodCmd.ExecuteScalarAsync(ct))?.Trim() ?? string.Empty;
         }
 
-        if (!request.Force)
+        if (!billCompany && CorporateLedgerSql.IsCompanyCredit(effectivePaymentMethod)) effectivePaymentMethod = string.Empty;
+        if (!request.Force || billCompany)
         {
             if (await ScalarIntAsync(cn, null, @"SELECT COUNT(1) FROM dbo.POSstockout WHERE regid=@reg AND hotel_id=@hotel AND bill_status='1'", hotelId, request.RegId, ct) > 0)
                 return CheckInOperationResult.Fail("Restaurant Payments are Remaining.");
@@ -3466,7 +3525,7 @@ ORDER BY id;";
         else if (rooms.Count != 1)
             return CheckInOperationResult.Fail("Select the rooms to check out from the confirmation list.");
 
-        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
+        await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(billCompany ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted,ct);
         try
         {
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, request.RegId, ct);
@@ -3509,6 +3568,7 @@ WHERE hotel_id=@hotel AND reg_id=@reg AND descr='Room Rent'
                 remainingRooms = Convert.ToInt32(await chk.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture);
             }
             var allRooms = remainingRooms == 0;
+            if (billCompany && !allRooms) return CheckInOperationResult.Fail("Bill to Company is available only when the last room is checked out.");
             if (allRooms)
             {
                 var totals = await LoadTotalsAsync(cn, tx, hotelId, request.RegId, false, ct);
@@ -3521,15 +3581,32 @@ WHERE hotel_id=@hotel AND reg_id=@reg AND descr='Room Rent'
                     cn, tx, hotelId, request.RegId, ct);
                 var checkoutRemaining = latestRemaining ?? totals.Remaining;
 
-                if (!request.Force &&
-                    !effectivePaymentMethod.Equals("Credit", StringComparison.OrdinalIgnoreCase) &&
-                    Math.Abs(Math.Round(checkoutRemaining, 2)) > 0.005m)
-                {
-                    return CheckInOperationResult.Fail(
-                        "Receive the remaining amount before Checkout.");
-                }
-
                 var guest = await GetGuestSummaryAsync(cn, tx, hotelId, request.RegId, ct);
+                if (billCompany)
+                {
+                    if (Math.Round(checkoutRemaining,2)<=0) return CheckInOperationResult.Fail("There is no unpaid balance to bill to the company.");
+                    var savedCompany=await CorporateLedgerSql.SavedCompanyAsync(cn,tx,hotelId,request.RegId,ct);
+                    if(!string.Equals(request.ExpectedHotelId,hotelId,StringComparison.Ordinal) ||
+                       !string.Equals(request.ExpectedCompany?.Trim(),savedCompany,StringComparison.OrdinalIgnoreCase) ||
+                       request.ExpectedCompanyBalance!=Math.Round(checkoutRemaining,2))
+                        return CheckInOperationResult.Fail("The company or remaining balance changed. Reopen checkout and confirm again.");
+                    // Keep company debt separate from cash/card received. The unique ledger
+                    // invoice and checkout commit together, or both are rolled back.
+                    companyInvoiceId = await CorporateLedgerSql.TransferAsync(cn,tx,hotelId,request.RegId,
+                        guest?.VisitId??"",guest?.Name??"",Math.Round(checkoutRemaining,2),totals.GrandTotal,
+                        totals.PaidAmount,hotelToday,userId,ct);
+                    effectivePaymentMethod = "Bill to Company";
+                    if (!latestRemaining.HasValue)
+                        await UpdatePaymentTotalsAsync(cn,tx,hotelId,request.RegId,ct,paymentMethod:effectivePaymentMethod,requireUpdate:true,statusOverride:"check out");
+                    await using var clr = new SqlCommand(@"UPDATE dbo.PaymentsUpdateTB SET remaining_amount='0',payment_method='Bill to Company'
+WHERE hotel_id=@hotel AND reg_id=@reg;",cn,tx);
+                    clr.Parameters.Add("@hotel",SqlDbType.VarChar,50).Value=hotelId;
+                    clr.Parameters.Add("@reg",SqlDbType.VarChar,50).Value=request.RegId;
+                    if(await clr.ExecuteNonQueryAsync(ct)==0) throw new InvalidOperationException("The payment summary could not be settled.");
+                }
+                else if (Math.Round(checkoutRemaining,2)>0 || (!request.Force && Math.Abs(Math.Round(checkoutRemaining,2))>0.005m))
+                    return CheckInOperationResult.Fail("Receive the remaining amount before Checkout, or select Bill to Company if eligible.");
+
                 var visitId = guest?.VisitId ?? string.Empty;
                 var todayDb = hotelToday.ToString("MM-dd-yyyy", CultureInfo.InvariantCulture);
                 var security = totals.RoomSecurity.ToString(CultureInfo.InvariantCulture);
@@ -3615,12 +3692,14 @@ VALUES(@reg,@visit,@email,@phone,@name,'1',@hotel,@today);", cn, tx);
                 : "Not applicable (other rooms remain checked in)";
 
             var checkoutMessage = allRooms ? "Final room checked out successfully." : "Selected room checked out. The reservation balance will be checked on the final room.";
+            if (companyInvoiceId.HasValue) checkoutMessage += $" Balance transferred to company invoice CI-{companyInvoiceId.Value}.";
             if (fbrWarning.Length > 0) checkoutMessage += " FBR warning: " + fbrWarning;
             return CheckInOperationResult.Ok(checkoutMessage, request.RegId,
                 redirectUrl: invoiceUrl,
                 data: new
                 {
                     allRoomsCheckedOut = allRooms,
+                    companyInvoiceId,
                     rooms = rooms.Select(x => x.RoomNo).ToArray(),
                     fbrInvoiceNo,
                     fbrWarning,
@@ -3788,6 +3867,8 @@ WHERE hotel_id=@hotel AND Discount_code=@code;", cn))
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         try
         {
+            if(await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,request.RegId,ct)>0)
+                return CheckInOperationResult.Fail("Reconcile the company invoice before changing this folio.");
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, request.RegId, ct);
             decimal eligibleTotal = 0m;
             decimal nights = 0m;
@@ -3972,6 +4053,8 @@ VALUES(@current,@qty,@amount,'1',@reg,@category,@sub,@item,@description,@rate,@v
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         try
         {
+            if(await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,regId,ct)>0)
+                return CheckInOperationResult.Fail("Reconcile the company invoice before changing this folio.");
             await ReservationChangeAudit.CaptureBeforeAsync(cn, tx, hotelId, regId, ct);
             await using var cmd = new SqlCommand("DELETE FROM dbo.LaundryTB WHERE id=@id AND hotel_id=@hotel AND reg_id=@reg;", cn, tx);
             cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
@@ -4325,6 +4408,8 @@ ORDER BY id DESC;", cn);
         try
         {
             await using var cmd = new SqlCommand(@"
+IF EXISTS(SELECT 1 FROM dbo.CompaniesTB WHERE hotel_id=@hotel AND company=@value AND ISNULL(is_active,1)=0)
+ THROW 51000, 'This company is inactive. Activate it in Company Accounts first.', 1;
 IF NOT EXISTS(SELECT 1 FROM dbo.CompaniesTB WHERE hotel_id=@hotel AND company=@value)
 INSERT INTO dbo.CompaniesTB(company,hotel_id,systemUser,systemName,ipAddress,contactperson,email,phoneno,address,country)
 VALUES(@value,@hotel,'MVC',@systemName,'',@person,@email,@phone,@address,@country);", cn);
@@ -4347,11 +4432,11 @@ VALUES(@value,@hotel,'MVC',@systemName,'',@person,@email,@phone,@address,@countr
         await using var cn = new SqlConnection(_connectionString); await cn.OpenAsync(ct);
         try
         {
-            await using var cmd = new SqlCommand("DELETE FROM dbo.CompaniesTB WHERE hotel_id=@hotel AND company=@value;", cn);
+            await using var cmd = new SqlCommand("UPDATE dbo.CompaniesTB SET is_active=0 WHERE hotel_id=@hotel AND company=@value;", cn);
             cmd.Parameters.Add("@hotel", SqlDbType.VarChar, 50).Value = hotelId;
             cmd.Parameters.Add("@value", SqlDbType.VarChar, 250).Value = value?.Trim() ?? string.Empty;
             await cmd.ExecuteNonQueryAsync(ct);
-            return CheckInOperationResult.Ok("Company deleted.");
+            return CheckInOperationResult.Ok("Company deactivated.");
         }
         catch (Exception ex) { return CheckInOperationResult.Fail("Unable to delete company. " + ex.Message); }
     }
@@ -6332,6 +6417,14 @@ OUTER APPLY
             _logger.LogDebug(ex, "Optimized totals query failed; using compatibility path.");
             return await LoadTotalsLegacyAsync(cn, tx, hotelId, regId, roundTotal, ct);
         }
+        var companyDebt=await CompanyLedgerPayments.DebtAsync(cn,tx,hotelId,regId,ct);
+        if(companyDebt!=null)
+        {
+            totals.CompanyTransferred=companyDebt.Transferred;
+            totals.Remaining=companyDebt.Warning==null?Math.Max(0m,companyDebt.Outstanding):0m;
+            if(companyDebt.Warning==null && companyDebt.GuestPaid.HasValue)
+                totals.PaidAmount=companyDebt.GuestPaid.Value;
+        }
         return totals;
     }
 
@@ -6376,6 +6469,14 @@ FROM dbo.PaymentsLogTB WHERE hotel_id=@hotel AND reg_id=@reg AND ISNULL(name,'')
             catch { }
         }
         catch (SqlException ex) { _logger.LogDebug(ex, "Reservation totals could not be fully loaded."); }
+        var companyDebt=await CompanyLedgerPayments.DebtAsync(cn,tx,hotelId,regId,ct);
+        if(companyDebt!=null)
+        {
+            totals.CompanyTransferred=companyDebt.Transferred;
+            totals.Remaining=companyDebt.Warning==null?Math.Max(0m,companyDebt.Outstanding):0m;
+            if(companyDebt.Warning==null && companyDebt.GuestPaid.HasValue)
+                totals.PaidAmount=companyDebt.GuestPaid.Value;
+        }
         return totals;
     }
 
@@ -8517,7 +8618,7 @@ SELECT TOP (1) id FROM @InsertedPaymentsLogIds;";
         if (paidAfterArchivePayment.HasValue)
         {
             totals.PaidAmount = paidAfterArchivePayment.Value;
-            totals.Remaining = Math.Round(totals.GrandTotal - totals.PaidAmount, 2);
+            if(totals.CompanyTransferred<=0) totals.Remaining = Math.Round(totals.GrandTotal - totals.PaidAmount, 2);
         }
         var guest = await GetGuestSummaryAsync(cn, tx, hotelId, regId, ct);
         if (guest != null && !string.IsNullOrWhiteSpace(statusOverride)) guest.Status = statusOverride;
@@ -8531,7 +8632,7 @@ VALUES(@reg,@arrival,@departure,@now,@name,@grand,@security,@payable,@paid,@rema
         await using var cmd=new SqlCommand(sql,cn,tx);cmd.Parameters.Add("@reg",SqlDbType.VarChar,50).Value=regId;cmd.Parameters.Add("@hotel",SqlDbType.VarChar,50).Value=hotelId;
         cmd.Parameters.Add("@arrival",SqlDbType.VarChar,50).Value=guest?.Arrival??string.Empty;cmd.Parameters.Add("@departure",SqlDbType.VarChar,50).Value=guest?.Departure??string.Empty;cmd.Parameters.Add("@now",SqlDbType.DateTime).Value=_hotelClock.GetHotelNow(hotelId);
         cmd.Parameters.Add("@name",SqlDbType.VarChar,250).Value=guest?.Name??string.Empty;cmd.Parameters.Add("@grand",SqlDbType.VarChar,50).Value=totals.GrandTotal.ToString(CultureInfo.InvariantCulture);cmd.Parameters.Add("@security",SqlDbType.VarChar,50).Value=totals.RoomSecurity.ToString(CultureInfo.InvariantCulture);
-        cmd.Parameters.Add("@payable",SqlDbType.VarChar,50).Value=totals.Payable.ToString(CultureInfo.InvariantCulture);cmd.Parameters.Add("@paid",SqlDbType.VarChar,50).Value=totals.PaidAmount.ToString(CultureInfo.InvariantCulture);cmd.Parameters.Add("@remaining",SqlDbType.VarChar,50).Value=totals.Remaining.ToString(CultureInfo.InvariantCulture);
+        cmd.Parameters.Add("@payable",SqlDbType.VarChar,50).Value=totals.Payable.ToString(CultureInfo.InvariantCulture);cmd.Parameters.Add("@paid",SqlDbType.VarChar,50).Value=totals.PaidAmount.ToString(CultureInfo.InvariantCulture);cmd.Parameters.Add("@remaining",SqlDbType.VarChar,50).Value=(totals.CompanyTransferred>0?0m:totals.Remaining).ToString(CultureInfo.InvariantCulture);
         cmd.Parameters.Add("@method",SqlDbType.VarChar,100).Value=method;cmd.Parameters.Add("@status",SqlDbType.VarChar,50).Value=guest?.Status??string.Empty;cmd.Parameters.Add("@visit",SqlDbType.VarChar,50).Value=guest?.VisitId??string.Empty;cmd.Parameters.Add("@system",SqlDbType.VarChar,150).Value=Environment.MachineName;
         try { await cmd.ExecuteNonQueryAsync(ct); }
         catch (SqlException ex)

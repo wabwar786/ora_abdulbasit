@@ -1,0 +1,104 @@
+@model Orapmshms.Controllers.CompanyLedgerController.PageData
+@{
+    ViewData["Title"]="Company Ledger";
+    Layout="_PmsLayout";
+    var today=Model.Today.ToString("yyyy-MM-dd");
+    var first=new DateTime(Model.Today.Year,Model.Today.Month,1).ToString("yyyy-MM-dd");
+    var monthEnd=new DateTime(Model.Today.Year,Model.Today.Month,DateTime.DaysInMonth(Model.Today.Year,Model.Today.Month)).ToString("yyyy-MM-dd");
+    var perspective=Model.ReadOnly ? "payable" : "receivable";
+    var accountLabel=Model.ReadOnly ? "Accounts payable" : "Accounts receivable";
+    var balanceLabel=Model.ReadOnly ? "Amount payable (Cr) or overpayment (Dr)" : "Amount receivable (Dr) or overpayment (Cr)";
+    var canPay=Model.Payment.Manual || Model.Payment.Online || Model.Payment.Pdq;
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/company-ledger.css" asp-append-version="true" />
+    @if(canPay) { <link rel="stylesheet" href="~/css/record-payment.css" asp-append-version="true" /> }
+}
+<main class="cl-page" id="company-ledger" data-hotel="@Model.HotelId" data-currency="@Model.Currency"
+      data-readonly="@(Model.ReadOnly?"true":"false")" data-perspective="@perspective" data-hotelname="@Model.HotelName" data-hotel-today="@today"
+      data-url="@Url.Action("Data","CompanyLedger")" data-payment-context="@Url.Action("PaymentContext","CompanyLedger")"
+      data-online-url="@Url.Action("OnlineLink","CompanyLedger")" data-manual-url="@Url.Action("RecordPayment","CompanyLedger")"
+      data-can-pay="@(canPay?"true":"false")">
+    <header class="cl-head"><div><h1>Company ledger</h1><p>@Model.HotelName · @accountLabel</p></div>
+        <button class="cl-button cl-outline" type="button" id="cl-print" disabled><i class="fa-solid fa-print" aria-hidden="true"></i><span id="cl-print-label">Print statement</span></button>
+    </header>
+    <section class="cl-panel cl-filter" aria-label="Ledger filters">
+        <div class="cl-field cl-company"><label for="cl-company">Company</label>
+            <div class="cl-company-picker">
+                @if(!Model.ReadOnly) {
+                    <div class="cl-company-search-wrap"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input type="search" id="cl-company-search" placeholder="Search companies" aria-label="Find a company" autocomplete="off" /></div>
+                }
+                <select id="cl-company" disabled="@(Model.ReadOnly || Model.Companies.Count==0)">
+                    @foreach(var c in Model.Companies)
+                    {
+                        <option value="@c.Id">@(c.Name + (!c.Active ? " (Inactive)" : ""))</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <div class="cl-field"><label for="cl-from">Statement from</label><input type="date" id="cl-from" value="@first" max="@today" /></div>
+        <div class="cl-field"><label for="cl-to">Statement to</label><input type="date" id="cl-to" value="@today" max="@today" /></div>
+        <button class="cl-button" id="cl-refresh" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh</button>
+    </section>
+    <div class="cl-message" id="cl-message" role="status" hidden></div>
+    <div class="cl-booking-warning" id="cl-reconciliation-warning" role="status" hidden></div>
+    <section class="cl-panel cl-ledger-card">
+        <div class="cl-tabs" role="tablist" aria-label="Ledger views">
+            <button type="button" role="tab" aria-selected="true" id="cl-statement-tab" aria-controls="cl-statement">Statement</button>
+            <button type="button" role="tab" aria-selected="false" id="cl-bookings-tab" aria-controls="cl-bookings">Bookings <span id="cl-booking-count" class="cl-tab-count">0</span></button>
+        </div>
+        <div id="cl-statement" role="tabpanel" aria-labelledby="cl-statement-tab">
+            <div class="cl-gridbar"><div><h2>Account statement</h2><p id="cl-period"></p></div><input type="search" id="cl-search" placeholder="Search reference, guest or method" aria-label="Search statement" /></div>
+            <div class="cl-scroll"><table class="cl-statement-table">
+                <thead><tr><th>Date</th><th>Reference</th><th>Description</th><th>Method</th><th class="num">Debit</th><th class="num">Credit</th><th class="num" title="@balanceLabel">Balance</th></tr></thead>
+                <tbody id="cl-statement-rows"><tr><td colspan="7">Select a company.</td></tr></tbody>
+                <tfoot id="cl-statement-totals" hidden><tr><td colspan="4">Period totals <small>Closing balance includes opening balance</small></td><td class="num" id="cl-debit">—</td><td class="num" id="cl-credit">—</td><td class="num cl-closing" id="cl-closing">—</td></tr></tfoot>
+            </table></div>
+        </div>
+        <div id="cl-bookings" role="tabpanel" aria-labelledby="cl-bookings-tab" hidden>
+            <div class="cl-gridbar cl-booking-header">
+                <div><h2>Company bookings</h2><p id="cl-booking-visible" aria-live="polite">0 bookings</p></div>
+                <div class="cl-booking-filters" aria-label="Booking filters">
+                    <div class="cl-field cl-booking-range"><label for="cl-booking-range">Date range</label>
+                        <select id="cl-booking-range">
+                            <option value="month" selected>Current month</option>
+                            <option value="last-month">Last month</option>
+                            <option value="90">Last 90 days</option>
+                            <option value="all">All dates</option>
+                            <option value="custom">Custom range</option>
+                        </select>
+                    </div>
+                    <div class="cl-field cl-booking-date"><label for="cl-booking-from">Arrival from</label><input type="date" id="cl-booking-from" value="@first" /></div>
+                    <div class="cl-field cl-booking-date"><label for="cl-booking-to">Arrival to</label><input type="date" id="cl-booking-to" value="@monthEnd" /></div>
+                    <div class="cl-field cl-booking-status"><label for="cl-booking-filter">Status</label>
+                        <select id="cl-booking-filter">
+                            <option value="all">All bookings</option><option value="reserved">Reserved / provisional</option><option value="inhouse">In house</option><option value="checkedout">Checked out</option><option value="billed">Billed to company</option><option value="outstanding">Outstanding balance</option><option value="paid">Paid</option>
+                        </select>
+                    </div>
+                    <div class="cl-field cl-booking-query"><label for="cl-booking-search">Search</label><input type="search" id="cl-booking-search" placeholder="Reservation or guest" /></div>
+                </div>
+            </div>
+            <p id="cl-booking-date-error" class="cl-booking-range-error" role="alert" hidden></p>
+            <div id="cl-booking-warning" class="cl-booking-warning" role="status" hidden></div>
+            <div class="cl-scroll"><table class="cl-bookings-table"><thead><tr><th>Sr #</th><th>Reservation #</th><th>Guest name</th><th>Stay dates</th><th class="num">Total</th><th class="num">Paid</th><th class="num">Balance</th><th>Action</th></tr></thead><tbody id="cl-booking-rows"><tr><td colspan="8">Select a company.</td></tr></tbody></table></div>
+            <div class="cl-booking-pagination" id="cl-booking-pagination" aria-label="Bookings pagination" hidden>
+                <span id="cl-booking-page-info" aria-live="polite"></span>
+                <div class="cl-booking-page-controls">
+                    <label for="cl-booking-page-size">Rows</label>
+                    <select id="cl-booking-page-size"><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option></select>
+                    <button type="button" class="cl-button cl-outline cl-small" id="cl-booking-prev" aria-label="Previous page">‹</button>
+                    <span id="cl-booking-page-number"></span>
+                    <button type="button" class="cl-button cl-outline cl-small" id="cl-booking-next" aria-label="Next page">›</button>
+                </div>
+            </div>
+        </div>
+    </section>
+</main>
+@if(canPay)
+{
+    @await Html.PartialAsync("~/Views/Shared/_RecordPaymentModal.cshtml")
+}
+@section Scripts {
+    @if(canPay) { <script src="~/js/record-payment.js" asp-append-version="true"></script> }
+    <script src="~/js/company-ledger.js" asp-append-version="true"></script>
+}

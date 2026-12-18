@@ -231,7 +231,7 @@
   }
 
   function canManageHolds(ctx){
-    return !!ctx && (ctx.showPdqPayment===true || ctx.showOnlineCard===true);
+    return !!ctx && ctx.disableHoldManagement!==true && (ctx.showPdqPayment===true || ctx.showOnlineCard===true);
   }
 
   function hideOnlineChooser(){
@@ -291,6 +291,8 @@
 
   async function open(ctx={}){
     current={...ctx};
+    if(els.onlineHold)els.onlineHold.hidden=ctx.chargeOnly===true;
+    if(byId("orpPdqHold"))byId("orpPdqHold").hidden=ctx.chargeOnly===true;
     const balance=Number(ctx.balance||0);
     els.guest.textContent=[ctx.guestName,ctx.roomNo?`Room ${ctx.roomNo}`:''].filter(Boolean).join(' · ');
     els.balance.textContent=money(balance,ctx.currencySymbol||'£');
@@ -348,6 +350,7 @@
     if(!(amount>0)){showToast('Enter the amount to charge or hold.',true);els.amount?.focus();return;}
 
     const cleanMode=mode==='hold'?'hold':'charge';
+    if(current.chargeOnly===true && cleanMode==='hold'){showToast('Only card charges are available here.',true);return;}
     const urls=optionsFor(current);
     const button=cleanMode==='hold'?els.onlineHold:els.onlineCharge;
     // Start the network request while the original page is still active.
@@ -436,6 +439,7 @@
 
   function launchPdq(mode){
     if(!current) return;
+    if(current.chargeOnly===true && mode==='hold'){showToast('Only card charges are available here.',true);return;}
     const amount=Number(els.amount?.value||0);
     if(!(amount>0)){showToast('Enter the amount to charge or hold.',true);els.amount?.focus();return;}
     const urls=optionsFor(current);

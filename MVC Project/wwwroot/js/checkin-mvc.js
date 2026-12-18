@@ -42,6 +42,7 @@
         undoCheckout: '/CheckIn/UndoCheckout',
         checkOut: '/CheckIn/CheckOut',
         checkoutRooms: '/CheckIn/CheckoutRooms',
+        companyCredit: '/CheckIn/CompanyCredit',
         extend: '/CheckIn/Extend',
         applyDiscount: '/CheckIn/ApplyDiscount',
         laundryCategories: '/CheckIn/LaundryCategories',
@@ -512,10 +513,25 @@
         inputResolver = null;
     }
 
-    function setSelectValue(id, value) {
+    let retainedCompany = '';
+    byId('company')?.addEventListener('change', () => {
+        retainedCompany='';
+        byId('existingCompanyNote')?.classList.add('hidden');
+    });
+    const isCompanyCredit = value => ['credit','bill to company','credit / bill to company','credit/bill to company'].includes(String(value||'').trim().toLowerCase());
+    function setSelectValue(id, value, keepExisting = false) {
         const el = byId(id);
         if (!el || value == null) return;
         const v = String(value);
+        if (id === 'company') {
+            const option = [...el.options].find(o => o.value.toLowerCase() === v.toLowerCase());
+            retainedCompany = !option && keepExisting ? v : '';
+            el.value = option?.value || '';
+            const note = byId('existingCompanyNote');
+            if (note) { note.textContent=retainedCompany ? 'Existing company (inactive or unavailable): '+retainedCompany : ''; note.classList.toggle('hidden',!retainedCompany); }
+            return;
+        }
+        if (id === 'paymentMethod' && isCompanyCredit(v)) { el.value=''; return; }
         if (![...el.options].some(o => o.value === v)) {
             const opt = document.createElement('option');
             opt.value = v; opt.textContent = v; el.appendChild(opt);
@@ -572,7 +588,7 @@
             departureTime: byId('departureTime')?.value || '',
             adults: compatibilityCounts.adults,
             children: compatibilityCounts.minors,
-            company: byId('company')?.value || '',
+            company: byId('company')?.value || retainedCompany || '',
             source: byId('source')?.value || '',
             notes: byId('notes')?.value.trim() || '',
             reservationType: byId('reservationType')?.value || 'Individual',
@@ -985,6 +1001,8 @@
         setAmountText('balance', totals.remaining);
         setAmountValue('paymentTotal', totals.grandTotal);
         setAmountValue('alreadyPaid', totals.paidAmount);
+        setAmountValue('companyTransferred',totals.companyTransferred || 0);
+        byId('companyTransferredRow')?.classList.toggle('hidden', !(Number(totals.companyTransferred)>0));
         setValue('payableAmount', totals.payable);
         if (byId('advancePaid')) byId('advancePaid').value = Number(totals.advancePaid || 0).toFixed(2);
         if (byId('roomSecurity')) byId('roomSecurity').value = Number(totals.roomSecurity || 0).toFixed(2);
@@ -1108,7 +1126,7 @@
         setSelectValue('reservationType', fresh.reservationType || g.reservationType || 'Individual');
         setSelectValue('reservationDateMode', fresh.reservationDateMode || 'single');
         setSelectValue('source', g.source || '');
-        setSelectValue('company', g.company || '');
+        setSelectValue('company', g.company || '', true);
         setSelectValue('country', g.country || '');
 
         // Do not block the rest of the reservation UI on a secondary city lookup.
@@ -2477,6 +2495,10 @@
         try {
             const rooms = await api(`${urls.checkoutRooms}?regId=${encodeURIComponent(regId)}`);
             if (!Array.isArray(rooms) || !rooms.length) return message('No currently checked-in rooms for this reservation.', 'error');
+            const credit = await api(`${urls.companyCredit}?regId=${encodeURIComponent(regId)}`).catch(()=>null);
+            const creditBox=byId('checkoutCompanyCredit'), billCheck=byId('billCompanyCheck');
+            if(billCheck) billCheck.checked=false;
+            if(byId('companyCreditText')) byId('companyCreditText').textContent=credit?.eligible ? credit.company+' · '+money(credit.remaining) : '';
             const list = byId('checkoutRoomList');
             list.innerHTML = rooms.map(r => `
                 <label class="mvc-checkout-room">
@@ -2495,6 +2517,15 @@
                 selectAll.checked = chosen === checks.length;
                 selectAll.indeterminate = chosen > 0 && chosen < checks.length;
                 byId('checkoutSelectedCount').textContent = `${chosen} of ${checks.length} rooms selected`;
+                const savedMatches=String(byId('company')?.value || retainedCompany || '').trim().toLowerCase() === String(credit?.company||'').trim().toLowerCase();
+                const canBill=!!credit?.eligible && savedMatches && chosen===checks.length;
+                if(byId('checkoutCreditNote')) {
+                    const note=credit?.reason || (credit?.eligible && !savedMatches ? 'Save the selected company in Guest Info before using Bill to Company.' : '');
+                    byId('checkoutCreditNote').textContent=note;
+                    byId('checkoutCreditNote').classList.toggle('hidden',!note);
+                }
+                creditBox?.classList.toggle('hidden',!canBill);
+                if(!canBill && billCheck) billCheck.checked=false;
                 confirmButton.disabled = checkoutSubmitting || chosen === 0;
             };
             selectAll.onchange = () => { if (checkoutSubmitting) return; $$('.mvc-checkout-room-check', list).forEach(c => { c.checked = selectAll.checked; }); syncAll(); };
@@ -2503,17 +2534,18 @@
                 if (checkoutSubmitting) return; // Prevent duplicate checkout requests.
                 const ids = $$('.mvc-checkout-room-check:checked', list).map(c => Number(c.value));
                 if (!ids.length) return;
-                const method = byId('paymentMethod')?.value || '';
+                const selectedMethod=byId('paymentMethod')?.value || '';
+                const method = billCheck?.checked ? 'Bill to Company' : (isCompanyCredit(selectedMethod) ? '' : selectedMethod);
                 checkoutSubmitting = true;
                 confirmButton.disabled = true;
                 confirmButton.setAttribute('aria-busy', 'true');
                 const originalLabel = confirmButton.innerHTML;
                 confirmButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Processing Checkout…';
-                const modalControls = [selectAll, ...$$('.mvc-checkout-room-check', list),
+                const modalControls = [selectAll, ...(billCheck ? [billCheck] : []), ...$$('.mvc-checkout-room-check', list),
                     ...$$('[data-close-modal="checkoutRoomsModal"]')];
                 modalControls.forEach(el => { el.disabled = true; });
                 try {
-                    const r = await api(urls.checkOut, { method:'POST', body:{regId,paymentIds:ids,paymentMethod:method,force:false} });
+                    const r = await api(urls.checkOut, { method:'POST', body:{regId,paymentIds:ids,paymentMethod:method,force:false,...(billCheck?.checked ? {expectedHotelId:String(state.hotelId || ''),expectedCompany:credit.company,expectedCompanyBalance:credit.remaining} : {})} });
                     if (!r.ok) return message(r.message, 'error');
                     closeModal('checkoutRoomsModal');
                     message(r.message, 'success');
@@ -3433,7 +3465,7 @@
         setSelectValue('country', g.country || '');
         setSelectValue('city', g.city || '');
         setSelectValue('source', g.source || '');
-        setSelectValue('company', g.company || '');
+        setSelectValue('company', g.company || '', true);
         setSelectValue('paymentMethod', state.totals?.paymentMethod || '');
         setSelectValue('reservationType', state.reservationType || g.reservationType || 'Individual');
         if ((state.reservationType || g.reservationType || '').toLowerCase() === 'group') {
@@ -3606,7 +3638,8 @@
     byId('paidAmount')?.addEventListener('input', () => {
         const total = toNumber(state.totals?.grandTotal);
         const already = toNumber(state.totals?.paidAmount);
-        byId('balance').textContent = amountOnly(Math.max(0, total - already - toNumber(byId('paidAmount').value)));
+        const due = toNumber(state.totals?.companyTransferred)>0 ? toNumber(state.totals?.remaining) : total - already;
+        byId('balance').textContent = amountOnly(Math.max(0, due - toNumber(byId('paidAmount').value)));
     });
     bindFixedActionButtons();
 

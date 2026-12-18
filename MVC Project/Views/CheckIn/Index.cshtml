@@ -573,6 +573,7 @@
                                         }
                                     </select><button id="manageCompany" type="button" class="mini-action" title="Manage company"><i class="fa-solid fa-plus"></i></button>
                                 </div>
+                                <small id="existingCompanyNote" class="hidden" style="color:#64748b"></small>
                             </div>
 
                             <div id="guestActionRow" class="guest-inline-actions" aria-label="Guest actions">
@@ -943,6 +944,7 @@
                         </div>
                         <div class="pay-row"><label for="paidAmount">Paid Amount</label><div class="money-input money-input-suffix" data-currency="@Model.Currency"><input id="paidAmount" type="number" min="0" step="0.01" value="0" /></div></div>
                         <div class="pay-row"><label>Already Paid</label><div class="money-input money-input-suffix" data-currency="@Model.Currency"><input id="alreadyPaid" readonly value="@Model.Totals.PaidAmount.ToString("N2")" /></div></div>
+                        <div id="companyTransferredRow" class="pay-row @(Model.Totals.CompanyTransferred>0?"":"hidden")"><label>Transferred to company</label><div class="money-input money-input-suffix" data-currency="@Model.Currency"><input id="companyTransferred" readonly value="@Model.Totals.CompanyTransferred.ToString("N2")" /></div></div>
 
                         <input id="advancePaid" type="hidden" value="@Model.Totals.AdvancePaid.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
                         <input id="roomSecurity" type="hidden" value="@Model.Totals.RoomSecurity.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
@@ -1132,6 +1134,12 @@
                 <label class="mvc-checkout-select-all"><input id="checkoutSelectAll" type="checkbox" checked /> Select all checked-in rooms</label>
                 <div id="checkoutRoomList" class="mvc-checkout-list"></div>
                 <div id="checkoutSelectedCount" class="mvc-checkout-count" aria-live="polite"></div>
+                <div id="checkoutCreditNote" class="hidden" style="font-size:12px;color:#64748b;margin:8px 0"></div>
+                <div id="checkoutCompanyCredit" class="hidden" style="padding:12px 14px;margin:10px 0;border:1px solid #c7dce9;border-radius:8px;background:#f2f7fb;color:#254967">
+                    <label style="display:flex;align-items:center;gap:9px;font-weight:500"><input type="checkbox" id="billCompanyCheck" /> Bill to Company</label>
+                    <div id="companyCreditText" style="font-size:12px;margin:6px 0 0 23px"></div>
+                    <small style="display:block;margin-left:23px;color:#53667a">Transfer the remaining balance to the company ledger; no guest payment is recorded.</small>
+                </div>
                 <div class="modal-actions"><button type="button" class="btn btn-outline" data-close-modal="checkoutRoomsModal">Cancel</button><button type="button" id="checkoutConfirmSelected" class="btn btn-primary">Confirm Checkout</button></div>
             </div>
         </section>

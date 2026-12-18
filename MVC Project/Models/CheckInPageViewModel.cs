@@ -122,6 +122,7 @@ public sealed class GuestCheckInInput
 
 public sealed class CheckInTotals
 {
+    public decimal CompanyTransferred { get; set; }
     public decimal SubTotal { get; set; }
     public decimal TaxTotal { get; set; }
     public decimal GrandTotal { get; set; }
@@ -548,6 +549,9 @@ public sealed class UndoCheckoutRequest
 
 public sealed class CheckOutRequest
 {
+    public string? ExpectedCompany { get; set; }
+    public decimal? ExpectedCompanyBalance { get; set; }
+    public string? ExpectedHotelId { get; set; }
     public string RegId { get; set; } = string.Empty;
     // The selected dbo.payments Room Rent row. Zero is accepted only for a single checked-in room.
     public int PaymentId { get; set; }

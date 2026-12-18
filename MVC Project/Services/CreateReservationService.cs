@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using System.Globalization;
 using System.Net;
 using System.Net.Mail;
@@ -576,6 +576,8 @@ VALUES(@source,@hotel,@user,@system,@ip);", cn))
         string regId;
         try
         {
+            if (!await CorporateLedgerSql.ValidSelectionAsync(cn,tx,hotelId,"",request.Company,ct))
+                return await RollbackFail(tx,"Select an active company for this hotel.");
             regId = await GenerateRegistrationIdAsync(cn, tx, hotelId, hotelNow, ct);
 
             // Re-check room capacity and physical room availability inside the transaction.

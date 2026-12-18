@@ -1,0 +1,133 @@
+@using System.Text.Json
+@model Orapmshms.Models.CompanyAccountsViewModel
+@{
+    ViewData["Title"] = "Company Accounts";
+    Layout = "_PmsLayout";
+    var payload = JsonSerializer.Serialize(Model.Companies.Select(CompanyAccountClientRow.From),
+        new JsonSerializerOptions(JsonSerializerDefaults.Web));
+}
+@section Styles {
+    <link rel="stylesheet" href="~/css/company-accounts.css" asp-append-version="true" />
+}
+<div class="ca-page" id="ca-page" data-hotel-id="@Model.HotelId"
+     data-initial-id="@(Model.Selected?.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")"
+     data-can-save="@(Model.CanSave ? "true" : "false")"
+     data-data-url="@Url.Action("Data","CompanyAccounts")"
+     data-details-url="@Url.Action("Details","CompanyAccounts")"
+     data-status-url="@Url.Action("SetActive","CompanyAccounts")">
+    <header class="ca-header">
+        <div class="ca-title">
+            <span class="ca-title-icon"><i class="fa-regular fa-building" aria-hidden="true"></i></span>
+            <div><h1>Company Accounts</h1><p>@Model.HotelName</p></div>
+        </div>
+        <button class="ca-btn ca-primary" type="button" id="ca-add" disabled="@(!Model.CanSave)"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add company</button>
+    </header>
+    @if (!string.IsNullOrEmpty(Model.Error))
+    {
+        <div class="ca-error-box" role="alert" id="ca-setup-error">@Model.Error</div>
+    }
+    <section class="ca-panel" aria-labelledby="ca-directory-heading">
+        <div class="ca-panel-heading">
+            <div><h2 id="ca-directory-heading">Registered companies <span id="ca-total" class="ca-count">@Model.Companies.Count</span></h2></div>
+            <button type="button" class="ca-btn ca-icon-btn" id="ca-refresh" title="Refresh companies" aria-label="Refresh companies"><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>
+        </div>
+        <div class="ca-toolbar">
+            <div class="ca-filters" role="group" aria-label="Filter by company status">
+                <button type="button" data-status-filter="all" aria-pressed="true">All <span id="ca-all-count">@Model.Companies.Count</span></button>
+                <button type="button" data-status-filter="active" aria-pressed="false">Active <span id="ca-active-count">@Model.Companies.Count(c => c.IsActive)</span></button>
+                <button type="button" data-status-filter="inactive" aria-pressed="false">Inactive <span id="ca-inactive-count">@Model.Companies.Count(c => !c.IsActive)</span></button>
+            </div>
+            <div class="ca-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><label class="ca-sr-only" for="ca-search">Search companies</label><input id="ca-search" type="search" placeholder="Search company, contact or email" autocomplete="off" /></div>
+        </div>
+        <div class="ca-table-wrap" tabindex="0" aria-label="Registered companies table">
+            <table class="ca-table">
+                <thead><tr>
+                    <th scope="col" class="ca-company-col"><button type="button" id="ca-sort" class="ca-sort" aria-label="Sort company name">Company <i class="fa-solid fa-arrow-down-a-z" aria-hidden="true"></i></button></th>
+                    <th scope="col">Contact person</th><th scope="col">Credit</th><th scope="col">Login</th>
+                    <th scope="col">Status</th><th scope="col" class="ca-action-col">Action</th>
+                </tr></thead>
+                <tbody id="ca-rows"></tbody>
+            </table>
+        </div>
+        <div class="ca-table-footer">
+            <div id="ca-range" class="ca-muted" aria-live="polite">Loading companies…</div>
+            <div class="ca-pages">
+                <label class="ca-page-size">Rows <select id="ca-page-size" aria-label="Rows per page"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label>
+                <button class="ca-btn ca-icon-btn" id="ca-prev" type="button" aria-label="Previous page" title="Previous page"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                <span class="ca-page-number" id="ca-page-number">1 / 1</span>
+                <button class="ca-btn ca-icon-btn" id="ca-next" type="button" aria-label="Next page" title="Next page"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+            </div>
+        </div>
+    </section>
+    <noscript><div class="ca-error-box">Enable JavaScript to manage company accounts on this page.</div></noscript>
+    <div class="ca-toast" id="ca-toast" role="status" aria-live="polite" hidden>
+        <i class="fa-solid fa-circle-check" id="ca-toast-icon" aria-hidden="true"></i><span id="ca-toast-text"></span>
+        <button class="ca-toast-close" id="ca-toast-close" aria-label="Dismiss notification" type="button"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+
+    <dialog id="ca-dialog" class="ca-dialog" aria-labelledby="ca-dialog-title">
+        <form asp-controller="CompanyAccounts" asp-action="Save" method="post" id="ca-form" class="ca-form" autocomplete="off">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="expectedHotelId" value="@Model.HotelId" />
+            <input type="hidden" id="Input_Id" name="Input.Id" />
+            <div class="ca-dialog-head">
+                <div><h2 id="ca-dialog-title">New company</h2><p>@Model.HotelName</p></div>
+                <button type="button" class="ca-btn ca-icon-btn" id="ca-close" aria-label="Close company form" title="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            </div>
+            <div class="ca-dialog-body">
+                <div class="ca-error-box ca-form-error" id="ca-form-error" role="alert" hidden></div>
+                <section class="ca-form-section" aria-label="Company details">
+                    <div class="ca-section-head"><h3>Company details</h3></div>
+                    <div class="ca-fields">
+                        <div class="ca-field"><label for="Input_Company">Company name <span>*</span></label><input id="Input_Company" name="Input.Company" required maxlength="250" placeholder="Enter company name" /></div>
+                        <div class="ca-field"><label for="Input_ContactPerson">Contact person</label><input id="Input_ContactPerson" name="Input.ContactPerson" maxlength="250" placeholder="Full name" /></div>
+                        <div class="ca-field"><label for="Input_Email">Email</label><input id="Input_Email" name="Input.Email" type="email" maxlength="250" placeholder="accounts@company.com" /></div>
+                        <div class="ca-field"><label for="Input_PhoneNo">Phone number</label><input id="Input_PhoneNo" name="Input.PhoneNo" type="tel" maxlength="100" placeholder="Telephone" /></div>
+                        <div class="ca-field ca-wide"><label for="Input_Address">Billing address</label><input id="Input_Address" name="Input.Address" maxlength="500" placeholder="Street, city, postcode" /></div>
+                        <div class="ca-field"><label for="Input_Country">Country</label><input id="Input_Country" name="Input.Country" maxlength="150" placeholder="Country" /></div>
+                        <div class="ca-field"><label for="Input_RegistrationNo">Company registration no.</label><input id="Input_RegistrationNo" name="Input.RegistrationNo" maxlength="100" placeholder="Optional registration no." /></div>
+                        <div class="ca-field"><label for="Input_VatNo">VAT / Tax number</label><input id="Input_VatNo" name="Input.VatNo" maxlength="100" placeholder="Optional tax ID" /></div>
+                        <div class="ca-field"><label for="Input_ContractDate">Contract date</label><input id="Input_ContractDate" name="Input.ContractDate" type="date" /></div>
+                    </div>
+                </section>
+                <section class="ca-form-section ca-section-separated" aria-label="Company settings">
+                    <div class="ca-section-head"><h3>Company settings</h3></div>
+                    <label class="ca-setting ca-setting-card">
+                        <span><span class="ca-setting-title">Allow Credit / Bill to Company</span><small>Allow the company to settle invoices on credit.</small></span>
+                        <input type="checkbox" id="Input_AllowCredit" name="Input.AllowCredit" value="true" /><span class="ca-switch" aria-hidden="true"></span>
+                    </label>
+                    <input type="hidden" name="Input.AllowCredit" value="false" />
+                </section>
+                <section class="ca-form-section ca-section-separated" aria-label="Company login access">
+                    <div class="ca-section-head"><h3>Company login access</h3></div>
+                    <div class="ca-linked" id="ca-linked" hidden>
+                        <div class="ca-linked-head"><div><span id="ca-linked-name" class="ca-setting-title"></span><small>Linked company login</small></div><span class="ca-state ca-state-green"><i class="fa-solid fa-check" aria-hidden="true"></i> Account created</span></div>
+                        <dl><div><dt>Username</dt><dd id="ca-linked-username"></dd></div><div><dt>Email</dt><dd id="ca-linked-email"></dd></div></dl>
+                    </div>
+                    <div id="ca-optional-login">
+                        <label class="ca-setting ca-setting-card">
+                            <span><span class="ca-setting-title">Create user account (optional)</span><small>Save the company with or without a user login.</small></span>
+                            <input type="checkbox" id="Input_CreateLogin" name="Input.CreateLogin" value="true" /><span class="ca-switch" aria-hidden="true"></span>
+                        </label>
+                        <input type="hidden" name="Input.CreateLogin" value="false" />
+                        <div id="ca-login-fields" class="ca-fields ca-login-fields" hidden>
+                            <div class="ca-field"><label for="Input_FullName">Full name <span>*</span></label><input id="Input_FullName" name="Input.FullName" maxlength="160" autocomplete="name" placeholder="Enter full name" disabled /></div>
+                            <div class="ca-field"><label for="Input_Username">Username <span>*</span></label><input id="Input_Username" name="Input.Username" maxlength="80" autocomplete="username" placeholder="Enter username" disabled /></div>
+                            <div class="ca-field ca-wide"><label for="Input_LoginEmail">Email <span>*</span></label><input id="Input_LoginEmail" name="Input.LoginEmail" type="email" maxlength="250" autocomplete="email" placeholder="name@company.com" disabled /></div>
+                            <div class="ca-field"><label for="Input_Password">Password <span>*</span></label><input id="Input_Password" name="Input.Password" type="password" minlength="8" maxlength="100" autocomplete="new-password" placeholder="At least 8 characters" disabled /></div>
+                            <div class="ca-field"><label for="Input_ConfirmPassword">Confirm password <span>*</span></label><input id="Input_ConfirmPassword" name="Input.ConfirmPassword" type="password" minlength="8" maxlength="100" autocomplete="new-password" placeholder="Re-enter password" disabled /></div>
+                            <div class="ca-error-text ca-wide" id="ca-password-message" aria-live="polite"></div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+            <div class="ca-dialog-footer">
+                <span id="ca-save-note" aria-live="polite"></span>
+                <button type="submit" class="ca-btn ca-primary" id="ca-save"><i class="fa-regular fa-floppy-disk" aria-hidden="true"></i><span>Save company</span></button>
+            </div>
+        </form>
+    </dialog>
+    @* Default System.Text.Json encoder escapes HTML-sensitive characters (including closing script tags). *@
+    <script type="application/json" id="ca-initial-data">@Html.Raw(payload)</script>
+</div>
+<script src="~/js/company-accounts.js" asp-append-version="true" defer></script>

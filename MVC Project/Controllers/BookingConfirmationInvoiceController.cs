@@ -1,5 +1,7 @@
 using System;
 using System.Text;
+using System.Data;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
@@ -30,6 +32,7 @@ namespace Orapmshms.Controllers
     public sealed class BookingConfirmationInvoiceController : Controller
     {
         private readonly IBookingConfirmationInvoiceService _service;
+        private readonly string _connection;
         private readonly IPmsMasterService _master;
         private readonly IHotelClock? _hotelClock;
         private readonly ILogger<BookingConfirmationInvoiceController> _logger;
@@ -41,6 +44,7 @@ namespace Orapmshms.Controllers
             IServiceProvider services)
         {
             _master = master;
+            _connection = configuration.GetConnectionString("con") ?? throw new InvalidOperationException("ConnectionStrings:con is missing.");
             _logger = loggerFactory.CreateLogger<BookingConfirmationInvoiceController>();
 
             // the hotel's own clock (the old HotelTimeHelper); the server clock when it is not registered
@@ -143,6 +147,10 @@ namespace Orapmshms.Controllers
                     hotelId = requestedHotel;
                 }
 
+                if (master.Role.Equals("Council", StringComparison.OrdinalIgnoreCase) &&
+                    !await CompanyInvoiceAllowedAsync(sessionHotelId,hotelId,userId,regId,cancellationToken))
+                    return Forbid();
+
                 request.HotelId = hotelId;
 
                 // The old page widened the restaurant query only when ?hr= decoded to "council",
@@ -187,6 +195,41 @@ namespace Orapmshms.Controllers
                 chd,
                 FBR
             });
+        }
+
+        // Existing non-company Council users retain their previous hotel grants.
+        // A linked company login may see only its own reservation/invoice, including
+        // when it manually changes the registration ID or hotel in the URL.
+        private async Task<bool> CompanyInvoiceAllowedAsync(string sessionHotel,string hotel,string user,string reg,CancellationToken ct)
+        {
+            await using var cn=new SqlConnection(_connection);
+            await cn.OpenAsync(ct);
+            await using var schema=new SqlCommand("SELECT CASE WHEN COL_LENGTH('dbo.CompaniesTB','account_user_id') IS NULL THEN 0 ELSE 1 END;",cn);
+            if(Convert.ToInt32(await schema.ExecuteScalarAsync(ct))==0)return true;
+            await using var tx=(SqlTransaction)await cn.BeginTransactionAsync(IsolationLevel.Serializable,ct);
+            var links=new List<(long Id,string Hotel)>();
+            await using(var command=new SqlCommand(@"SELECT id,CONVERT(varchar(50),hotel_id) FROM dbo.CompaniesTB
+WHERE account_user_id=@user;",cn,tx))
+            {
+                command.Parameters.Add("@user",SqlDbType.NVarChar,150).Value=user;
+                await using var rd=await command.ExecuteReaderAsync(ct);
+                while(await rd.ReadAsync(ct))links.Add((Convert.ToInt64(rd[0]),Convert.ToString(rd[1])??""));
+            }
+            if(links.Count==0)return true;
+            if(links.Count!=1||!string.Equals(links[0].Hotel,sessionHotel,StringComparison.Ordinal)
+                ||!string.Equals(hotel,sessionHotel,StringComparison.Ordinal))return false;
+
+            await using(var command=new SqlCommand(@"SELECT company_id FROM dbo.CompanyLedgerTB
+WHERE hotel_id=@hotel AND reg_id=@reg AND entry_type='Invoice';",cn,tx))
+            {
+                command.Parameters.Add("@hotel",SqlDbType.VarChar,50).Value=hotel;
+                command.Parameters.Add("@reg",SqlDbType.VarChar,50).Value=reg;
+                var posted=await command.ExecuteScalarAsync(ct);
+                if(posted!=null&&posted!=DBNull.Value)return Convert.ToInt64(posted)==links[0].Id;
+            }
+            var company=await CorporateLedgerSql.FindCompanyAsync(cn,tx,hotel,
+                await CorporateLedgerSql.SavedCompanyAsync(cn,tx,hotel,reg,ct),ct);
+            return company?.Id==links[0].Id;
         }
 
         // ------------------------------------------------------------------ helpers
