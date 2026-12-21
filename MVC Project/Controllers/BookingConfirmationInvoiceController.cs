@@ -159,7 +159,18 @@ namespace Orapmshms.Controllers
 
                 var invoice = await _service.GetInvoiceAsync(request, cancellationToken);
                 invoice.Master = master;
-                ViewData["BillToCompany"] = await IsBilledToCompanyAsync(hotelId,regId,cancellationToken);
+                var companyBilling = await GetCompanyBillingAsync(hotelId,regId,cancellationToken);
+                ViewData["BillToCompany"] = companyBilling.HasValue;
+                if (companyBilling is { } billing)
+                {
+                    // Use the company billing snapshot saved at checkout, not the
+                    // guest's personal address/VAT. Blank company fields stay blank.
+                    invoice.Guest.Address = billing.Address;
+                    invoice.Guest.VatNo = billing.VatNo;
+                    // A credit transfer closes the guest's operational folio, but it is
+                    // not a payment. Show the actual unpaid invoice balance until paid.
+                    invoice.Totals.NetBalance = invoice.Totals.Gross - invoice.Totals.TotalPaid;
+                }
 
                 if (invoice.Guest.RegId.Length == 0 && invoice.Charges.Count == 0)
                 {
@@ -198,8 +209,9 @@ namespace Orapmshms.Controllers
             });
         }
 
-        // Tag only an actual transferred balance, not a credit-enabled reservation.
-        private async Task<bool> IsBilledToCompanyAsync(string hotel,string reg,CancellationToken ct)
+        // Billing details exist only for an actual transferred balance. Read the
+        // posted company's snapshot so historic invoices do not change on a master edit.
+        private async Task<(string Address, string VatNo)?> GetCompanyBillingAsync(string hotel,string reg,CancellationToken ct)
         {
             try
             {
@@ -208,19 +220,24 @@ namespace Orapmshms.Controllers
                 await using(var schema=new SqlCommand("SELECT OBJECT_ID(N'dbo.CompanyLedgerTB',N'U');",cn))
                 {
                     var exists=await schema.ExecuteScalarAsync(ct);
-                    if(exists==null || exists==DBNull.Value) return false;
+                    if(exists==null || exists==DBNull.Value) return null;
                 }
-                await using var cmd=new SqlCommand(@"SELECT TOP (1) 1 FROM dbo.CompanyLedgerTB
- WHERE hotel_id=@hotel AND reg_id=@reg AND entry_type='Invoice' AND debit>0;",cn);
+                await using var cmd=new SqlCommand(@"SELECT TOP (1) billing_address, tax_number
+ FROM dbo.CompanyLedgerTB
+ WHERE hotel_id=@hotel AND reg_id=@reg AND entry_type='Invoice' AND debit>0
+ ORDER BY id DESC;",cn);
                 cmd.Parameters.Add("@hotel",SqlDbType.VarChar,50).Value=hotel;
                 cmd.Parameters.Add("@reg",SqlDbType.VarChar,50).Value=reg;
-                return await cmd.ExecuteScalarAsync(ct)!=null;
+                await using var rd=await cmd.ExecuteReaderAsync(ct);
+                if (!await rd.ReadAsync(ct)) return null;
+                return (rd.IsDBNull(0) ? string.Empty : rd.GetString(0).Trim(),
+                        rd.IsDBNull(1) ? string.Empty : rd.GetString(1).Trim());
             }
             catch(SqlException ex)
             {
-                // The optional label must not prevent the existing invoice from printing.
-                _logger.LogWarning("Company invoice label could not be loaded. SQL error {ErrorNumber}.",ex.Number);
-                return false;
+                // The optional company lookup must not prevent existing invoices from printing.
+                _logger.LogWarning("Company invoice billing details could not be loaded. SQL error {ErrorNumber}.",ex.Number);
+                return null;
             }
         }
 
