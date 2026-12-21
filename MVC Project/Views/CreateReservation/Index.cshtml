@@ -1,4 +1,4 @@
-﻿@model CreateReservationPageViewModel
+@model CreateReservationPageViewModel
 @{
     ViewData["Title"] = "New Reservation";
     var arrival = (Model.PrefillArrival ?? Model.HotelToday).Date;
@@ -33,6 +33,7 @@
      data-tax-label="@Model.TaxLabel"
      data-currency="@Model.Currency"
      data-currency-code="@Model.CurrencyCode"
+     data-hotel-id="@Model.HotelId"
      data-hotel-today="@Model.HotelToday.ToString("yyyy-MM-dd")"
      data-prefill-category="@Model.PrefillCategory"
      data-prefill-room="@Model.PrefillRoom"
@@ -381,18 +382,10 @@
         </div>
     </div>
 
-    <div class="modal-backdrop hidden" id="companyModal" role="dialog" aria-modal="true" aria-labelledby="companyModalTitle">
-        <div class="modal-card">
-            <div class="modal-head"><h3 id="companyModalTitle">Add New Company</h3><button type="button" class="icon-btn" id="closeCompanyModal" aria-label="Close">×</button></div>
-            <div><label class="lbl" for="NewCompanyName">Company name<span class="req">*</span></label><input id="NewCompanyName" class="inp" maxlength="180" placeholder="Company or corporate guest" /></div>
-            <p class="err hidden" id="companyError"></p>
-            <div class="modal-actions"><button type="button" class="btn btn-outline" id="cancelCompany">Cancel</button><button type="button" class="btn btn-primary" id="saveCompany">Add Company</button></div>
-        </div>
-    </div>
-
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
 
 @section Scripts {
+    <script src="~/js/company-account-picker.js" asp-append-version="true"></script>
     <script src="~/js/create-reservation.js" asp-append-version="true"></script>
 }

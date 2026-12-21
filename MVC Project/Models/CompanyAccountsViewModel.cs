@@ -29,7 +29,10 @@ public sealed class CompanyAccountInput
     [Display(Name = "VAT / Tax number")]
     public string? VatNo { get; set; }
     [DataType(DataType.Date)]
-    public DateTime? ContractDate { get; set; }
+    public DateTime? ContractStartDate { get; set; }
+    [DataType(DataType.Date)]
+    public DateTime? ContractEndDate { get; set; }
+    public bool? TaxIncludedInRate { get; set; }
     public bool IsActive { get; set; } = true;
     public bool AllowCredit { get; set; }
     public bool CreateLogin { get; set; }
@@ -49,14 +52,14 @@ public sealed class CompanyAccountInput
 
 public sealed record CompanyAccountRow(long Id, string Company, string ContactPerson, string Email,
     string PhoneNo, string Address, string Country, string RegistrationNo, string VatNo,
-    bool IsActive, bool AllowCredit, string AccountUserId, string FullName, string Username, string LoginEmail, DateTime? ContractDate = null)
+    bool IsActive, bool AllowCredit, string AccountUserId, string FullName, string Username, string LoginEmail, DateTime? ContractStartDate = null, DateTime? ContractEndDate = null, bool? TaxIncludedInRate = null)
 {
     public bool HasLogin => AccountUserId.Length != 0;
     public CompanyAccountInput ToInput() => new()
     {
         Id = Id, Company = Company, ContactPerson = ContactPerson, Email = Email, PhoneNo = PhoneNo,
         Address = Address, Country = Country, RegistrationNo = RegistrationNo, VatNo = VatNo,
-        IsActive = IsActive, AllowCredit = AllowCredit, ContractDate = ContractDate
+        IsActive = IsActive, AllowCredit = AllowCredit, ContractStartDate = ContractStartDate, ContractEndDate = ContractEndDate, TaxIncludedInRate = TaxIncludedInRate
     };
 }
 
@@ -76,10 +79,11 @@ public sealed class CompanyAccountsViewModel
 // Company IDs are represented as strings to avoid JavaScript integer rounding.
 public sealed record CompanyAccountClientRow(string Id,string Company,string ContactPerson,string Email,
     string PhoneNo,string Address,string Country,string RegistrationNo,string VatNo,
-    bool IsActive,bool AllowCredit,bool HasLogin,string FullName,string Username,string LoginEmail,string? ContractDate = null)
+    bool IsActive,bool AllowCredit,bool HasLogin,string FullName,string Username,string LoginEmail,string? ContractStartDate = null,string? ContractEndDate = null,bool? TaxIncludedInRate = null)
 {
     public static CompanyAccountClientRow From(CompanyAccountRow row) => new(
         row.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),row.Company,row.ContactPerson,
         row.Email,row.PhoneNo,row.Address,row.Country,row.RegistrationNo,row.VatNo,
-        row.IsActive,row.AllowCredit,row.HasLogin,row.FullName,row.Username,row.LoginEmail,row.ContractDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture));
+        row.IsActive,row.AllowCredit,row.HasLogin,row.FullName,row.Username,row.LoginEmail,row.ContractStartDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),
+        row.ContractEndDate?.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture),row.TaxIncludedInRate);
 }

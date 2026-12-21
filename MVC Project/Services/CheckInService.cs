@@ -3422,11 +3422,26 @@ ORDER BY TRY_CONVERT(int,p.room_no),p.room_no,p.ID;",cn);
         var company=await CorporateLedgerSql.FindCompanyAsync(cn,tx,hotelId,name,ct);
         var remaining=await GetLatestPaymentUpdateRemainingAsync(cn,tx,hotelId,regId,ct)
             ?? (await LoadTotalsAsync(cn,tx,hotelId,regId,false,ct)).Remaining;
-        var eligible=company?.Active==true && company.Credit && remaining>0
+        var hotelDate=_hotelClock.GetHotelNow(hotelId).Date;
+        remaining=Math.Round(remaining,2);
+        // Match the final-checkout guard: all remaining rooms must be checked in.
+        // A still-reserved room makes this a partial checkout, even when all in-house rooms are selected.
+        var finalPossible=true;
+        if(company?.CreditAllowedOn(hotelDate)==true && remaining>0)
+        {
+            await using var pending=new SqlCommand(@"SELECT TOP(1) 1 FROM dbo.payments
+WHERE hotel_id=@hotel AND reg_id=@reg AND descr='Room Rent'
+  AND LOWER(LTRIM(RTRIM(ISNULL(res_status,'')))) NOT IN
+      ('check out','checkout','checked out','check in','checked in','checkin');",cn,tx);
+            pending.Parameters.Add("@hotel",SqlDbType.VarChar,50).Value=hotelId;
+            pending.Parameters.Add("@reg",SqlDbType.VarChar,50).Value=regId;
+            finalPossible=await pending.ExecuteScalarAsync(ct)==null;
+        }
+        var eligible=company?.CreditAllowedOn(hotelDate)==true && remaining>0 && finalPossible
             && await CorporateLedgerSql.TransferredAsync(cn,tx,hotelId,regId,ct)==0;
         await tx.CommitAsync(ct);
         var fiscalEnabled=eligible && await FiscalIntegrationService.HasAnyEnabledIntegrationAsync(cn,hotelId,ct);
-        return new { eligible=eligible && !fiscalEnabled, company=name, remaining, reason=fiscalEnabled?"Company credit requires fiscal payment-mode setup for this property.":"" };
+        return new { eligible=eligible && !fiscalEnabled, company=name, remaining, reason=fiscalEnabled?"Company credit requires fiscal payment-mode setup for this property.":!finalPossible?"Bill to Company is available only at final checkout.":(company?.CreditBlockReason(hotelDate)??"") };
     }
 
     public async Task<CheckInOperationResult> CheckOutAsync(

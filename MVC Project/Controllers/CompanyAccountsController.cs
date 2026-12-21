@@ -26,10 +26,11 @@ public sealed class CompanyAccountsController : Controller
     [HttpGet("")]
     [HttpGet("Index")]
     [HttpGet("/CompanyAccounts.aspx")]
-    public async Task<IActionResult> Index(long? id, CancellationToken ct)
+    public async Task<IActionResult> Index(long? id, string? picker, string? expectedHotelId, CancellationToken ct)
     {
         var scope = await _master.GetOrBuildAsync(HttpContext, ct);
         if (!CanManage(scope)) return Forbid();
+        if (picker == "1" && !SameHotel(scope,expectedHotelId)) return HotelChanged();
         try
         {
             var rows = await _service.ListAsync(scope.HotelId,ct);
@@ -64,6 +65,27 @@ public sealed class CompanyAccountsController : Controller
         {
             _logger.LogWarning("Company accounts list failed. SQL error {ErrorNumber}.",ex.Number);
             return StatusCode(500,new {success=false,message="Could not load companies. Please try again."});
+        }
+    }
+
+    // Minimal lookup for the original reservation form. No login or contact details are exposed.
+    [HttpGet("Lookup")]
+    public async Task<IActionResult> Lookup(string? expectedHotelId,CancellationToken ct)
+    {
+        var scope=await _master.GetOrBuildAsync(HttpContext,ct);
+        if(!CanManage(scope)) return Forbid();
+        if(!SameHotel(scope,expectedHotelId)) return HotelChanged();
+        try
+        {
+            var rows=await _service.ListAsync(scope.HotelId,ct);
+            return Json(new {success=true,companies=rows.Where(c=>c.IsActive).Select(c=>new {
+                id=c.Id.ToString(System.Globalization.CultureInfo.InvariantCulture),company=c.Company
+            }).ToList()});
+        }
+        catch(SqlException ex)
+        {
+            _logger.LogWarning("Company lookup failed. SQL error {ErrorNumber}.",ex.Number);
+            return StatusCode(500,new {success=false,message="Could not refresh companies."});
         }
     }
 

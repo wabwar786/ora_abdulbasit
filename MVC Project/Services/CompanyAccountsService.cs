@@ -33,7 +33,7 @@ public sealed class CompanyAccountsService
         await using var cmd = new SqlCommand(@"
 SELECT c.id,c.company,c.contactperson,c.email,c.phoneno,c.address,c.country,
        c.registration_no,c.vat_no,ISNULL(c.is_active,1),ISNULL(c.allow_credit,0),
-       c.account_user_id,a.fullname,a.username,a.email,c.contract_date
+       c.account_user_id,a.fullname,a.username,a.email,c.contract_start_date,c.contract_end_date,c.tax_included_in_rate
 FROM dbo.CompaniesTB c
 OUTER APPLY (
     SELECT TOP (1) fullname,username,email
@@ -52,7 +52,7 @@ WHERE c.hotel_id=@hotel AND (@id IS NULL OR c.id=@id) ORDER BY c.company,c.id DE
             result.Add(new(Convert.ToInt64(r.GetValue(0)),Text(r,1),Text(r,2),Text(r,3),
                 Text(r,4),Text(r,5),Text(r,6),Text(r,7),Text(r,8),
                 Convert.ToBoolean(r.GetValue(9)),Convert.ToBoolean(r.GetValue(10)),
-                Text(r,11),Text(r,12),Text(r,13),Text(r,14),r.IsDBNull(15)?null:r.GetDateTime(15)));
+                Text(r,11),Text(r,12),Text(r,13),Text(r,14),r.IsDBNull(15)?null:r.GetDateTime(15),r.IsDBNull(16)?null:r.GetDateTime(16),r.IsDBNull(17)?null:Convert.ToBoolean(r[17])));
         return result;
     }
 
@@ -62,6 +62,11 @@ WHERE c.hotel_id=@hotel AND (@id IS NULL OR c.id=@id) ORDER BY c.company,c.id DE
         var name = Clean(input.Company);
         if (name.Length == 0 || name == "--Select--")
             throw new CompanyAccountValidationException("Enter a company name.");
+        if (input.AllowCredit && (!input.ContractStartDate.HasValue || !input.ContractEndDate.HasValue))
+            throw new CompanyAccountValidationException("Enter both contract dates before enabling credit.");
+        if (input.ContractStartDate.HasValue && input.ContractEndDate.HasValue &&
+            input.ContractStartDate.Value.Date > input.ContractEndDate.Value.Date)
+            throw new CompanyAccountValidationException("Contract end date cannot be before the start date.");
         if (input.CreateLogin && (Clean(input.FullName).Length == 0 ||
             Clean(input.Username).Length == 0 || Clean(input.LoginEmail).Length == 0 ||
             string.IsNullOrWhiteSpace(input.Password) || input.Password.Length < 8 ||
@@ -106,17 +111,17 @@ WHERE hotel_id=@hotel AND LOWER(LTRIM(RTRIM(company)))=LOWER(@company);",cn,tx);
 
             await using var save = new SqlCommand(input.Id.HasValue ? @"
 UPDATE dbo.CompaniesTB SET contactperson=@person,email=@email,phoneno=@phone,address=@address,
- country=@country,registration_no=@registration,vat_no=@vat,contract_date=@contract,allow_credit=@credit,
+ country=@country,registration_no=@registration,vat_no=@vat,contract_date=@start,contract_start_date=@start,contract_end_date=@end,tax_included_in_rate=@taxIncluded,allow_credit=@credit,
  account_user_id=@account,systemUser=@actor,systemName=@machine,ipAddress=@ip
 WHERE hotel_id=@hotel AND id=@id;
 IF @@ROWCOUNT<>1 THROW 51000,'Company update did not match one row.',1;
 SELECT @id;" : @"
 DECLARE @saved TABLE(id bigint);
 INSERT INTO dbo.CompaniesTB(company,contactperson,email,phoneno,address,country,hotel_id,systemUser,
- systemName,ipAddress,registration_no,vat_no,contract_date,is_active,allow_credit,account_user_id)
+ systemName,ipAddress,registration_no,vat_no,contract_date,contract_start_date,contract_end_date,tax_included_in_rate,is_active,allow_credit,account_user_id)
 OUTPUT inserted.id INTO @saved
 VALUES(@company,@person,@email,@phone,@address,@country,@hotel,@actor,@machine,@ip,@registration,@vat,
- @contract,1,@credit,@account);
+ @start,@start,@end,@taxIncluded,1,@credit,@account);
 SELECT id FROM @saved;",cn,tx);
             Add(save,"@hotel",hotel,100); Add(save,"@company",name,250);
             Add(save,"@person",Clean(input.ContactPerson),250); Add(save,"@email",Clean(input.Email),250);
@@ -124,7 +129,9 @@ SELECT id FROM @saved;",cn,tx);
             Add(save,"@country",Clean(input.Country),150); Add(save,"@registration",Clean(input.RegistrationNo),100);
             Add(save,"@vat",Clean(input.VatNo),100); Add(save,"@actor",actor,200);
             Add(save,"@machine",Environment.MachineName,150); Add(save,"@ip",ip,100);
-            save.Parameters.Add("@contract",SqlDbType.Date).Value=(object?)input.ContractDate?.Date??DBNull.Value;
+            save.Parameters.Add("@start",SqlDbType.Date).Value=(object?)input.ContractStartDate?.Date??DBNull.Value;
+            save.Parameters.Add("@end",SqlDbType.Date).Value=(object?)input.ContractEndDate?.Date??DBNull.Value;
+            save.Parameters.Add("@taxIncluded",SqlDbType.Bit).Value=(object?)input.TaxIncludedInRate??DBNull.Value;
             save.Parameters.Add("@credit",SqlDbType.Bit).Value=input.AllowCredit;
             save.Parameters.Add("@account",SqlDbType.NVarChar,100).Value=existingUser.Length==0?DBNull.Value:existingUser;
             if(input.Id.HasValue) save.Parameters.Add("@id",SqlDbType.BigInt).Value=input.Id.Value;
@@ -141,6 +148,20 @@ IF NOT EXISTS(SELECT 1 FROM dbo.RolePagesTB WITH(UPDLOCK,HOLDLOCK)
                 Add(page,"@hotel",hotel,100); Add(page,"@actor",actor,200);
                 Add(page,"@machine",Environment.MachineName,150); Add(page,"@ip",ip,100);
                 await page.ExecuteNonQueryAsync(ct);
+            }
+
+            // Hotel-scoped, idempotent provisioning; do not modify other payment methods.
+            await using (var paymentMethod = new SqlCommand(@"
+IF NOT EXISTS (SELECT 1 FROM dbo.PaymentMethodTB WITH (UPDLOCK,HOLDLOCK)
+ WHERE hotel_id=@hotel AND LOWER(LTRIM(RTRIM(method)))='bill to company')
+BEGIN
+    INSERT INTO dbo.PaymentMethodTB(method,hotel_id,user_id,orderid)
+    SELECT 'Bill to Company',@hotel,@actor,ISNULL(MAX(TRY_CONVERT(int,orderid)),0)+1
+      FROM dbo.PaymentMethodTB WITH (UPDLOCK,HOLDLOCK) WHERE hotel_id=@hotel;
+END;",cn,tx))
+            {
+                Add(paymentMethod,"@hotel",hotel,100); Add(paymentMethod,"@actor",actor,200);
+                await paymentMethod.ExecuteNonQueryAsync(ct);
             }
 
             // Return the saved row from the same transaction. Do not issue a second read after

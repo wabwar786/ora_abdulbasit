@@ -87,16 +87,26 @@
                         <div class="ca-field"><label for="Input_Country">Country</label><input id="Input_Country" name="Input.Country" maxlength="150" placeholder="Country" /></div>
                         <div class="ca-field"><label for="Input_RegistrationNo">Company registration no.</label><input id="Input_RegistrationNo" name="Input.RegistrationNo" maxlength="100" placeholder="Optional registration no." /></div>
                         <div class="ca-field"><label for="Input_VatNo">VAT / Tax number</label><input id="Input_VatNo" name="Input.VatNo" maxlength="100" placeholder="Optional tax ID" /></div>
-                        <div class="ca-field"><label for="Input_ContractDate">Contract date</label><input id="Input_ContractDate" name="Input.ContractDate" type="date" /></div>
+                        <div class="ca-field"><label for="Input_ContractStartDate">Contract start date</label><input id="Input_ContractStartDate" name="Input.ContractStartDate" type="date" /></div>
+                        <div class="ca-field"><label for="Input_ContractEndDate">Contract end date</label><input id="Input_ContractEndDate" name="Input.ContractEndDate" type="date" /></div>
                     </div>
                 </section>
                 <section class="ca-form-section ca-section-separated" aria-label="Company settings">
                     <div class="ca-section-head"><h3>Company settings</h3></div>
                     <label class="ca-setting ca-setting-card">
-                        <span><span class="ca-setting-title">Allow Credit / Bill to Company</span><small>Allow the company to settle invoices on credit.</small></span>
+                        <span><span class="ca-setting-title">Allow Credit / Bill to Company</span><small>Allow credit within the contract period, using the hotel date.</small></span>
                         <input type="checkbox" id="Input_AllowCredit" name="Input.AllowCredit" value="true" /><span class="ca-switch" aria-hidden="true"></span>
                     </label>
                     <input type="hidden" name="Input.AllowCredit" value="false" />
+                    <div class="ca-field" style="margin-top:12px">
+                        <label for="Input_TaxIncludedInRate">Company tax setting</label>
+                        <select id="Input_TaxIncludedInRate" name="Input.TaxIncludedInRate">
+                            <option value="">Use hotel setting</option>
+                            <option value="true">Tax included in rate</option>
+                            <option value="false">Tax excluded from rate</option>
+                        </select>
+                        <small>Saved as a company preference only. Booking calculations are unchanged.</small>
+                    </div>
                 </section>
                 <section class="ca-form-section ca-section-separated" aria-label="Company login access">
                     <div class="ca-section-head"><h3>Company login access</h3></div>

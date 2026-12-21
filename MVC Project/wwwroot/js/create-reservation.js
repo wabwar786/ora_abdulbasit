@@ -506,27 +506,7 @@
   }
 
   function openCompanyModal(){
-    $('Company').value='';
-    $('NewCompanyName').value='';
-    error($('companyError'),'');
-    show($('companyModal'),true);
-    $('NewCompanyName').focus();
-  }
-  function closeCompanyModal(){show($('companyModal'),false);}
-  async function addCompany(){
-    const name=$('NewCompanyName').value.trim();
-    if(name.length<2||name.length>180||/[<>]/.test(name))
-      return error($('companyError'),'Company name must be 2 to 180 valid characters.');
-    const btn=$('saveCompany');setButtonBusy(btn,true,'Adding…');
-    try{
-      const result=await postJson('/CreateReservation/AddCompany',{value:name});
-      if(!result?.success)throw new Error(result?.message||'Unable to add company');
-      const select=$('Company'),existing=[...select.options].find(o=>o.value.toLowerCase()===name.toLowerCase());
-      if(!existing){const add=select.querySelector('option[value="__add_new__"]');select.insertBefore(new Option(result.text||name,result.value||name),add);}
-      select.value=existing?.value||result.value||name;
-      closeCompanyModal();toast('Company added');
-    }catch(e){error($('companyError'),e.message||'Unable to add company');}
-    finally{setButtonBusy(btn,false);}
+    window.CompanyAccountPicker.open({hotelId:page.dataset.hotelId, select:$('Company'), onError:toast});
   }
 
   function defaultDeadline(){
@@ -562,13 +542,9 @@
   ['FirstName','LastName'].forEach(id=>$(id).addEventListener('input',updateSummary));
   $('Email').addEventListener('input',()=>{if(!$('PaymentLinkEmail').dataset.edited)$('PaymentLinkEmail').value=$('Email').value;});$('PaymentLinkEmail').addEventListener('input',()=>{$('PaymentLinkEmail').dataset.edited='1';});
   $('BookingSource').addEventListener('change',()=>{if($('BookingSource').value==='__add_new__')openSourceModal();else updateSummary();});
-  $('Company').addEventListener('change',()=>{if($('Company').value==='__add_new__')openCompanyModal();});
+  $('Company').addEventListener('focus',()=>{if($('Company').value!=='__add_new__')$('Company').dataset.previousCompany=$('Company').value;});
+  $('Company').addEventListener('change',()=>{if($('Company').value==='__add_new__')openCompanyModal();else $('Company').dataset.previousCompany=$('Company').value;});
   $('btnAddCompany').addEventListener('click',openCompanyModal);
-  $('closeCompanyModal').addEventListener('click',closeCompanyModal);
-  $('cancelCompany').addEventListener('click',closeCompanyModal);
-  $('saveCompany').addEventListener('click',addCompany);
-  $('NewCompanyName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addCompany();}});
-  $('companyModal').addEventListener('click',e=>{if(e.target===$('companyModal'))closeCompanyModal();});
   $('IsProvisional')?.addEventListener('change',()=>{if(isProvisional()&&!$('PaymentDeadline').value)defaultDeadline();updateDeadlineUi();updateSummary();});
   $('btnSearch').addEventListener('click',searchGuests);$('findGuest').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchGuests();}});$('findGuestSuggestions').addEventListener('click',e=>{const item=e.target.closest('.suggestion');if(item)fillGuest(guestResults[Number(item.dataset.i)]);});
   $('rCategory').addEventListener('change',async()=>{resetRateOverride();await Promise.all([loadRatePlans(),loadLimits()]);await loadRooms();await quote();});

@@ -126,7 +126,11 @@ else
 
         @* ------------------------------------------------ guest ------------------------------------------------ *@
         <section class="bcinvoice-panel bcinvoice-guest">
-            <div class="bcinvoice-guest-head">
+            <div class="bcinvoice-guest-head" style="position:relative">
+                @if (ViewData["BillToCompany"] is true)
+                {
+                    <span style="float:right;display:inline-block;margin:4px 0 4px 12px;padding:5px 10px;border:1px solid #b8cbe0;border-radius:4px;background:#eaf2fa;color:#20476d;font-size:11px;font-weight:600;letter-spacing:.02em;white-space:nowrap">Bill to Company</span>
+                }
                 <label class="bcinvoice-guest-cap">Guest</label>
                 <b class="bcinvoice-guest-name">@BookingConfirmationInvoiceRules.OrDash(Model.Guest.Name)</b>
             </div>
@@ -174,7 +178,6 @@ else
                             <th class="bcinvoice-r">Rate/Day</th>
                             <th class="bcinvoice-c">Nights</th>
                             <th class="bcinvoice-r">Total Rate</th>
-                            <th class="bcinvoice-r">Discount</th>
                             <th class="bcinvoice-r">@(Model.Tax.Type.Length > 0 ? Model.Tax.Type : "VAT")(@Model.Tax.RateText%)</th>
                             @if (Model.Tax.ShowBedTaxColumn)
                             {
@@ -185,7 +188,7 @@ else
                     </thead>
                     <tbody>
                     @{
-                        var columnCount = Model.Tax.ShowBedTaxColumn ? 11 : 10;
+                        var columnCount = Model.Tax.ShowBedTaxColumn ? 10 : 9;
                         var serial = 0;
                     }
                     @foreach (var row in Model.Charges)
@@ -216,8 +219,7 @@ else
                             <td class="bcinvoice-c">@row.RoomNo</td>
                             <td class="bcinvoice-r">@(symbol.Length > 0 ? symbol + " " + row.RatePerDay : row.RatePerDay)</td>
                             <td class="bcinvoice-c">@row.Nights</td>
-                            <td class="bcinvoice-r">@Money(row.RateBeforeDiscount)</td>
-                            <td class="bcinvoice-r">@(row.IsRoomRent || row.Discount != 0m ? Money(row.Discount) : "—")</td>
+                            <td class="bcinvoice-r">@Money(row.Net)</td>
                             <td class="bcinvoice-r">@Money(row.Vat)</td>
                             @if (Model.Tax.ShowBedTaxColumn)
                             {
@@ -293,9 +295,7 @@ else
                         <tr><td>Amount(Without Tax) :</td><td>@Money(Model.Totals.Net)</td></tr>
                         <tr><td>Total Tax :</td><td>@Money(Model.Totals.Tax)</td></tr>
                         <tr><td>Total Payable Amount :</td><td>@Money(Model.Totals.Gross)</td></tr>
-                        <tr class="is-break"><td>Advance Paid Amount :</td><td>@Model.Totals.AdvancePaid.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)</td></tr>
-                        <tr><td>Current Paid Amount :</td><td>@Model.Totals.CurrentPaid.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)</td></tr>
-                        <tr><td>Total Paid Amount :</td><td>@Model.Totals.TotalPaid.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)</td></tr>
+                        <tr class="is-break"><td>Total Paid Amount :</td><td>@Model.Totals.TotalPaid.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)</td></tr>
                         <tr class="is-net"><td>Net Balance :</td><td>@Money(Model.Totals.NetBalance)</td></tr>
                     </tbody>
                 </table>

@@ -159,6 +159,7 @@ namespace Orapmshms.Controllers
 
                 var invoice = await _service.GetInvoiceAsync(request, cancellationToken);
                 invoice.Master = master;
+                ViewData["BillToCompany"] = await IsBilledToCompanyAsync(hotelId,regId,cancellationToken);
 
                 if (invoice.Guest.RegId.Length == 0 && invoice.Charges.Count == 0)
                 {
@@ -195,6 +196,32 @@ namespace Orapmshms.Controllers
                 chd,
                 FBR
             });
+        }
+
+        // Tag only an actual transferred balance, not a credit-enabled reservation.
+        private async Task<bool> IsBilledToCompanyAsync(string hotel,string reg,CancellationToken ct)
+        {
+            try
+            {
+                await using var cn=new SqlConnection(_connection);
+                await cn.OpenAsync(ct);
+                await using(var schema=new SqlCommand("SELECT OBJECT_ID(N'dbo.CompanyLedgerTB',N'U');",cn))
+                {
+                    var exists=await schema.ExecuteScalarAsync(ct);
+                    if(exists==null || exists==DBNull.Value) return false;
+                }
+                await using var cmd=new SqlCommand(@"SELECT TOP (1) 1 FROM dbo.CompanyLedgerTB
+ WHERE hotel_id=@hotel AND reg_id=@reg AND entry_type='Invoice' AND debit>0;",cn);
+                cmd.Parameters.Add("@hotel",SqlDbType.VarChar,50).Value=hotel;
+                cmd.Parameters.Add("@reg",SqlDbType.VarChar,50).Value=reg;
+                return await cmd.ExecuteScalarAsync(ct)!=null;
+            }
+            catch(SqlException ex)
+            {
+                // The optional label must not prevent the existing invoice from printing.
+                _logger.LogWarning("Company invoice label could not be loaded. SQL error {ErrorNumber}.",ex.Number);
+                return false;
+            }
         }
 
         // Existing non-company Council users retain their previous hotel grants.

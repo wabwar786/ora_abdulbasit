@@ -181,7 +181,7 @@
         i.className = value ? "fa-solid fa-spinner ca-spin" : "fa-regular fa-floppy-disk";
         // FormData must be captured before fields are disabled.
         if (value) {
-            form.querySelectorAll('input:not([type="hidden"])').forEach(input => {
+            form.querySelectorAll('input:not([type="hidden"]), select').forEach(input => {
                 input.dataset.caWasDisabled = String(input.disabled);
                 input.disabled = true;
             });
@@ -255,13 +255,20 @@
         if (!enabled) emptyPassword();
         comparePasswords();
     }
+    function notifyPicker(saved,selectNew) {
+        const picker = new URLSearchParams(window.location.search);
+        if (picker.get("picker") === "1" && picker.get("expectedHotelId") === String(root.dataset.hotelId) && window.opener) {
+            window.opener.postMessage({type:"ora-company-saved",hotelId:String(root.dataset.hotelId),companyId:String(saved.id),selectNew},window.location.origin);
+        }
+    }
     let editorActive = true;
     function populate(row) {
         form.reset(); emptyPassword(); formError();
         get("Input_Id").value = row ? String(row.id) : "";
         const fieldMap = { Company:"company", ContactPerson:"contactPerson", Email:"email",
-            PhoneNo:"phoneNo", Address:"address", Country:"country", RegistrationNo:"registrationNo", VatNo:"vatNo", ContractDate:"contractDate" };
+            PhoneNo:"phoneNo", Address:"address", Country:"country", RegistrationNo:"registrationNo", VatNo:"vatNo", ContractStartDate:"contractStartDate", ContractEndDate:"contractEndDate" };
         Object.entries(fieldMap).forEach(([field,key]) => { get("Input_" + field).value = row?.[key] || ""; });
+        get("Input_TaxIncludedInRate").value = row?.taxIncludedInRate == null ? "" : String(row.taxIncludedInRate);
         get("Input_Company").readOnly = !!row;
         editorActive = row ? row.isActive : true;
         get("Input_AllowCredit").checked = row ? row.allowCredit : false;
@@ -338,6 +345,7 @@
             upsert(data.company);
             highlight = String(data.company.id);
             toast(data.message);
+            notifyPicker(data.company,false);
         } catch (error) {
             if (error.uncertain || error.reopen) needsRefresh = true;
             toast(error.message, true);
@@ -353,6 +361,13 @@
         if (!form.checkValidity()) { form.reportValidity(); return; }
         if (get("Input_CreateLogin").checked && !editorActive) {
             formError("Activate the company before creating its login."); return;
+        }
+        const start = get("Input_ContractStartDate").value, end = get("Input_ContractEndDate").value;
+        if (get("Input_AllowCredit").checked && (!start || !end)) {
+            formError("Enter both contract dates before enabling credit."); return;
+        }
+        if (start && end && start > end) {
+            formError("Contract end date cannot be before the start date."); return;
         }
         formError();
         const body = new FormData(form), isNew = !get("Input_Id").value;
@@ -378,6 +393,7 @@
         if (saved) {
             closeEditor(true);
             highlightRow(saved, isNew);
+            notifyPicker(saved,isNew);
             get("ca-add").focus();
         }
     });
@@ -419,4 +435,5 @@
     });
     render();
     if (root.dataset.initialId && canSave) editCompany(root.dataset.initialId);
+    else if (canSave && new URLSearchParams(window.location.search).get("picker") === "1") openEditor(null);
 })();

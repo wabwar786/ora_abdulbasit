@@ -253,8 +253,13 @@ public sealed class CheckInController : Controller
         => Run(() => _service.UndoCheckoutAsync(HotelId, UserId, UserName, ClientIp(), request, ct));
 
     [HttpGet("CompanyCredit")]
-    public async Task<IActionResult> CompanyCredit(string regId,CancellationToken ct)
-        => HasSession() && !IsCouncil && !string.IsNullOrWhiteSpace(regId) ? Json(await _service.GetCompanyCreditAsync(HotelId,regId,ct)) : UnauthorizedJson();
+    public async Task<IActionResult> CompanyCredit(string regId,string? expectedHotelId,CancellationToken ct)
+    {
+        if(!HasSession() || IsCouncil || string.IsNullOrWhiteSpace(regId)) return UnauthorizedJson();
+        if(!string.IsNullOrWhiteSpace(expectedHotelId) && !string.Equals(expectedHotelId,HotelId,StringComparison.Ordinal))
+            return Conflict(new {ok=false,message="The selected hotel has changed. Reopen checkout."});
+        return Json(await _service.GetCompanyCreditAsync(HotelId,regId,ct));
+    }
 
     [HttpGet("CheckoutRooms")]
     public async Task<IActionResult> CheckoutRooms(string regId, CancellationToken ct)

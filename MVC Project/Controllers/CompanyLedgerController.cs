@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Orapmshms.Models;
 using Orapmshms.Services;
+using Orapmshms.Services.AvailabilityJobs;
 
 namespace Orapmshms.Controllers;
 
@@ -384,25 +385,50 @@ ORDER BY entry_date,id;",companyId))
 
     [HttpPost("RecordPayment"),ValidateAntiForgeryToken]
     public async Task<IActionResult> RecordPayment(string expectedHotelId,long companyId,[FromBody] RecordCheckInPaymentRequest input,
-        [FromServices] ICheckInService checkIn,CancellationToken ct)
+        [FromServices] IConfiguration configuration,
+        [FromServices] IHttpClientFactory httpClientFactory,
+        [FromServices] IAvailabilityAutoUpdateQueue availabilityQueue,
+        [FromServices] ILoggerFactory loggerFactory,
+        CancellationToken ct)
     {
-        var s=await _master.GetOrBuildAsync(HttpContext,ct);
-        if(!CanAccess(s)||!ScopeMatch(s,expectedHotelId)||Council(s)||!(await GetPaymentOptions(s,ct)).Manual)
-            return StatusCode(403,new{ok=false,message="Manual payment permission is required."});
-        if(input==null||!ModelState.IsValid||input.Amount<=0||decimal.Round(input.Amount,2)!=input.Amount||
-            string.IsNullOrWhiteSpace(input.Method)||CorporateLedgerSql.IsCompanyCredit(input.Method)||
-            input.Method.Trim().Equals("Complementary",StringComparison.OrdinalIgnoreCase))
-            return BadRequest(new{ok=false,message="Select a real payment method and positive amount."});
-        var context=await CompanyLedgerPaymentAccess.ResolveAsync(_connection,s.HotelId,s.UserId,companyId,input.RegId,false,ct);
-        if(context==null||input.Amount>context.Balance)
-            return BadRequest(new{ok=false,message="The booking is not payable or the balance has changed."});
-        // Share the existing Check-In payment service and its transaction/audit rules.
-        // Never accept client-submitted gateway IDs, status or room-security changes.
-        var result=await checkIn.RecordPaymentAsync(s.HotelId,s.UserId,s.UserName,
-            HttpContext.Connection.RemoteIpAddress?.ToString()??"",
-            new RecordCheckInPaymentRequest{RegId=context.RegId,VisitId=context.VisitId,Amount=input.Amount,
-                Method=input.Method,Note=input.Note},ct);
-        return Json(new{ok=result.Success,message=result.Message,regId=result.RegId,id=result.Id,data=result.Data});
+        try
+        {
+            var s=await _master.GetOrBuildAsync(HttpContext,ct);
+            if(!CanAccess(s)||!ScopeMatch(s,expectedHotelId)||Council(s)||!(await GetPaymentOptions(s,ct)).Manual)
+                return StatusCode(403,new{ok=false,message="Manual payment permission is required."});
+            if(input==null||!ModelState.IsValid||input.Amount<=0||decimal.Round(input.Amount,2)!=input.Amount||
+                string.IsNullOrWhiteSpace(input.Method)||CorporateLedgerSql.IsCompanyCredit(input.Method)||
+                input.Method.Trim().Equals("Complementary",StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new{ok=false,message="Select a real payment method and positive amount."});
+            var context=await CompanyLedgerPaymentAccess.ResolveAsync(_connection,s.HotelId,s.UserId,companyId,input.RegId,false,ct);
+            if(context==null||input.Amount>context.Balance)
+                return BadRequest(new{ok=false,message="The booking is not payable or the balance has changed."});
+
+            // ICheckInService is not registered in Program.cs. Construct it from
+            // the registered dependencies just as CheckInController and
+            // FrontDeskCalendarController do, after permission/balance checks.
+            var checkIn=new CheckInService(configuration,_clock,httpClientFactory,availabilityQueue,
+                loggerFactory.CreateLogger<CheckInService>());
+
+            // Share the existing Check-In payment service and its transaction/audit rules.
+            // Never accept client-submitted gateway IDs, status or room-security changes.
+            var result=await checkIn.RecordPaymentAsync(s.HotelId,s.UserId,s.UserName,
+                HttpContext.Connection.RemoteIpAddress?.ToString()??"",
+                new RecordCheckInPaymentRequest{RegId=context.RegId,VisitId=context.VisitId,Amount=input.Amount,
+                    Method=input.Method,Note=input.Note},ct);
+            return Json(new{ok=result.Success,message=result.Message,regId=result.RegId,id=result.Id,data=result.Data});
+        }
+        catch(OperationCanceledException) when(ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch(Exception ex)
+        {
+            // Keep unexpected server/SQL details in the server log, not the browser.
+            _logger.LogError(ex,"Company ledger manual payment failed. Trace ID: {TraceId}",HttpContext.TraceIdentifier);
+            return StatusCode(500,new{ok=false,message="Unable to confirm the payment. Check the booking payment history before trying again.",
+                traceId=HttpContext.TraceIdentifier});
+        }
     }
 
     public sealed record OnlineRequest(string RegId,decimal Amount,string PaymentMode);

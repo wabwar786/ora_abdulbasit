@@ -1616,30 +1616,61 @@ ${tag}`:tag;
     try{
       const rooms=await api(`/CheckIn/CheckoutRooms?regId=${encodeURIComponent(d.regId)}`);
       if(!Array.isArray(rooms)||!rooms.length){showToast('No currently checked-in rooms in this reservation.',true);return;}
+      // Credit eligibility is read from the shared Check-In service using the hotel date.
+      // A denied/unavailable quote must not redirect a Council user or prevent normal checkout.
+      let credit=null;
+      try {
+        const response=await fetch('/CheckIn/CompanyCredit?regId='+encodeURIComponent(d.regId)+'&expectedHotelId='+encodeURIComponent(cfg.hotelId||''),
+          {credentials:'same-origin',headers:{Accept:'application/json'},cache:'no-store'});
+        if(response.ok) credit=await response.json();
+      } catch { /* normal checkout remains available */ }
       const balance=Number(d.balance||0);
       const list=rooms.map(r=>`<label class="fdc-checkout-room"><input type="checkbox" data-checkout-payment="${Number(r.paymentId)}" checked><span><b>Room ${esc(r.roomNo||'Unassigned')}</b> · ${esc(r.category||'')}<small>${esc(r.guestName||'Guest')} · ${esc(String(r.arrival||'').slice(0,10))} to ${esc(String(r.departure||'').slice(0,10))}</small></span></label>`).join('');
       openModal('Check-Out',
         `<p class="fdc-info">${balance>0.005?`Reservation balance: <b>${money(balance)}</b>. The final room requires settlement.`:'Select the checked-in rooms you want to check out.'} Only selected rooms will be processed.</p>`+
         `<label class="fdc-checkout-all"><input type="checkbox" id="fdcCheckoutAll" checked> Select all checked-in rooms</label>`+
-        `<div class="fdc-checkout-room-list">${list}</div><div id="fdcCheckoutCount" class="fdc-checkout-count"></div>`,
+        `<div class="fdc-checkout-room-list">${list}</div><div id="fdcCheckoutCount" class="fdc-checkout-count"></div>`+
+        (credit?.eligible ? `<div id="fdcCompanyCredit" style="margin-top:10px;padding:10px 12px;border:1px solid #c7dce9;border-radius:7px;background:#f2f7fb;color:#254967">
+          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fdcBillCompany"> Bill to Company</label>
+          <div style="font-size:12px;margin:5px 0 0 23px">${esc(credit.company)} · ${money(credit.remaining)}</div>
+          <small style="display:block;margin-left:23px">Transfer the remaining balance to the company ledger; no guest payment is recorded.</small>
+        </div>` : (credit?.reason ? `<p class="fdc-info">${esc(credit.reason)}</p>` : '')),
         `<button class="fdc-btn" data-close-modal>Cancel</button><button class="fdc-btn danger" id="confirmCheckout">Check-Out Selected</button>`);
       const boxes=()=>[...modalBody.querySelectorAll('[data-checkout-payment]')];
       const all=$('fdcCheckoutAll'),button=$('confirmCheckout');
+      const creditBox=$('fdcCompanyCredit'),billCheck=$('fdcBillCompany');
+      let submitting=false, previouslyEligible=false;
       const sync=()=>{
         const selected=boxes().filter(b=>b.checked).length;
         all.checked=selected===boxes().length;all.indeterminate=selected>0&&selected<boxes().length;
         $('fdcCheckoutCount').textContent=`${selected} of ${boxes().length} selected`;
-        button.disabled=selected===0;
+        const canBill=!!credit?.eligible && selected===boxes().length && selected>0;
+        if(creditBox) creditBox.hidden=!canBill;
+        if(billCheck){
+          if(!canBill) billCheck.checked=false;
+          else if(!previouslyEligible) billCheck.checked=true;
+        }
+        previouslyEligible=canBill;
+        button.disabled=submitting||selected===0;
       };
       all.onchange=()=>{boxes().forEach(b=>b.checked=all.checked);sync();};
       boxes().forEach(b=>b.onchange=sync);
+      if(billCheck) billCheck.onchange=sync;
       button.onclick=async e=>{
         const ids=boxes().filter(b=>b.checked).map(b=>Number(b.dataset.checkoutPayment));
-        if(!ids.length)return;
+        if(!ids.length||submitting)return;
+        const bill=!!billCheck?.checked;
+        const controls=[all,...boxes(),billCheck].filter(Boolean);
+        submitting=true;
+        controls.forEach(el=>el.disabled=true);
         try{
-          await mutate(cfg.checkoutUrl,{regId:d.regId,paymentIds:ids,paymentMethod:'',force:false},'Checking out…',e.currentTarget);
+          await mutate(cfg.checkoutUrl,{regId:d.regId,paymentIds:ids,paymentMethod:bill?'Bill to Company':'',force:false,
+            ...(bill?{expectedHotelId:String(cfg.hotelId||''),expectedCompany:credit.company,expectedCompanyBalance:credit.remaining}:{})},'Checking out…',e.currentTarget);
           closeModal();closeDrawer();await loadCalendar(state.start,true);
-        }catch{}
+        }catch{}finally{
+          submitting=false;controls.forEach(el=>el.disabled=false);
+          if(button.isConnected) sync();
+        }
       };
       sync();
     }catch(e){showToast(e.message||'Unable to load checkout rooms.',true);}

@@ -6,7 +6,16 @@ namespace Orapmshms.Services;
 // All company identity and credit decisions are made against the current hotel and saved reservation.
 internal static class CorporateLedgerSql
 {
-    internal sealed record Company(long Id, string Name, string Address, string TaxNumber, bool Active, bool Credit);
+    internal sealed record Company(long Id, string Name, string Address, string TaxNumber, bool Active, bool Credit, DateTime? ContractStart, DateTime? ContractEnd)
+    {
+        internal bool CreditAllowedOn(DateTime hotelDate) =>
+            Active && Credit && ContractStart.HasValue && ContractEnd.HasValue &&
+            ContractStart.Value.Date <= hotelDate.Date && hotelDate.Date <= ContractEnd.Value.Date;
+        internal string CreditBlockReason(DateTime hotelDate) =>
+            !Active || !Credit ? "" :
+            !ContractStart.HasValue || !ContractEnd.HasValue ? "Complete the company contract dates before using credit." :
+            !CreditAllowedOn(hotelDate) ? "The hotel date is outside the company contract period." : "";
+    }
     internal static bool IsCompanyCredit(string? value) =>
         new[] { "credit", "bill to company", "credit / bill to company", "credit/bill to company" }
             .Contains((value ?? "").Trim(), StringComparer.OrdinalIgnoreCase);
@@ -46,13 +55,13 @@ SELECT TOP(1) CASE WHEN EXISTS(SELECT 1 FROM dbo.SourceTB x WHERE x.hotel_id=@ho
     {
         if(string.IsNullOrWhiteSpace(name)) return null;
         await using var cmd=Query(cn,tx,@"
-SELECT TOP(2) id, company, ISNULL(address,''), ISNULL(vat_no,''), ISNULL(is_active,1), ISNULL(allow_credit,0)
+SELECT TOP(2) id, company, ISNULL(address,''), ISNULL(vat_no,''), ISNULL(is_active,1), ISNULL(allow_credit,0), contract_start_date, contract_end_date
 FROM dbo.CompaniesTB WHERE hotel_id=@hotel AND LTRIM(RTRIM(company))=@name ORDER BY id;",hotel,"");
         cmd.Parameters.Add("@name",SqlDbType.NVarChar,250).Value=name.Trim();
         await using var rd=await cmd.ExecuteReaderAsync(ct);
         if(!await rd.ReadAsync(ct)) return null;
         var company=new Company(Convert.ToInt64(rd[0]),Convert.ToString(rd[1])??"",Convert.ToString(rd[2])??"",
-            Convert.ToString(rd[3])??"",Convert.ToBoolean(rd[4]),Convert.ToBoolean(rd[5]));
+            Convert.ToString(rd[3])??"",Convert.ToBoolean(rd[4]),Convert.ToBoolean(rd[5]),rd.IsDBNull(6)?null:rd.GetDateTime(6),rd.IsDBNull(7)?null:rd.GetDateTime(7));
         // Name-based legacy reservation links must not silently choose an ambiguous company.
         return await rd.ReadAsync(ct) ? null : company;
     }
@@ -88,6 +97,8 @@ WHERE CONVERT(nvarchar(100),user_id)=@user AND LOWER(LTRIM(RTRIM(role)))='counci
         var company=await FindCompanyAsync(cn,tx,hotel,name,ct);
         if(company is null || !company.Active || !company.Credit)
             throw new InvalidOperationException("The saved reservation company is not active or is not allowed credit.");
+        if(!company.CreditAllowedOn(date))
+            throw new InvalidOperationException(company.CreditBlockReason(date));
         // Prefer values from the same latest snapshot that supplied checkoutRemaining.
         await using(var snapshot=Query(cn,tx,@"SELECT TOP(1) TRY_CONVERT(decimal(18,2),grand_total),
  TRY_CONVERT(decimal(18,2),paid_amount) FROM dbo.PaymentsUpdateTB

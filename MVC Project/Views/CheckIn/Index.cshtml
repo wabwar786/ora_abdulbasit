@@ -942,6 +942,7 @@
                                 <option value="Complementary">Complementary</option>
                             </select>
                         </div>
+                        <small id="companyCreditPaymentNote" class="hidden" style="color:#53667a;font-size:12px">Bill to Company transfers the outstanding balance at final checkout only.</small>
                         <div class="pay-row"><label for="paidAmount">Paid Amount</label><div class="money-input money-input-suffix" data-currency="@Model.Currency"><input id="paidAmount" type="number" min="0" step="0.01" value="0" /></div></div>
                         <div class="pay-row"><label>Already Paid</label><div class="money-input money-input-suffix" data-currency="@Model.Currency"><input id="alreadyPaid" readonly value="@Model.Totals.PaidAmount.ToString("N2")" /></div></div>
                         <div id="companyTransferredRow" class="pay-row @(Model.Totals.CompanyTransferred>0?"":"hidden")"><label>Transferred to company</label><div class="money-input money-input-suffix" data-currency="@Model.Currency"><input id="companyTransferred" readonly value="@Model.Totals.CompanyTransferred.ToString("N2")" /></div></div>
@@ -1276,22 +1277,6 @@
 
     <div id="sourceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"><section class="dialog"><div class="modal-head"><i class="modal-dot"></i><h2>MANAGE SOURCE</h2><button type="button" class="modal-close" data-close-modal="sourceModal">×</button></div><div class="modal-body"><div class="modal-field"><label for="sourceValue">Source</label><input id="sourceValue" /></div><div class="modal-actions"><button id="addSource" type="button" class="btn btn-primary">Add</button><button id="deleteSource" type="button" class="btn btn-outline">Delete</button></div></div></section></div>
 
-    <div id="companyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-        <section class="dialog">
-            <div class="modal-head"><i class="modal-dot"></i><h2>MANAGE COMPANY</h2><button type="button" class="modal-close" data-close-modal="companyModal">×</button></div><div class="modal-body company-modal-grid">
-                <div class="modal-field"><label for="companyValue">Company</label><input id="companyValue" /></div><div class="modal-field"><label for="companyPerson">Contact Person</label><input id="companyPerson" /></div><div class="modal-field"><label for="companyEmail">Email</label><input id="companyEmail" type="email" /></div><div class="modal-field"><label for="companyPhone">Phone</label><input id="companyPhone" /></div><div class="modal-field"><label for="companyAddress">Address</label><input id="companyAddress" /></div><div class="modal-field">
-                    <label for="companyCountry">Country</label><select id="companyCountry">
-                        <option value="">--Select--</option>@foreach (var o in Model.Countries)
-
-                        {
-                            <option value="@o.Value">@o.Text</option>
-                        }
-                    </select>
-                </div><div class="modal-actions"><button id="addCompany" type="button" class="btn btn-primary">Add</button><button id="deleteCompany" type="button" class="btn btn-outline">Delete</button></div>
-            </div>
-        </section>
-    </div>
-
     <div id="auditModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="auditModalTitle">
         <section class="dialog payment-audit-dialog">
             <div class="payment-audit-header">
@@ -1323,5 +1308,6 @@
     <script src="~/js/record-payment.js" asp-append-version="true"></script>
     <script src="~/js/room-security.js" asp-append-version="true"></script>
     <script src="~/js/refund-payment.js" asp-append-version="true"></script>
+    <script src="~/js/company-account-picker.js" asp-append-version="true"></script>
     <script src="~/js/checkin-mvc.js" asp-append-version="true"></script>
 }

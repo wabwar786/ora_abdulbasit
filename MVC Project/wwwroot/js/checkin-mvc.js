@@ -113,6 +113,10 @@
     // The stored value in PaymentsUpdateTB can be empty ("Select") until paid.
     let pendingPaymentMethod = null;
     let pendingPaymentMethodRegId = '';
+    let creditLookupVersion = 0;
+    let creditPreferenceContext = '';
+    let creditOptedOut = false;
+    let previousReceiptMethod = '';
     let fbrTaxMethodVersion = 0;
     let fbrTaxMethodQueue = Promise.resolve();
 
@@ -170,7 +174,7 @@
             showOnlineCard: cardAllowed && stripeConfigured,
             showPdqPayment: cardAllowed && pdqConfigured,
             preferredMethod,
-            defaultMethod: preferredMethod === 'online' ? 'Card' : (byId('paymentMethod')?.value || 'Cash'),
+            defaultMethod: preferredMethod === 'online' ? 'Card' : (receiptPaymentMethod() || 'Cash'),
             urls: {
                 recordPaymentUrl: urls.recordPayment,
                 pdqUrl: app.dataset.terminalUrl || '/TerminalCardPayment.aspx'
@@ -517,8 +521,102 @@
     byId('company')?.addEventListener('change', () => {
         retainedCompany='';
         byId('existingCompanyNote')?.classList.add('hidden');
+        void refreshCompanyCredit();
     });
     const isCompanyCredit = value => ['credit','bill to company','credit / bill to company','credit/bill to company'].includes(String(value||'').trim().toLowerCase());
+    // Bill to Company is a checkout instruction, never a receipt method.
+    const companyKey = value => String(value || '').trim().toLowerCase();
+    function selectedCompanyName() {
+        return byId('company')?.value || retainedCompany || '';
+    }
+    function companyCreditContext() {
+        return JSON.stringify([String(state.hotelId || ''), regId, companyKey(selectedCompanyName())]);
+    }
+    function receiptPaymentMethod() {
+        const selected = byId('paymentMethod')?.value || '';
+        return !isCompanyCredit(selected) ? selected : (isCompanyCredit(previousReceiptMethod) ? '' : previousReceiptMethod);
+    }
+    function syncCreditPaymentUi() {
+        const billing = isCompanyCredit(byId('paymentMethod')?.value);
+        byId('companyCreditPaymentNote')?.classList.toggle('hidden', !billing);
+        const amount = byId('paidAmount');
+        if (amount) {
+            if (billing) {
+                amount.value = '0';
+                // Do not override an existing disabled state owned by another UI feature.
+                if (amount.dataset.creditPrevDisabled === undefined)
+                    amount.dataset.creditPrevDisabled = amount.disabled ? '1' : '0';
+                amount.disabled = true;
+                const balance = byId('balance');
+                if (balance) balance.textContent = amountOnly(toNumber(state.totals?.remaining));
+            } else if (amount.dataset.creditPrevDisabled !== undefined) {
+                amount.disabled = amount.dataset.creditPrevDisabled === '1';
+                delete amount.dataset.creditPrevDisabled;
+            }
+        }
+    }
+    function syncCreditPreferenceContext() {
+        const context = companyCreditContext();
+        if (creditPreferenceContext !== context) {
+            creditPreferenceContext = context;
+            creditOptedOut = false;
+            const method = byId('paymentMethod')?.value || '';
+            previousReceiptMethod = !isCompanyCredit(method) ? method : (isCompanyCredit(state.totals?.paymentMethod) ? '' : (state.totals?.paymentMethod || ''));
+        }
+    }
+    function applyCompanyCreditQuote(quote, autoSelect = true) {
+        const select = byId('paymentMethod');
+        if (!select) return false;
+        syncCreditPreferenceContext();
+        const company = companyKey(selectedCompanyName());
+        const eligible = !!(quote?.eligible && company && company === companyKey(quote.company));
+        const selected = select.value;
+        if (!isCompanyCredit(selected)) previousReceiptMethod = selected;
+        // Server payment method lists intentionally omit credit aliases. Add at most one
+        // canonical option locally, using the authenticated per-reservation quote.
+        [...select.options].filter(o => isCompanyCredit(o.value)).forEach(o => o.remove());
+        if (eligible) {
+            const opt = document.createElement('option');
+            opt.value = 'Bill to Company';
+            opt.textContent = 'Bill to Company';
+            select.appendChild(opt);
+            const mayDefault = autoSelect && !creditOptedOut && toNumber(byId('paidAmount')?.value) <= 0;
+            select.value = isCompanyCredit(selected) || mayDefault ? opt.value : selected;
+        } else {
+            select.value = isCompanyCredit(selected) ? previousReceiptMethod : selected;
+        }
+        syncCreditPaymentUi();
+        return eligible;
+    }
+    async function refreshCompanyCredit() {
+        const request = ++creditLookupVersion;
+        const context = companyCreditContext();
+        const company = companyKey(selectedCompanyName());
+        if (creditPreferenceContext !== context) applyCompanyCreditQuote(null);
+        if (!regId || state.showCheckOutAction !== true || isCheckedOutReadOnly() ||
+            !company || company !== companyKey(state.guest?.company)) {
+            applyCompanyCreditQuote(null);
+            return;
+        }
+        const query = `${urls.companyCredit}?regId=${encodeURIComponent(regId)}&expectedHotelId=${encodeURIComponent(state.hotelId || '')}`;
+        const quote = await api(query).catch(() => null);
+        if (request !== creditLookupVersion || context !== companyCreditContext()) return;
+        applyCompanyCreditQuote(quote);
+    }
+    function onPaymentMethodChanged() {
+        syncCreditPreferenceContext();
+        const method = byId('paymentMethod')?.value || '';
+        creditOptedOut = !isCompanyCredit(method);
+        if (creditOptedOut) previousReceiptMethod = method;
+        syncCreditPaymentUi();
+        // Retain the existing FBR behaviour for real payment methods only.
+        if (!isCompanyCredit(method)) applyFbrTaxModeFromPaymentMethod();
+        else {
+            pendingPaymentMethod = null;
+            pendingPaymentMethodRegId = '';
+            ++fbrTaxMethodVersion;
+        }
+    }
     function setSelectValue(id, value, keepExisting = false) {
         const el = byId(id);
         if (!el || value == null) return;
@@ -965,6 +1063,10 @@
         // reservation's unsaved payment-method selection.
         pendingPaymentMethod = null;
         pendingPaymentMethodRegId = '';
+        ++creditLookupVersion;
+        creditPreferenceContext = '';
+        creditOptedOut = false;
+        previousReceiptMethod = '';
         ++fbrTaxMethodVersion;
         byId('searchResults')?.classList.add('hidden');
         document.querySelector('.search-wrap')?.classList.add('is-loading');
@@ -1009,6 +1111,7 @@
         if (totals.roomSecurity != null) {
             setText('depositDisplay', totals.roomSecurity);
         }
+        void refreshCompanyCredit();
     }
 
     function applyInlineRateResult(row, data) {
@@ -2295,6 +2398,10 @@
         let method = byId('paymentMethod')?.value || '';
         if (byId('complementary')?.checked) method = 'Complementary';
         const paid = toNumber(byId('paidAmount')?.value);
+        if (isCompanyCredit(method)) {
+            if (paid > 0) return message('Choose a receipt payment method before recording payment.', 'error');
+            method = '';
+        }
         if (paid > 0 && !method) return message('Select a payment method.', 'error');
         showBusy(saveAndPrint ? 'Checking in and preparing invoice…' : 'Completing check-in…');
         try {
@@ -2383,6 +2490,7 @@
         const method = (byId('paymentMethod')?.value || '').trim();
         const isComplementary = method.toLowerCase() === 'complementary';
 
+        if (isCompanyCredit(method)) return message('Bill to Company is applied at final checkout. Choose a receipt method to record payment.', 'info');
         if (!method) return message('Select a payment method.', 'error');
         if (!isComplementary && amount <= 0) {
             amountInput?.focus();
@@ -2492,12 +2600,23 @@
 
     async function checkOut() {
         if (!regId) return;
+        const targetRegId = regId;
+        const targetHotelId = String(state.hotelId || '');
+        const targetContext = companyCreditContext();
+        const lookupVersion = ++creditLookupVersion;
+        const isCurrent = () => targetRegId === regId && targetHotelId === String(state.hotelId || '') && targetContext === companyCreditContext();
         try {
             const rooms = await api(`${urls.checkoutRooms}?regId=${encodeURIComponent(regId)}`);
             if (!Array.isArray(rooms) || !rooms.length) return message('No currently checked-in rooms for this reservation.', 'error');
-            const credit = await api(`${urls.companyCredit}?regId=${encodeURIComponent(regId)}`).catch(()=>null);
-            const creditBox=byId('checkoutCompanyCredit'), billCheck=byId('billCompanyCheck');
-            if(billCheck) billCheck.checked=false;
+            if (!isCurrent()) return;
+            const credit = await api(`${urls.companyCredit}?regId=${encodeURIComponent(targetRegId)}&expectedHotelId=${encodeURIComponent(targetHotelId)}`).catch(()=>null);
+            if (!isCurrent() || lookupVersion !== creditLookupVersion) return;
+            const creditBox=byId('checkoutCompanyCredit'), billCheck=byId('billCompanyCheck'), paymentMethod=byId('paymentMethod');
+            const eligible = applyCompanyCreditQuote(credit);
+            // Selecting the existing method and the confirmation checkbox represent
+            // the same intention; partial checkout temporarily suppresses credit.
+            let wantsCredit = eligible && isCompanyCredit(paymentMethod?.value);
+            if(billCheck) billCheck.checked=wantsCredit;
             if(byId('companyCreditText')) byId('companyCreditText').textContent=credit?.eligible ? credit.company+' · '+money(credit.remaining) : '';
             const list = byId('checkoutRoomList');
             list.innerHTML = rooms.map(r => `
@@ -2511,6 +2630,7 @@
             selectAll.indeterminate = false;
             const confirmButton = byId('checkoutConfirmSelected');
             let checkoutSubmitting = false;
+            let checkoutCompleted = false;
             const syncAll = () => {
                 const checks = $$('.mvc-checkout-room-check', list);
                 const chosen = checks.filter(c => c.checked).length;
@@ -2518,24 +2638,34 @@
                 selectAll.indeterminate = chosen > 0 && chosen < checks.length;
                 byId('checkoutSelectedCount').textContent = `${chosen} of ${checks.length} rooms selected`;
                 const savedMatches=String(byId('company')?.value || retainedCompany || '').trim().toLowerCase() === String(credit?.company||'').trim().toLowerCase();
-                const canBill=!!credit?.eligible && savedMatches && chosen===checks.length;
+                const canBill=!!credit?.eligible && savedMatches && eligible && isCurrent() && chosen > 0 && chosen===checks.length;
                 if(byId('checkoutCreditNote')) {
                     const note=credit?.reason || (credit?.eligible && !savedMatches ? 'Save the selected company in Guest Info before using Bill to Company.' : '');
                     byId('checkoutCreditNote').textContent=note;
                     byId('checkoutCreditNote').classList.toggle('hidden',!note);
                 }
                 creditBox?.classList.toggle('hidden',!canBill);
-                if(!canBill && billCheck) billCheck.checked=false;
+                if(billCheck) billCheck.checked = canBill && wantsCredit;
+                if(paymentMethod) paymentMethod.value = canBill && wantsCredit ? 'Bill to Company' : previousReceiptMethod;
+                syncCreditPaymentUi();
                 confirmButton.disabled = checkoutSubmitting || chosen === 0;
             };
             selectAll.onchange = () => { if (checkoutSubmitting) return; $$('.mvc-checkout-room-check', list).forEach(c => { c.checked = selectAll.checked; }); syncAll(); };
             list.onchange = syncAll;
+            if(billCheck) billCheck.onchange=()=>{
+                wantsCredit = !!billCheck.checked;
+                creditOptedOut = !wantsCredit;
+                syncAll();
+            };
             confirmButton.onclick = async () => {
-                if (checkoutSubmitting) return; // Prevent duplicate checkout requests.
+                if (checkoutSubmitting || checkoutCompleted) return; // Prevent duplicate checkout requests.
+                if (!isCurrent()) return message('Reservation changed. Close checkout and try again.', 'error');
+                syncAll();
                 const ids = $$('.mvc-checkout-room-check:checked', list).map(c => Number(c.value));
                 if (!ids.length) return;
-                const selectedMethod=byId('paymentMethod')?.value || '';
-                const method = billCheck?.checked ? 'Bill to Company' : (isCompanyCredit(selectedMethod) ? '' : selectedMethod);
+                const billSelected = !!billCheck?.checked;
+                const selectedMethod=paymentMethod?.value || '';
+                const method = billSelected ? 'Bill to Company' : (isCompanyCredit(selectedMethod) ? '' : selectedMethod);
                 checkoutSubmitting = true;
                 confirmButton.disabled = true;
                 confirmButton.setAttribute('aria-busy', 'true');
@@ -2545,12 +2675,16 @@
                     ...$$('[data-close-modal="checkoutRoomsModal"]')];
                 modalControls.forEach(el => { el.disabled = true; });
                 try {
-                    const r = await api(urls.checkOut, { method:'POST', body:{regId,paymentIds:ids,paymentMethod:method,force:false,...(billCheck?.checked ? {expectedHotelId:String(state.hotelId || ''),expectedCompany:credit.company,expectedCompanyBalance:credit.remaining} : {})} });
+                    const r = await api(urls.checkOut, { method:'POST', body:{regId:targetRegId,paymentIds:ids,paymentMethod:method,force:false,...(billSelected ? {expectedHotelId:targetHotelId,expectedCompany:credit.company,expectedCompanyBalance:credit.remaining} : {})} });
                     if (!r.ok) return message(r.message, 'error');
+                    checkoutCompleted = true;
+                    ++creditLookupVersion;
+                    // Do not let the old modal restore its credit choice after a successful checkout.
+                    applyCompanyCreditQuote(null);
                     closeModal('checkoutRoomsModal');
                     message(r.message, 'success');
                     if (r.redirectUrl) window.open(r.redirectUrl, '_blank', 'noopener');
-                    await refreshReservationUi(regId);
+                    if (isCurrent()) await refreshReservationUi(targetRegId);
                 } catch(e) {
                     message(e.message || 'Checkout could not be completed.', 'error');
                 } finally {
@@ -2558,7 +2692,7 @@
                     confirmButton.innerHTML = originalLabel;
                     confirmButton.removeAttribute('aria-busy');
                     modalControls.forEach(el => { el.disabled = false; });
-                    syncAll();
+                    if (!checkoutCompleted && isCurrent()) syncAll();
                 }
             };
             syncAll();
@@ -3387,41 +3521,6 @@
         } catch (e) { message(e.message, 'error'); } finally { hideBusy(); }
     }
 
-    async function manageCompany(add) {
-        const value = byId('companyValue')?.value.trim() || '';
-        if (!value) return message('Enter a company.', 'error');
-        showBusy(add ? 'Adding company…' : 'Deleting company…');
-        try {
-            const r = await api(add ? urls.addCompany : urls.deleteCompany, {
-                method: 'POST',
-                body: add ? {
-                    value,
-                    contactPerson: byId('companyPerson')?.value.trim() || '',
-                    email: byId('companyEmail')?.value.trim() || '',
-                    phone: byId('companyPhone')?.value.trim() || '',
-                    address: byId('companyAddress')?.value.trim() || '',
-                    country: byId('companyCountry')?.value || ''
-                } : { value }
-            });
-            if (!r.ok) return message(r.message, 'error');
-            const select = byId('company');
-            if (select) {
-                const existing = [...select.options].find(o => o.value.toLowerCase() === value.toLowerCase());
-                if (add) {
-                    const option = existing || new Option(value, value);
-                    if (!existing) select.add(option);
-                    select.value = option.value;
-                } else if (existing) {
-                    const wasSelected = select.value === existing.value;
-                    existing.remove();
-                    if (wasSelected) select.value = '';
-                }
-            }
-            closeModal('companyModal');
-            message(r.message, 'success');
-        } catch (e) { message(e.message, 'error'); } finally { hideBusy(); }
-    }
-
     function utf8Base64(value) {
         const bytes = new TextEncoder().encode(String(value ?? ''));
         let bin = '';
@@ -3438,7 +3537,7 @@
         qs.set('visit', utf8Base64(visitId));
         qs.set('paidAmount', utf8Base64(String(toNumber(byId('paidAmount')?.value))));
         qs.set('payable', utf8Base64(String(state.totals?.payable ?? state.totals?.grandTotal ?? 0)));
-        qs.set('paymethod', utf8Base64(byId('paymentMethod')?.value || ''));
+        qs.set('paymethod', utf8Base64(receiptPaymentMethod()));
         qs.set('hd', current.searchParams.get('hd') || utf8Base64(state.hotelId || ''));
         qs.set('UN', current.searchParams.get('UN') || utf8Base64(state.userName || ''));
         qs.set('UD', current.searchParams.get('UD') || utf8Base64(state.userId || ''));
@@ -3480,6 +3579,8 @@
         updateChargeMode();
         syncChargeOptionalColumns();
 
+        // Only actual in-house, credit-eligible reservations get the checkout method.
+        void refreshCompanyCredit();
         // Load the full rate-plan list in the background as the page opens.
         void preloadRatePlans();
     }
@@ -3634,7 +3735,7 @@
     byId('roomChangeSave')?.addEventListener('click', saveRoomChange);
 
     byId('recordPayment')?.addEventListener('click', recordPayment);
-    byId('paymentMethod')?.addEventListener('change', applyFbrTaxModeFromPaymentMethod);
+    byId('paymentMethod')?.addEventListener('change', onPaymentMethodChanged);
     byId('paidAmount')?.addEventListener('input', () => {
         const total = toNumber(state.totals?.grandTotal);
         const already = toNumber(state.totals?.paidAmount);
@@ -3747,9 +3848,11 @@
     byId('manageSource')?.addEventListener('click', () => openModal('sourceModal'));
     byId('addSource')?.addEventListener('click', () => manageSource(true));
     byId('deleteSource')?.addEventListener('click', () => manageSource(false));
-    byId('manageCompany')?.addEventListener('click', () => openModal('companyModal'));
-    byId('addCompany')?.addEventListener('click', () => manageCompany(true));
-    byId('deleteCompany')?.addEventListener('click', () => manageCompany(false));
+    byId('manageCompany')?.addEventListener('click', () => {
+        const openedReg = regId;
+        window.CompanyAccountPicker.open({hotelId:state.hotelId, select:byId('company'),
+            canSelect:()=>regId===openedReg, onError:e=>message(e,'error')});
+    });
 
     byId('dateTaxContinue')?.addEventListener('click', () => resolveDateChangeTaxSelection(true));
     byId('dateTaxCancel')?.addEventListener('click', () => resolveDateChangeTaxSelection(false));
