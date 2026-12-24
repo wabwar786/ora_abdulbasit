@@ -1,0 +1,421 @@
+/* =========================================================================
+   HotelSignUp  -  hsignup-
+   Design preview v3. Page content only - no sidebar, top bar or banner.
+   Same visual language as the approved LoginHMS page, so signup and login
+   read as one product. Every name carries the hsignup- prefix and the
+   tokens sit on .hsignup-root, never on :root.
+   ========================================================================= */
+
+.hsignup-root {
+    /* brand - taken from the approved login page */
+    --hsignup-teal:      #0f7490;
+    --hsignup-teal-2:    #116b85;
+    --hsignup-teal-soft: #e8f6f7;
+    --hsignup-teal-line: #cfe9ed;
+    --hsignup-mint:      #34bb96;
+
+    --hsignup-navy:      #102f5c;
+    --hsignup-ink:       #0f2340;
+    --hsignup-text:      #334155;
+    --hsignup-muted:     #64748b;
+    --hsignup-soft:      #94a3b8;
+    --hsignup-faint:     #aab5c4;
+    --hsignup-line:      #e5e9f0;
+    --hsignup-line-2:    #f1f5f9;
+    --hsignup-surface:   #ffffff;
+    --hsignup-field:     #f8fafc;
+    --hsignup-green:     #127a63;
+    --hsignup-green-bg:  #e8f6f1;
+    --hsignup-green-line:#cfe9e0;
+    --hsignup-red:       #c0392b;
+    --hsignup-red-bg:    #fdf0ee;
+    --hsignup-red-line:  #f6d9d4;
+
+    --hsignup-font: 'Montserrat', 'Segoe UI', Tahoma, system-ui, Arial, sans-serif;
+    --hsignup-fs-body:  12.5px;
+    --hsignup-fs-label: 11.5px;
+    --hsignup-fs-sm:    11.5px;
+    --hsignup-ease: cubic-bezier(.4,0,.2,1);
+
+    font-family: var(--hsignup-font);
+    font-size: var(--hsignup-fs-body);
+    color: var(--hsignup-text);
+    -webkit-font-smoothing: antialiased;
+}
+.hsignup-root *, .hsignup-root *::before, .hsignup-root *::after { box-sizing: border-box; }
+.hsignup-root [hidden] { display: none !important; }
+.hsignup-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.hsignup-ic { width: 15px; height: 15px; flex: none; display: block; }
+
+/* ------------------------------------------------------------ page */
+.hsignup-page {
+    min-height: 100vh;
+    padding: 30px 22px 34px;
+    display: flex; align-items: flex-start; justify-content: center;
+    background: #f1f4f8;
+}
+.hsignup-shell { width: 100%; max-width: 1020px; }
+
+/* ------------------------------------------------------------ card */
+.hsignup-card {
+    background: var(--hsignup-surface);
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid var(--hsignup-line);
+    box-shadow: 0 10px 30px rgba(15,35,64,.07), 0 1px 2px rgba(15,35,64,.05);
+    display: grid;
+    grid-template-columns: 296px minmax(0,1fr);
+}
+
+/* ------------------------------------------------------------ rail */
+.hsignup-rail {
+    position: relative; overflow: hidden;
+    padding: 28px 24px 26px;
+    background: linear-gradient(170deg, #f4fbfb 0%, #eef6fa 52%, #e9f2f8 100%);
+    border-right: 1px solid var(--hsignup-line);
+    display: flex; flex-direction: column;
+}
+.hsignup-rail::before {
+    content: ""; position: absolute; top: -110px; right: -110px;
+    width: 280px; height: 280px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(52,187,150,.17), transparent 68%);
+    pointer-events: none;
+}
+.hsignup-rail > * { position: relative; }
+
+/* The ORAPMS logo, as the real artwork rather than text set in Montserrat.
+
+   The old version drew the wordmark with <text> and guessed at it: the colours
+   were wrong, the tagline was uppercase and letter-spaced, and the O was a
+   plain letter O - the real one is the brand mark with a wedge cut out of the
+   upper right, which no font can produce.
+
+   It is inlined here instead of shipped as a file in wwwroot/img, so there is
+   nothing extra to copy on merge and nothing that can 404. 6 KB, carried by
+   the stylesheet, so it is cached with it. 413x114 artwork shown at 38px, so
+   it stays sharp on a high-DPI screen. */
+.hsignup-logo {
+    display: block;
+    height: 38px;
+    width: 138px;                 /* 413 x 114, the artwork's own ratio */
+    margin-bottom: 22px;
+    background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAZ0AAAByCAMAAAC/ZPxzAAAAkFBMVEUBAQIEBQfxWgHwuQAAiZMFBQcEBQcBlJzzYAAEam4AdZnxWwAB+fsAiZP1GQD2mQD/+QHxqQAAiZNfIgPyWwHxtgCnYAduZAmbLwIQoXkCLFgAq9UAfPpfdF9bmmaioBX5wgAAAP9XKgT6wgD9xQCgVwId4az/+Wr4//8CaiAA/wBq76GNNAT1cXFjTwVhnRXTNeioAAAAMHRSTlMF9Pj5+F+gERELClYCYAgdA1igFJ6kDQsVCQ4JAggKDPkBUKhlWAYEAwoBB1UDcAYaSL2gAAAYDklEQVR42u2dB4PbKNOA0eaGZq0kR7Yk21vSk2vv9///3ceACgiEir2XtuQuG69VeZjCMAAhv2pJhVhymBDiffvPTH90vi25dWTqnmh95JHrS6b+rnitP8SfJePtEYz84kWwRXSElEx2lVMTxpjDoOBl/2/m1pn1kfPIY+BxHMv8w3AumDkp/XXBnFs6sWP6b1MpZbjOe3nqvpLuFYaPj9n0fRjKTsMzvqCtNOS1mEozGPxGPaIj1YEXIx1pOtKcSl/l5lLTTb1jKDUlddZpojBHYn/x6sdaz2J6TwpVCTygcphTpP6LhK9V8krpIonHCF2k0P8K0NEXE/h5oqjzWC/F2a8LRrkDprae0kAR7CR0bb03gtOM7DIvHDZEcPYg2ISaRJslTqIHcnm4qP8yC3hv/U54vdPzczFRntTXT888L5QlXObPqAJW+UnoSBYpUv//Bf96VMbAbqSp1LzyzCoaYJFqRVgUXjuQ+GvNuNSFdyUn73vD1v58eqx5FimqaZifF7nEZQNKaeIU9YtZRjBXNtQ3AB2eQD3D9JGlcknZ/XzRoFQ1aIuR9g6BorHzinLbLkp4ztVYeap2QGrywT+Fq1OKvo4RU00QOs/z/VzJAS3aPJokXGYAJbNlAWKXDA09RPjoohRw//btH3PlbUuoV1lc17Vq9fu7cdk1zd/quNpyrtuuEPIsPx/GJxwQaOscKw8SoADIMgXm+Ga+fPysbjNdP4VmE63f6+j01ZvKBfIbYTzRu1xCBwEpQqjfjIOk6TwoOsc7v7KhVhirkfugPiqrU3/Y3fk8rUPlRRBeft4fl6DBkm+tkRvSMXzifZK5J6FhX3khHQOIocCkuq6V7Q/SuTtwjnan4l7XUZ0cgNPSMQqKpd8APi1Fg3RKFmm1dL5ib0JH1256VStJAuIjLsvpoIZjZ6zkUssO0jmEaxu7R65XkCtzRGDq+J6Owpjv36woecbYFVVyMzpJzL4vaSUh8TmTNXQ0H1UbjeKi6exCta0MSRqqshQgJDodHX1GA/vjm3V0TuhsBOEsqtVb0ZlQTsvhBC4gzvdr4Bg8SEc1WZkFFRVWNxFp68u0IqG6j2dSBmH2dFAbZp/erCv7LOgVpAvZDHRS9EiluIKOUk7i4j8JgxUXGJ98/8cfq/EYk8/EBJ27Xa5qTDDRlBjWTLUhkt9Ic7iL0AHxxLP9m9V0vohr2mtH5728WnZC0oOuKF3D1w3Ms7V0EI8SHlX9jGUTdA4fdPRHoqOmvGvtEahWNcUS6YAQompWw3mTNyePjlwBJ3FHOMAZt0iuxqN0yMoLON239XQUHtWVV++Ryik6d/+gT8AUnX8VnQzVoBDw4RChg7VSkk/r6RA2tnGqvcLy9mopQ+y2EnK5gk7A8aLX8N1A54+3bZxZTmk29KrVpVWHKBO606q83rKZOninI0Qpy/P1oqO9AjFur2uq1Qq3g67e9Bo6nudGrxK/TXTuUVFV/07TUXiU6DyYiHbFGzHR1XHsTvnh4wY6jRmg2lwlYx8PyDV0xroNrrvCFjqIRz7xMkLnbgeplH34WbHkhzidC8l2K8m8e4eys9WVHujIFEfkIbkFnZFuo9uukF5DB3VbxqsYnQPooTnlRhudHgNpGDb8GKr+WDkGIzk0ErM0xTJL1AR0L2n/O7iOTrL4USLa8XIdnXvlVWdKIO4iwvNVCqnsk7qXFBHR6TQb58F+6LsJRu+Ob46q55ovtsOuSehgUHRHzjYJGqFDEzpbubNC3Me1YcJ5ob3f6NN5Ox4/CAUT3io6j+wxQkc5Bo/oTqfky/mRR0RH01GPk+UBAO+Ox4/HYFG//vjx+CnPi0V6TbM5Bw70T4JJOtTt+IZrd0b2ukZStpeIeyr3oVgN09kxOGCAfwfCCW/Z0wydNhoqMXabh0M+ruwEeqLH/YeigKrI/fL8Ic+B5xU5M+b28JcHWXTl6g6OU8vQjwbMhzohdi9Y4nKHCEOEjmRC6aSUfCuKEjPWRADPW+WEKVc2SgcDOiz9S2DQNAKnszs+nWOhnh0gGEWDMuNlw0tM9XJcagj38cKpJqpmiNebpxHZGZeHQOVCRMVCIOZEpwH7dFgrdKSseBcB8/CoHmkzQ0eH27R5iuq1js6fPh1S/o0ZD+HgL8sKDmKc+hMUHZhOXMTup1c9sJyOCLQGmG4ncBknUVZBPBE6gvNCt9cmL3JucgA9PPfnis3Q0XhIkRVFVHR6n21M5+P/1K3rSGC+TgX5m0BRxkVn+goX9Fn81k+X0wnVLZ0UHaWG1Rlnl44S3slHDslOXur3LZqyNLkbIkSnPE1GzoYuqVKQVQ67uzk6SoH6QbZ9VpKxpneyQ9I2NBZ12OjMgHLkjGWXWkxn4kkiwhOgo4lUTgYO8w8TmSRP8WpXXrVy2Z7JP4c5Okp5yn99u5Mr1zPPByiKIbgRtZTNKTYKq+kk6+jQiaNWNBO6gk6OciPk+ZRepumw4nR5nKFzQMJQzjHUOQcphHy2CgDKptR53jp9q09ea/Tg+ThdClbotXlduND1Cx8FK55k6tgJOnnpRNZF4LD8JOdk527XkAp2h3k6UiiFGooGHPe7nJegbOCf4vRIvrYpo9pNUx4DI3UWbYRzei2q2pZcTITpBIb/YokHy+nUXOc36VYqmHxPal4EZYeJOTo4DscPd/N0MM7GJ8asVddzn+cN5hfWOabJvVcyo4QobdNJ7Dxqulp0QsKzhk56npAduqadTBw8Tcf0IupH5RHnRHqHyZwRxufoqE7PPEHjtxO+j4TVFKH9PidtvinOVGGnwHyTVWkDXYR20vBcZXfW0BGwkk6f6ZShmvMOu9d+4Sydu50P5+DRqcz4e/7m+CYa90RE3AA6DVMZhliBgA2iwwLCcxUdmFBWEcWWLqeDc9OwwjJMoc05BrIY8zxqgR7UmM7hMIciSCc3gWK+JB0HZaidMKFHylJrbtAmOuRaOslCOmseYZqOyM3kQcyL0vm2MtQbFWgQPTpzHkBImoxmE6zIlmZLaUOkXqnG+SZige9zIzrqcufNDjXEEr5XyI60c9PNZBo/kiOaEB2+P85ZIh6mozQMz/LFyWyKD1caV0ppx+G20SGL6dAFHt8L02HsoroXZ/VHytTMEwnE2S5ctaOdH5f+9Gatm7AzEpoq35CvySzYY14WcUI9sN4piHUGF0SF6OLOEqQ30Wx6OEpYM3juQzHqR2zwATozDvQO6vERio523s91nvFVmaD7hkBO6mq2mm9Gxw09BAd4ZszRlXTusV8uhhlW9/fB0benEJ1dNROPvtsRL3Rq6GgTzyq+W8PnuIeysOYW0zU9wE10bDzhoc0XpaPwqD92CY9cCwxAe7JDnqv4WA74xgqz4ttud0oaMLbn3VI8GXZ+Jl8SxE3tzpq0guSaQq/M+mDoLviaLSWxsNqRl+KyC49ctxH1ouQ4Q+S4WHqw45xONlhxU59tTb7Td6NjEtpUrfAAnVjoZpfnj4wH6ZgK1sshVPn+42L99rGEs5iO5s/TSZe7XauS0b4fHZMdG6CDlRzJQawAp8Ufpumwk1RWnvMPnz8tFZ89VMOc+A1B0Mst6cD3p6NniZQ5Ofl0AOeNTArPDqdZeRkgNh3B5KlUHkIG5ef/LeucHotYlcx3eBgsdopXpRp+JzqYCcpMoNSnk7Jpt+1Q4uzeCTr9MhJnHZ2plLtKmv2Sub17KxCabBCe29EB8v3p3GP4uuBZkA65oF46hDuiGF3we0SGTstHnFgq9LSXmhZQNjhTMY7o3THjkc7hBjjJxrlvQL4/HTQ6nBc5L0N2B+lM5BvsSiYaRSJM5zye5XFOyfv/U7fpVi6Ynoa95/n8WM2K6Yf0JjMTvwsdnFyFgyp6EZaAVyCFDDsGB8XgCXOweMyjHmd3lEVNctUSSFYoRGFC+yxfEFlZnlawkU7y3WXHzIrXQ168ktKjUzE0HWUo93NXFQ8nxZTEPOqJwakvX/6usW9O+D4wAeuYFdsypqbyNbvpdD+X3Xmrl/zQyxqpXicP9XdI9mhSc0OzFaWSnfSygk7K0rRNbMAVp56fARrfCB3taSLJKjxw2w7l9/TZUG5EejJrciiX+k/hxwow+V1A7nvVuGSKKHkh2XI6yjc0STjQWaNzSRru07EWR6Br8EC8iq+aHvLf0lFKTWDScdkuQVjy+hQIyuDMA1zRbjcWHSiIVCezNXROrM8qLPA/nFfvD6E6dGB5lnt4LgklKfnZYgXIRrViszaRXsurDPhmSAdND4avXeHhmDmoR5qDdPSj4PJhJgWXmFXYzEpENXnSmalNroTnVECczsT0HZyylDrxm6kpcpD2eQo/YJxNR6WdILUxNzqFqujzhLDDmPmaLav1MCepXcdgx7sVd98HvAItkCBwdvbMYp8Nh3/2Uc02OS9x1B2ZmpZNrSVMfXIUuulzE1OjInRopCyl8za0PFu4pkJ0HiQnZwyROl41zhbpU6J9gTuDkhZFJ9/nc4UHeqZHvmxmIu0XvYssxmUvGDCjIGnUaq3qeC3PZzNDou36mygzT2QdHbMEsS08fepAmI5UdqoSl+fjm+ObDWWfFVdPpR0qN43lr7N5Pi9MR5r1OXTJ+PTi0BE6JhNud+gKz+sYHWZyBvNNbHw65Bo44iFCJ715Enb84ACdL8/IptJ6hPO84qNlCpfKDseFKVu6NYnTUX3b52Ai9ZIgde7SkQKuMcZ/EbK4+V9WZH3cRHbuTaSymo/tTtIhxu5gPLpUz4qzgczUgRidst5KZ1/OJr6u6a4IGaPjhpxU127x4NBt6GC9VhPi4tJhFZ/wCtQLdmvqVvhC6TAl6jlIJ+X8mey30fm0aL7SMr3GFs2b2pSUcCO7o43GjOwoxyY4vtNqNjYkKT9cmEyHTkbBg17BBQ3PNtn5OF6yIN26BAosndW2KaHnhnS+ZrN0Mh6nU1R6hQBmfIwoHUYuWc220Tnux5Vq4gv0ejhLKliK/5qOnrU0LzszdFrbxbMU18+z6PCgZnvcSGdf+dE5uUF6QjMYF1RwYAG2l6bDmLgFHTSwZiEji04VpEO2araPvPFWnsTFFki6at06Slf4uc69Lv85HZnxBZqtlKGMKZH128VgwIrrxZG7SBoJTfrRdMptdI6fm9xfa7hLcKNrPOktdFgkd/ul6JxVndYzwoP1/5gGxnfM+gZGJzNDhzHJB3vt08nb2l1L54izsslXIS5jPNqBl2TpGodTy03MVrC6xdm3O/mteqMs7BU8RuDgKjImfOAnPx3MVJy00FpNyxBKodS7kWUZWrRnb2XdXbe2yGo6ph/qTGlZNEgwb3FWNH9YOLuKrhmh1Qdzf96UphOzO4JJjCGkBELpNTkBvVXPeO8qvXkIOnBPfsZUg6EEUfF8rbdWkWK2XwZx+aF0fXzl9nSCBxc5CdARhMR8NiFxIIaflTEOpab9pcfeuLfpmJY3DOGFTlJ+V/p/sIrO8dM+4+Wibatie4gQ8kJ04Gq7o1q6tUuFGda5Z//GX1noEGlb34fx1Cn+cDF0vG1x8k52xidxjBMo/bRq5tvnf8qybBZs74IjSuH9d2Dt/jsTLIEGN+UxZ8ydHL6TPrbC0cbxYI7sRignit7aRc+S5mXjbaXTYGcQUxHl2BiUhg4Oqo5OIlWBHkNT7ZcWXuL7ENxba9V+ifbbyx99I8zSZFYwa6U8xgifkx09TV5rP2i4UzDi2ao033Tp5fn7HSutk9pwb1UW5WjTnuC2VQ3uNPo1L3CANu23P11TdJ6POJOfoOjBNoVInnHMjf1JeDM3pUJ3MZWG+7tpeIXl6VEV8sjLZza9pUeWcXFBh07puEr/Z1aG0CcUX6G02NRYSF08P6nS7pNocg3yXKnB5pvERUfF+cs2ARDkpylP7fT/bwK34fsLPd8lUDGbibtL2vLiG/42jdkswWqtOIu84ApTzo2UoaWSwtI2ddfMu/0B/TbFfuVtYC1nCmVhNj7gV48IGKV4ncluWSgc1+PuRpqMOYKn+kZ/hUVX6PWm5GDQfnE+aOSHnSVTtgwP9shFu3Votw/oqVuUa8opV+KDKYToNDxgSR1fvTOCUic2iLG5UIXhqqVCnu3WRX6TknUBiiXKWwjLqRhm0JMJr8ACpMup3+ivU2gYfu2yTaQYe324fazeQlYyRn7Hsr4ZumysreYDNcjeW+oPAZhdd8miXsvvVzxTs4JO5wpr76rb1NUaVvVlR8o/Sb8rtfb1xnsz+9k/gpzP015WKiQTv7CobN8iumhdO6vjkrnDUhN9rMa0C57ndocnbZvLmOgDYw/qDwvujCh+D7ftJcqrtnotr+W1vJbX8luUcSj/v7nn+BF+5AqKj54Afcmnp2uWkrjR+7rTH+l/eOv1aGZGHunL1hxNKG13maI3fCmYoUMnPn3X4g/MU8OFTk2nhf73lL4MHehvNH+DcjHyGTqJ0/pe4M22qJvAjDDaq7dAJ1afMnXu7eiUbaXNHFutRj5Nx9l35+VkxwzAbHxsmF/XyRxQz73y1bLTtQOU5M7Quf6C/sJVWpZNxH+YL0HrA3DMv206QW/YZ2tW6Fsote9mLLJ9L2clS2p2a7LNt3uyOrcoXJcHbBNvHrk7bXjsKB3repggQ4ESsyOdufJQH87PriaL/unAu9wCOpDoLSypZRKhP5I67oO1k6IR7VY9978e3g5s8dB0hmSc7hHcy5mDnNs7NzcfAUZZPe3XCaXDM3hnDae09wTLPaJO5Ux5UdS8snMT/duuPmn/HnRIOYKqu297CZhxyKitY3pNQ6Fzpkyr6M03WMqY6o+mfoqK6nnS+jxqBIITq2odOtgAaPey6jO0/4ShvUJLkLZ3p93T9ed17aAjC9bX5lHbfR7bL1W7dY9qX6j7WjfK0U6eXs3196WukqDd3pvDi9EBcH/fZFDmMHiv02aaWpMDqeuFWHvjoERaVBKcD0at5k8yxyw6X3kmTX9St9FWVVciHX9rndLeFsB+FuhcXNqq415ozJ17xD1q56hWJpJRTfqKDEbutHWfFvBQe2D/AxuX1eTB1pSD/zVI8eQKHlpf0k7AwfJCwKkv6n4eDjRfuHTc2wfqn7ZtgXrPFqbjKhv7WcD5TEd0iEOnP8t5VZikM6hbIKGmG6BD2wci7T3AEwXrvsmMGzXujYIlMUDcGzqfhyZlntR+NUvsqK+/9UOZJ6NGsME2kB0d6nu16uukbQok/GztC7tU2p9DK+jaF52lox+rM6idpAZaCRmZWPVXq9MG4z+0Cue+PsRRf8v2Q2x95lS2baF6248PHqFDejErxrqLGms6XJg6s0bAbee9/XRqv3v9zoXQOaxgKmdMp3g2vmKb57qcjhXPsOR43GLdtowPrZ/MsjRJ551aDS+B7q3oQh9/ng7t6HTblMMkHWr7MWP3w7mw0ca6nQbotL4JTNMxa7QYLxtCdCoY1ndxZWmejtuO4nQ6MtBSMk4KmBkEYzq0e3CI0IEgHffOIzoWPRhjpvaKh3ZdutrHAaHPyYmn2axvBy5jzRa+g6fZwkctoUMSWwf79s6hQ/F5NKLeNQA9MZiGNNu6/jEd3a/wvAKaBN51gg5NvIfor5fYxpoaJy5Ap9ebA4f2Brh5dGeEz75nMZYhvF+5jQ6MXF8YSTjpOjNtZ0tp7VJ3EE19UVcP2K9Wb6PTm8C+EpOwFwtez826KPgL8g0+M/7kOe2loy6GOnO9gqFzl+DCXK1TWkBiK4u6VwKupHWfsYrrAJ3Bo56KcZJk4GsHJUf6ZHC0rE6YqbByuBG4en8NHafZo8NArXvoxbwsSq0poOOGB0kfMAF/IWWwHnrU0ar7cPDYZ2s1SXeOfjZK7YcDE1AJe9TJ0JfUrxSko+My4AcEgVouNXbQ+x66TSexX5n05sa+7+jVut7odAAaJmVniE8MMJzYivu9Q4cOpwWCVf1Dg91A6MixcX022jk3id0ToP1x1Jmd16MdeQdOuMbTbF5EFsCbWeYGlGC0i7ob7aejCJJHZ9SdWhBqB29g0PYUqRPrsD/CaCckCq4NmB4bJTCcpLRbHzf0vwXHfwFwDXXgYcY/TezUe+TWwDqPbdWfExt1rkAgVBfg10l7kvmFG0emNxkaosmm02Dl+MDCkH89yf73LBtHMJIXGfgAGLkuv3vZUs0A9GWG1npzmsDPUXtV/ePJTvJS1dfbd3gVm7D/sIQofbHaQ6mkr2x+XGXxWgU/cKlfq+CXUrSv5bXcovw/m5ScpJWiiLQAAAAASUVORK5CYII=") left center / contain no-repeat;
+}
+
+.hsignup-eyebrow {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 1.3px;
+    text-transform: uppercase; color: var(--hsignup-teal);
+    margin-bottom: 9px;
+}
+.hsignup-rail-h {
+    margin: 0 0 8px; font-size: 20px; line-height: 1.28; font-weight: 700;
+    letter-spacing: -.3px; color: var(--hsignup-ink);
+}
+.hsignup-rail-p { margin: 0 0 20px; font-size: var(--hsignup-fs-body); line-height: 1.6; color: var(--hsignup-muted); }
+
+/* step tracker (Option A rail) */
+.hsignup-track { display: flex; flex-direction: column; gap: 0; }
+.hsignup-trk { display: grid; grid-template-columns: 26px 1fr; gap: 11px; }
+.hsignup-trk-col { display: flex; flex-direction: column; align-items: center; }
+.hsignup-trk-n {
+    width: 26px; height: 26px; flex: none; border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 11.5px; font-weight: 700; line-height: 1;
+    background: #fff; color: var(--hsignup-soft);
+    border: 1.5px solid var(--hsignup-line);
+}
+.hsignup-trk-line { width: 1.5px; flex: 1; min-height: 22px; background: var(--hsignup-line); margin: 4px 0; }
+.hsignup-trk-txt { padding-bottom: 14px; }
+.hsignup-trk-t { display: block; font-size: var(--hsignup-fs-body); font-weight: 600; color: var(--hsignup-soft); }
+.hsignup-trk-s { display: block; font-size: var(--hsignup-fs-sm); color: var(--hsignup-faint); margin-top: 1px; }
+.hsignup-trk.hsignup-is-on .hsignup-trk-n { background: var(--hsignup-teal); border-color: var(--hsignup-teal); color: #fff; box-shadow: 0 0 0 4px rgba(15,116,144,.12); }
+.hsignup-trk.hsignup-is-on .hsignup-trk-t { color: var(--hsignup-ink); }
+.hsignup-trk.hsignup-is-on .hsignup-trk-s { color: var(--hsignup-muted); }
+.hsignup-trk.hsignup-is-done .hsignup-trk-n { background: var(--hsignup-green-bg); border-color: var(--hsignup-green-line); color: var(--hsignup-green); }
+/* one bubble holds both the number and the tick; only one of them shows */
+.hsignup-trk-n .hsignup-trk-tick { display: none; width: 12px; height: 12px; }
+.hsignup-trk.hsignup-is-done .hsignup-trk-n b { display: none; }
+.hsignup-trk.hsignup-is-done .hsignup-trk-n .hsignup-trk-tick { display: block; }
+.hsignup-trk.hsignup-is-done .hsignup-trk-t { color: var(--hsignup-muted); }
+.hsignup-trk.hsignup-is-done .hsignup-trk-line { background: var(--hsignup-green-line); }
+
+.hsignup-rail-foot {
+    margin-top: auto; padding-top: 20px;
+    display: flex; align-items: center; gap: 7px;
+    font-size: var(--hsignup-fs-sm); color: var(--hsignup-muted);
+}
+.hsignup-rail-foot svg { color: var(--hsignup-teal); }
+
+/* ------------------------------------------------------------ form side */
+.hsignup-main { display: flex; flex-direction: column; min-width: 0; }
+.hsignup-main-head { padding: 26px 30px 0; }
+.hsignup-h {
+    margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.35px; color: var(--hsignup-ink);
+}
+.hsignup-h-sub { margin: 4px 0 0; font-size: var(--hsignup-fs-body); color: var(--hsignup-muted); }
+.hsignup-body { padding: 20px 30px 22px; }
+/* The three steps are different lengths. Rather than padding the short ones
+   out with dead space, the card morphs to the next step's height. */
+.hsignup-steady { overflow: hidden; transition: height .26s var(--hsignup-ease); }
+.hsignup-fade { animation: hsignup-in .26s var(--hsignup-ease) both; }
+@keyframes hsignup-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media screen and (prefers-reduced-motion: reduce) {
+    .hsignup-steady { transition: none; }
+    .hsignup-fade { animation: none; }
+}
+
+/* ------------------------------------------------------------ fields */
+.hsignup-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 13px 16px; }
+.hsignup-full { grid-column: 1 / -1; }
+
+.hsignup-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.hsignup-field > label {
+    font-size: var(--hsignup-fs-label); font-weight: 600;
+    color: var(--hsignup-ink); letter-spacing: .1px;
+}
+.hsignup-req { color: var(--hsignup-red); margin-left: 2px; }
+.hsignup-note { font-weight: 500; color: var(--hsignup-soft); margin-left: 4px; }
+
+.hsignup-field input[type=text],
+.hsignup-field input[type=email],
+.hsignup-field input[type=tel],
+.hsignup-field input[type=password],
+.hsignup-field select {
+    height: 40px; width: 100%; padding: 0 12px;
+    border: 1px solid var(--hsignup-line); border-radius: 9px;
+    background: var(--hsignup-field);
+    font-family: inherit; font-size: var(--hsignup-fs-body); font-weight: 500;
+    color: var(--hsignup-ink);
+    transition: border-color .15s var(--hsignup-ease), box-shadow .15s var(--hsignup-ease), background .15s var(--hsignup-ease);
+}
+.hsignup-field select {
+    appearance: none; padding-right: 30px;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 11px center;
+}
+.hsignup-field input::placeholder { color: var(--hsignup-faint); font-weight: 400; }
+.hsignup-field input:hover, .hsignup-field select:hover { border-color: #d3dae4; }
+.hsignup-field input:focus, .hsignup-field select:focus {
+    outline: none; background: #fff;
+    border-color: var(--hsignup-teal);
+    box-shadow: 0 0 0 3px rgba(15,116,144,.12);
+}
+.hsignup-field input:disabled { background: var(--hsignup-line-2); color: var(--hsignup-soft); cursor: not-allowed; }
+
+ /* per-field message, e.g. "username already taken" */
+.hsignup-err-text { font-size: 10.5px; font-weight: 500; color: var(--hsignup-red); display: none; }
+.hsignup-is-bad input, .hsignup-is-bad select { border-color: var(--hsignup-red-line); background: var(--hsignup-red-bg); }
+.hsignup-is-bad .hsignup-err-text { display: block; }
+
+/* password */
+.hsignup-pw { position: relative; }
+.hsignup-pw input { padding-right: 38px; }
+.hsignup-eye {
+    position: absolute; top: 50%; right: 5px; transform: translateY(-50%);
+    width: 29px; height: 29px; display: grid; place-items: center;
+    border: none; background: transparent; border-radius: 7px;
+    color: var(--hsignup-muted); cursor: pointer;
+}
+.hsignup-eye:hover { background: var(--hsignup-line-2); color: var(--hsignup-ink); }
+.hsignup-meter { display: flex; gap: 4px; }
+.hsignup-meter i { height: 3px; flex: 1; border-radius: 2px; background: var(--hsignup-line); }
+.hsignup-meter.hsignup-is-3 i { background: var(--hsignup-mint); }
+
+/* uploads */
+.hsignup-drop {
+    display: flex; align-items: center; gap: 10px;
+    height: 40px; padding: 0 12px;
+    border: 1px dashed var(--hsignup-teal-line); border-radius: 9px;
+    background: var(--hsignup-field); cursor: pointer;
+    transition: border-color .15s var(--hsignup-ease), background .15s var(--hsignup-ease);
+}
+.hsignup-drop:hover { border-color: var(--hsignup-teal); background: var(--hsignup-teal-soft); }
+.hsignup-drop input[type=file] { position: absolute; width: .1px; height: .1px; opacity: 0; z-index: -1; }
+.hsignup-drop svg { color: var(--hsignup-teal); }
+.hsignup-drop-t {
+    font-size: var(--hsignup-fs-body); font-weight: 500; color: var(--hsignup-muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hsignup-drop.hsignup-is-set { border-style: solid; border-color: var(--hsignup-green-line); background: var(--hsignup-green-bg); }
+.hsignup-drop.hsignup-is-set .hsignup-drop-t { color: var(--hsignup-ink); font-weight: 600; }
+.hsignup-drop.hsignup-is-set svg { color: var(--hsignup-green); }
+.hsignup-drop-x {
+    margin-left: auto; border: none; background: transparent; cursor: pointer;
+    color: var(--hsignup-muted); font-size: 16px; line-height: 1; padding: 2px 5px; border-radius: 5px;
+}
+.hsignup-drop-x:hover { color: var(--hsignup-red); }
+
+/* section label */
+.hsignup-lbl {
+    display: flex; align-items: center; gap: 10px;
+    margin: 20px 0 12px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px;
+    text-transform: uppercase; color: var(--hsignup-soft);
+}
+.hsignup-lbl::after { content: ""; flex: 1; height: 1px; background: var(--hsignup-line); }
+
+/* taxes */
+.hsignup-taxrow { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 11px; }
+.hsignup-tax {
+    display: flex; align-items: center; gap: 9px;
+    height: 42px; padding: 0 12px;
+    border: 1px solid var(--hsignup-line); border-radius: 9px; background: var(--hsignup-field);
+    transition: border-color .15s var(--hsignup-ease), background .15s var(--hsignup-ease);
+}
+.hsignup-tax.hsignup-is-on { border-color: var(--hsignup-teal-line); background: var(--hsignup-teal-soft); }
+.hsignup-tax > input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--hsignup-teal); margin: 0; cursor: pointer; flex: none; }
+.hsignup-tax label { font-size: var(--hsignup-fs-body); font-weight: 600; color: var(--hsignup-ink); cursor: pointer; white-space: nowrap; }
+.hsignup-tax-val { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+.hsignup-tax-val input {
+    height: 28px; width: 50px; padding: 0 8px; text-align: center;
+    border: 1px solid var(--hsignup-line); border-radius: 7px; background: #fff;
+    font-family: inherit; font-size: var(--hsignup-fs-body); font-weight: 600; color: var(--hsignup-ink);
+}
+.hsignup-tax-val input:disabled { background: var(--hsignup-line-2); color: var(--hsignup-soft); font-weight: 500; }
+.hsignup-pct { font-size: var(--hsignup-fs-sm); color: var(--hsignup-muted); font-weight: 600; }
+
+.hsignup-check { display: inline-flex; align-items: center; gap: 9px; margin-top: 13px; font-size: var(--hsignup-fs-body); font-weight: 500; color: var(--hsignup-text); cursor: pointer; }
+.hsignup-check input { width: 15px; height: 15px; accent-color: var(--hsignup-teal); margin: 0; cursor: pointer; }
+.hsignup-rule { margin: 11px 0 0; font-size: 10.5px; color: var(--hsignup-soft); display: flex; align-items: flex-start; gap: 7px; line-height: 1.5; }
+
+/* the server-side message (the old <asp:Label id="error">) - no example of it
+   is shown in this preview, but the page needs the style */
+.hsignup-alert {
+    display: flex; align-items: flex-start; gap: 9px;
+    margin: 0 0 16px; padding: 11px 13px; border-radius: 9px;
+    font-size: var(--hsignup-fs-body); font-weight: 500;
+    background: var(--hsignup-red-bg); border: 1px solid var(--hsignup-red-line); color: var(--hsignup-red);
+}
+.hsignup-alert p { margin: 0; }
+
+/* foot */
+.hsignup-foot {
+    margin-top: auto;
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px 30px; border-top: 1px solid var(--hsignup-line); background: #fbfcfe;
+}
+.hsignup-foot-note { font-size: var(--hsignup-fs-sm); color: var(--hsignup-muted); }
+.hsignup-btn {
+    height: 42px; padding: 0 24px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: none; border-radius: 10px;
+    background: linear-gradient(180deg, var(--hsignup-teal), var(--hsignup-teal-2));
+    color: #fff;
+    font-family: inherit; font-size: 13px; font-weight: 600; letter-spacing: .1px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(15,116,144,.28);
+    transition: filter .15s var(--hsignup-ease), box-shadow .15s var(--hsignup-ease), transform .15s var(--hsignup-ease);
+}
+.hsignup-btn:hover { filter: brightness(1.07); box-shadow: 0 4px 14px rgba(15,116,144,.34); }
+/* the success panel's button is an <a>, so it must not pick up a link underline */
+a.hsignup-btn, a.hsignup-btn:hover { text-decoration: none; color: #fff; }
+.hsignup-btn:active { transform: translateY(1px); }
+.hsignup-btn-ghost {
+    background: #fff; color: var(--hsignup-text);
+    border: 1px solid var(--hsignup-line); box-shadow: none;
+}
+.hsignup-btn-ghost:hover { background: var(--hsignup-line-2); color: var(--hsignup-ink); filter: none; box-shadow: none; }
+.hsignup-push { margin-left: auto; }
+
+.hsignup-credit { text-align: center; margin: 18px 0 0; font-size: var(--hsignup-fs-sm); color: var(--hsignup-muted); }
+.hsignup-credit a { color: var(--hsignup-teal); text-decoration: none; font-weight: 600; }
+.hsignup-credit a:hover { text-decoration: underline; }
+
+/* ------------------------------------------------------------ responsive */
+@media screen and (max-width: 940px) {
+    .hsignup-card { grid-template-columns: 1fr; }
+    .hsignup-rail { border-right: none; border-bottom: 1px solid var(--hsignup-line); padding: 22px 22px 20px; }
+    .hsignup-rail-p { margin-bottom: 16px; }
+    .hsignup-track { flex-direction: row; gap: 0; }
+    .hsignup-trk { grid-template-columns: 1fr; text-align: center; gap: 7px; flex: 1; }
+    .hsignup-trk-col { flex-direction: row; }
+    .hsignup-trk-n { margin: 0 auto; }
+    .hsignup-trk-line { display: none; }
+    .hsignup-trk-txt { padding-bottom: 0; }
+    .hsignup-rail-foot { padding-top: 16px; }
+    .hsignup-main-head { padding: 22px 22px 0; }
+    .hsignup-body { padding: 18px 22px 20px; }
+    .hsignup-foot { padding: 14px 22px; }
+}
+@media screen and (max-width: 720px) {
+    .hsignup-taxrow { grid-template-columns: 1fr; }
+    .hsignup-trk-s { display: none; }
+}
+@media screen and (max-width: 540px) {
+    .hsignup-page { padding: 14px 12px 22px; }
+    .hsignup-card { border-radius: 14px; }
+    .hsignup-grid { grid-template-columns: 1fr; }
+    .hsignup-main-head, .hsignup-body, .hsignup-foot, .hsignup-rail { padding-left: 16px; padding-right: 16px; }
+    .hsignup-foot { flex-wrap: wrap; }
+    .hsignup-foot-note { width: 100%; text-align: center; order: 3; }
+    .hsignup-btn { flex: 1; }
+}
+
+/* =========================================================================
+   The success panel - shown in place of the form once the account exists.
+   ========================================================================= */
+.hsignup-done {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 40px 30px 44px;
+}
+.hsignup-done-mark {
+    width: 58px; height: 58px; border-radius: 50%;
+    display: grid; place-items: center; margin-bottom: 18px;
+    background: var(--hsignup-green-bg); color: var(--hsignup-green);
+    border: 1px solid var(--hsignup-green-line);
+    animation: hsignup-pop .34s var(--hsignup-ease) both;
+}
+.hsignup-done-mark svg { width: 28px; height: 28px; }
+@keyframes hsignup-pop { from { transform: scale(.72); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.hsignup-done-h {
+    margin: 0 0 6px; font-size: 21px; font-weight: 700;
+    letter-spacing: -.3px; color: var(--hsignup-ink);
+}
+.hsignup-done-p { margin: 0; font-size: var(--hsignup-fs-body); color: var(--hsignup-muted); line-height: 1.6; }
+.hsignup-done-p b { color: var(--hsignup-ink); font-weight: 600; }
+
+.hsignup-done-box {
+    margin: 20px 0 22px; padding: 12px 16px;
+    border: 1px solid var(--hsignup-line); border-radius: 10px;
+    background: var(--hsignup-field);
+    display: flex; gap: 26px; flex-wrap: wrap; justify-content: center;
+}
+.hsignup-done-box div { text-align: left; }
+.hsignup-done-k {
+    display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 1px;
+    text-transform: uppercase; color: var(--hsignup-soft); margin-bottom: 2px;
+}
+.hsignup-done-v { display: block; font-size: var(--hsignup-fs-body); font-weight: 600; color: var(--hsignup-ink); }
+
+.hsignup-done-go { min-width: 190px; }
+.hsignup-done-note { margin: 14px 0 0; font-size: var(--hsignup-fs-sm); color: var(--hsignup-soft); }
+
+/* the button's own working state */
+.hsignup-btn:disabled { opacity: .72; cursor: progress; filter: none; }
+.hsignup-spin {
+    width: 14px; height: 14px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.42); border-top-color: #fff;
+    animation: hsignup-spin .7s linear infinite;
+}
+@keyframes hsignup-spin { to { transform: rotate(360deg); } }
+
+/* the honeypot: off-screen, never focusable, never announced */
+.hsignup-hp {
+    position: absolute !important; left: -9999px !important; top: auto !important;
+    width: 1px !important; height: 1px !important; overflow: hidden !important;
+}
+
+@media screen and (max-width: 540px) {
+    .hsignup-done { padding: 32px 18px 34px; }
+    .hsignup-done-box { gap: 16px; }
+}
+
+/* ------------------------------------------------------------ inside the PMS shell
+   Signed in, the page sits in the layout's content area (sidebar + top bar),
+   so it no longer fills the whole window or paints its own backdrop. */
+.hsignup-root.hsignup-in-shell .hsignup-page {
+    min-height: 0;
+    background: transparent;
+}

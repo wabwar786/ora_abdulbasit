@@ -1,0 +1,57 @@
+@model Orapmshms.Models.HotelSignUpViewModel
+@using Microsoft.AspNetCore.Http
+
+@*
+    Create your property account.
+
+    Signed in (the super-user opening it from the menu): shown inside the PMS
+    shell with the sidebar and top bar, like every other page.
+    Not signed in: a public page that stands on its own, exactly like LoginHMS,
+    because the shell has nothing to show without a session.
+*@
+
+@{
+    var hotelSignUpInShell =
+        !string.IsNullOrEmpty(Context.Session.GetString("UserId")) &&
+        !string.IsNullOrEmpty(Context.Session.GetString("UserName")) &&
+        !string.IsNullOrEmpty(Context.Session.GetString("hotel"));
+
+    ViewData["HotelSignUpInShell"] = hotelSignUpInShell;
+    ViewData["Title"] = "Hotel Sign Up";
+    Layout = hotelSignUpInShell ? "_PmsLayout" : null;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/HotelSignUp.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/HotelSignUp.js" asp-append-version="true" defer></script>
+}
+
+@if (hotelSignUpInShell)
+{
+    <partial name="_HotelSignUpBody" model="Model" />
+}
+else
+{
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Create your property account - ORAPMS</title>
+    <meta name="description" content="Create an ORAPMS property account and start a 7-day trial." />
+    <meta name="robots" content="noindex" />
+    <link rel="website icon" type="image/png" href="~/img/smartPMS-01.png" />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/HotelSignUp.css" asp-append-version="true" />
+</head>
+<body>
+
+<partial name="_HotelSignUpBody" model="Model" />
+
+<script src="~/js/HotelSignUp.js" asp-append-version="true" defer></script>
+</body>
+</html>
+}

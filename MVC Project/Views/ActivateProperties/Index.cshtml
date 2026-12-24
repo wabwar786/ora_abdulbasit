@@ -1,0 +1,340 @@
+@model Orapmshms.Models.ActivatePropertiesViewModel
+@{
+    ViewData["Title"] = "Property / Request List";
+
+    // The rows are handed to the page as JSON rather than as markup, because
+    // the grid re-renders on every tab change and every keystroke of the
+    // search box - one render path, in one place.
+    //
+    // System.Text.Json's default encoder escapes <, >, & and ' to < and
+    // friends, so a property name holding "</script>" cannot close this block.
+    // That is the whole reason this is JsonSerializer and not string building.
+    var payload = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        properties = Model.Properties.Select(p => new
+        {
+            hotelId = p.HotelId,
+            name = p.Name,
+            address = p.Address,
+            phone = p.Phone,
+            username = p.UserName,
+            email = p.Email,
+            currency = p.Currency,
+            expiry = p.ExpiryDate,
+            propertyId = p.PropertyId,
+            stripeFee = p.StripeFee,
+            subscription = p.SubscriptionType,
+            status = p.ActiveStatus,
+            checkInPolicy = p.CheckInPolicy,
+            cardPayment = p.CardPayment,
+            bucket = p.Bucket
+        }),
+        trials = Model.Trials.Select(t => new
+        {
+            id = t.Id,
+            name = t.Name,
+            email = t.Email,
+            phone = t.Phone,
+            property = t.PropertyName,
+            country = t.Country
+        })
+    });
+}
+
+<link rel="stylesheet" href="@Url.Content("~/css/activate-properties.css")?v=1" />
+
+<div class="activateprops-root" data-settings-url="@Url.Content("~/PropertySettings")" data-permissions-url="@Url.Content("~/AssignHotelActionPermissions")">
+
+    @* ============ PAGE HEADER ============ *@
+    <div class="activateprops-pagehead">
+        <div class="activateprops-pagetitle">
+            <span class="activateprops-pagemark">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18" /><path d="M5 21V7l7-4 7 4v14" /><path d="M9 21v-5h6v5" /><path d="M9 10h0M15 10h0" /></svg>
+            </span>
+            <span class="activateprops-pagetext">
+                <span class="activateprops-pageh1">Property / Request List</span>
+                <span class="activateprops-pagesub">Registered properties, their subscriptions and incoming trial requests</span>
+            </span>
+        </div>
+
+        <div class="activateprops-help">
+            <button type="button" class="activateprops-help-btn" id="actpHelpBtn" aria-label="Help" aria-expanded="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 9a3 3 0 1 1 4 2.8c-.8.3-1.2 1-1.2 1.9v.6" /><path d="M12 18h0" /></svg>
+            </button>
+            <div class="activateprops-help-pop" id="actpHelpPop" hidden>
+                This section handles requests for software trials, as well as subscriptions and the status of registered properties within the software.
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="activateprops-banner">@Model.Message</div>
+    }
+
+    @if (!Model.IsSuperUser)
+    {
+        @* GetTrialInformation and GetGuestInformation both bound null for
+           anyone who was not a SuperUser, so the page came up empty with no
+           explanation. It says so now. *@
+        <div class="activateprops-banner">
+            This page is available to super users only.
+        </div>
+    }
+    else
+    {
+        @* ============ VIEW TABS ============ *@
+        <div class="activateprops-tabs" id="actpTabs" role="tablist" aria-label="View">
+            <button type="button" class="activateprops-tab" role="tab" data-tab="requests" aria-selected="false">
+                Requests <span class="activateprops-tabcount" id="actpCountRequests">0</span>
+            </button>
+            <button type="button" class="activateprops-tab" role="tab" data-tab="trial" aria-selected="true">
+                Trial <span class="activateprops-tabcount" id="actpCountTrial">0</span>
+            </button>
+            <button type="button" class="activateprops-tab" role="tab" data-tab="approved" aria-selected="false">
+                Approved <span class="activateprops-tabcount" id="actpCountApproved">0</span>
+            </button>
+            <button type="button" class="activateprops-tab" role="tab" data-tab="expired" aria-selected="false">
+                Expired <span class="activateprops-tabcount" id="actpCountExpired">0</span>
+            </button>
+        </div>
+
+        @* ============ PROPERTIES LIST ============ *@
+        <div class="activateprops-card" id="actpPropCard">
+            <div class="activateprops-cardhead">
+                <span class="activateprops-cardtitle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16" /><path d="M16 9h3a2 2 0 0 1 2 2v10" /><path d="M9 7h2M9 11h2M9 15h2" /></svg>
+                    <span id="actpPropCardTitle">Trial Properties</span>
+                    @* lbl_totalrecords *@
+                    <span class="activateprops-badge"><b id="actpPropCount">0</b> Records</span>
+                </span>
+
+                <div class="activateprops-headtools">
+                    @* PROPERTYSEARCH + btnsearchproperty + Button8 *@
+                    <span class="activateprops-searchbar">
+                        <span class="activateprops-search">
+                            <svg class="activateprops-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                            <input type="text" class="activateprops-input" id="actpPropSearch" placeholder="Name/Email/Address" autocomplete="off" maxlength="100" />
+                            <button type="button" class="activateprops-search-clear" id="actpPropSearchClear" aria-label="Clear search">&times;</button>
+                        </span>
+                        <button type="button" class="activateprops-btn activateprops-btn-primary" id="actpPropSearchBtn">Search</button>
+                        <button type="button" class="activateprops-btn activateprops-btn-ghost" id="actpPropShowAll">Show All</button>
+                    </span>
+                </div>
+            </div>
+
+            @* the four-colour key the page carried *@
+            <div class="activateprops-legend">
+                <span class="activateprops-key"><span class="activateprops-swatch activateprops-sw-ta"></span>Trial &amp; Active</span>
+                <span class="activateprops-key"><span class="activateprops-swatch activateprops-sw-ti"></span>Trial &amp; Inactive</span>
+                <span class="activateprops-key"><span class="activateprops-swatch activateprops-sw-sa"></span>Subscribed &amp; Active</span>
+                <span class="activateprops-key"><span class="activateprops-swatch activateprops-sw-si"></span>Subscribed &amp; Inactive</span>
+            </div>
+
+            <div class="activateprops-tablewrap">
+                <div class="activateprops-scroll" id="actpPropScroll">
+                    <table class="activateprops-table">
+                        <thead>
+                            <tr>
+                                <th class="activateprops-sr">Sr #</th>
+                                <th>Property Name</th>
+                                <th>Address</th>
+                                <th>Contact</th>
+                                <th>Username</th>
+                                <th>Email</th>
+                                <th>Password</th>
+                                <th>Currency</th>
+                                <th>Expiry (MM-dd-yyyy)</th>
+                                <th>Property ID</th>
+                                <th>Stripe Fee</th>
+                                <th class="activateprops-col-off" title="Enable this option to prevent guests from checking in until full payment is received.">Check-In Policy &#9432;</th>
+                                <th class="activateprops-col-off" title="Enable this option to allow card payment option on check-in for the property.">Card Payment &#9432;</th>
+                                <th>Option</th>
+                            </tr>
+                        </thead>
+                        <tbody id="actpPropRows"></tbody>
+                    </table>
+                </div>
+                <div class="activateprops-state" id="actpPropState" hidden></div>
+            </div>
+        </div>
+
+        @* ============ TRIAL REQUESTS LIST ============ *@
+        <div class="activateprops-card" id="actpTrialCard" hidden>
+            <div class="activateprops-cardhead">
+                <span class="activateprops-cardtitle">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3h8a2 2 0 0 1 2 2v15l-6-3-6 3V5a2 2 0 0 1 2-2z" /></svg>
+                    Trial Requests List
+                    @* lbltrail *@
+                    <span class="activateprops-badge"><b id="actpTrialCount">0</b> Records</span>
+                </span>
+
+                <div class="activateprops-headtools">
+                    @* requestsearch + Button6 + Button7 *@
+                    <span class="activateprops-searchbar">
+                        <span class="activateprops-search">
+                            <svg class="activateprops-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                            <input type="text" class="activateprops-input" id="actpTrialSearch" placeholder="Name/Email" autocomplete="off" maxlength="100" />
+                            <button type="button" class="activateprops-search-clear" id="actpTrialSearchClear" aria-label="Clear search">&times;</button>
+                        </span>
+                        <button type="button" class="activateprops-btn activateprops-btn-primary" id="actpTrialSearchBtn">Search</button>
+                        <button type="button" class="activateprops-btn activateprops-btn-ghost" id="actpTrialShowAll">Show All</button>
+                    </span>
+                </div>
+            </div>
+
+            <div class="activateprops-tablewrap">
+                <div class="activateprops-scroll" id="actpTrialScroll">
+                    <table class="activateprops-table">
+                        <thead>
+                            <tr>
+                                <th class="activateprops-sr">Sr #</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Contact</th>
+                                <th>Property Name</th>
+                                <th>Country</th>
+                                <th>Option</th>
+                            </tr>
+                        </thead>
+                        <tbody id="actpTrialRows"></tbody>
+                    </table>
+                </div>
+                <div class="activateprops-state" id="actpTrialState" hidden></div>
+            </div>
+        </div>
+    }
+
+    @* ============ MODALS ============ *@
+
+    @* optionpopup / confirmation / acceptanddeletepopup: one confirm dialog,
+       because all three asked the same thing - confirm, with the password *@
+    <div class="activateprops-overlay" id="actpConfirmOverlay" hidden>
+        <div class="activateprops-modal" role="dialog" aria-modal="true" aria-labelledby="actpConfirmTitle">
+            <div class="activateprops-modal-head">
+                <span class="activateprops-modal-title" id="actpConfirmTitle">Confirmation</span>
+                <button type="button" class="activateprops-modal-x" data-close aria-label="Close">&times;</button>
+            </div>
+            <div class="activateprops-modal-body">
+                <p class="activateprops-ask" id="actpConfirmAsk"></p>
+
+                <div class="activateprops-field activateprops-pwd" id="actpConfirmPwdField">
+                    <label class="activateprops-label" for="actpConfirmPwd">Enter your password</label>
+                    <input type="password" class="activateprops-input" id="actpConfirmPwd" maxlength="15" autocomplete="new-password" />
+                    <button type="button" class="activateprops-eye" data-eye="actpConfirmPwd" aria-label="Show password">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg>
+                    </button>
+                    <div class="activateprops-err" id="actpConfirmErr" hidden></div>
+                </div>
+            </div>
+            <div class="activateprops-modal-foot">
+                <button type="button" class="activateprops-btn activateprops-btn-ghost" data-close>Cancel</button>
+                <button type="button" class="activateprops-btn activateprops-btn-primary" id="actpConfirmGo">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    @* monthSlider: extend a subscription *@
+    <div class="activateprops-overlay" id="actpSubOverlay" hidden>
+        <div class="activateprops-modal" role="dialog" aria-modal="true" aria-labelledby="actpSubTitle">
+            <div class="activateprops-modal-head">
+                <span class="activateprops-modal-title" id="actpSubTitle">Extend Subscription</span>
+                <button type="button" class="activateprops-modal-x" data-close aria-label="Close">&times;</button>
+            </div>
+            <div class="activateprops-modal-body">
+                <div class="activateprops-sub-rows">
+                    <div class="activateprops-sub-row"><span>Property Name</span><b id="actpSubName"></b></div>
+                    <div class="activateprops-sub-row"><span>Subscription Expiry Date</span><b id="actpSubOld"></b></div>
+                    <div class="activateprops-sub-row activateprops-sub-new"><span>New Expiry Date</span><b id="actpSubNew"></b></div>
+                </div>
+
+                <div class="activateprops-slider-head">
+                    <label class="activateprops-label" for="actpSubMonths">Extend by</label>
+                    <span class="activateprops-months"><span id="actpSubMonthsText">1</span><span>month(s)</span></span>
+                </div>
+                <input type="range" class="activateprops-slider" id="actpSubMonths" min="1" max="12" value="1" step="1" />
+                <div class="activateprops-ticks"><span>1</span><span>6</span><span>12</span></div>
+            </div>
+            <div class="activateprops-modal-foot">
+                <button type="button" class="activateprops-btn activateprops-btn-ghost" data-close>Cancel</button>
+                <button type="button" class="activateprops-btn activateprops-btn-primary" id="actpSubGo">Update Subscription</button>
+            </div>
+        </div>
+    </div>
+
+    @* stagingapppopup: where to link the property *@
+    <div class="activateprops-overlay" id="actpCmOverlay" hidden>
+        <div class="activateprops-modal" role="dialog" aria-modal="true" aria-labelledby="actpCmTitle">
+            <div class="activateprops-modal-head">
+                <span class="activateprops-modal-title" id="actpCmTitle">Confirmation</span>
+                <button type="button" class="activateprops-modal-x" data-close aria-label="Close">&times;</button>
+            </div>
+            <div class="activateprops-modal-body">
+                <p class="activateprops-ask">Where do you want to link the property?</p>
+                <div class="activateprops-choices">
+                    <button type="button" class="activateprops-choice" data-cm="staging">
+                        <b>Staging</b><span>Channel Manager</span>
+                    </button>
+                    <button type="button" class="activateprops-choice" data-cm="live">
+                        <b>Live</b><span>Channel Manager</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* showpaswd: the revealed password *@
+    <div class="activateprops-overlay" id="actpPwdOverlay" hidden>
+        <div class="activateprops-modal" role="dialog" aria-modal="true" aria-labelledby="actpPwdTitle">
+            <div class="activateprops-modal-head">
+                <span class="activateprops-modal-title" id="actpPwdTitle">Property Password</span>
+                <button type="button" class="activateprops-modal-x" data-close aria-label="Close">&times;</button>
+            </div>
+            <div class="activateprops-modal-body">
+                <div class="activateprops-sub-rows">
+                    <div class="activateprops-sub-row"><span>Property Name</span><b id="actpPwdName"></b></div>
+                </div>
+                <div class="activateprops-reveal"><span id="actpPwdValue"></span></div>
+                <div class="activateprops-hint">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h0" /></svg>
+                    <span>This reveal is recorded against your account.</span>
+                </div>
+            </div>
+            <div class="activateprops-modal-foot">
+                <button type="button" class="activateprops-btn activateprops-btn-primary" data-close>Close</button>
+            </div>
+        </div>
+    </div>
+
+    @* the toast that replaces the page's alert() calls *@
+    <div class="activateprops-toast" id="actpToast" role="status" hidden>
+        <svg class="activateprops-toast-icon" id="actpToastIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h0" /></svg>
+        <span class="activateprops-toast-text" id="actpToastText"></span>
+        <button type="button" class="activateprops-toast-x" id="actpToastX" aria-label="Close">&times;</button>
+    </div>
+
+    @* the page's own loading overlay *@
+    <div class="activateprops-loading" id="actpLoading" hidden><div class="activateprops-spinner"></div></div>
+</div>
+
+@if (Model.IsSuperUser)
+{
+    @* The anti-forgery token every POST on this page sends back. It is only
+       rendered for someone who may actually act: handing a valid token to a
+       user who sees nothing but the banner gives them the one thing they were
+       missing to call an endpoint directly. *@
+    <form id="actpAntiForgery" method="post" action="@Url.Content("~/ActivateProperties")" style="display:none">
+        @Html.AntiForgeryToken()
+        @* "hn" is the only value of HotelSignUp.aspx's query string the browser
+           still supplies: it is an e-mail and carries no authority. UN, UD, hd,
+           rl and hr are all rebuilt server side, because the signup page reads
+           each of them as identity or as a role. *@
+        <input type="hidden" name="hn" value="@(Context.Request.Query["hn"].ToString())" />
+    </form>
+
+    @* Data, not script: the browser does not execute an unknown type, and the
+       serializer above escaped every character that could close this element. *@
+    <script type="application/json" id="actpData">@Html.Raw(payload)</script>
+
+    <script src="@Url.Content("~/js/activate-properties.js")?v=1"></script>
+}

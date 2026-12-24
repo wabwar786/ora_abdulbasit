@@ -1,0 +1,393 @@
+@model Orapmshms.Models.HotelSignUpViewModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+
+@*
+    The sign-up page itself. Index.cshtml decides the frame around it:
+    inside the PMS shell (sidebar + top bar) when a user is signed in,
+    standalone like LoginHMS when nobody is.
+
+    Razor encodes every @ expression, so nothing that comes back from the
+    database - a country, a city, a currency - can carry markup into the page.
+*@
+
+@{
+    var tokens = Antiforgery.GetAndStoreTokens(Context);
+    var f = Model.Form;
+}
+
+<div class="hsignup-root@(ViewData["HotelSignUpInShell"] is true ? " hsignup-in-shell" : "")"
+     data-cities-url="@Url.Action("Cities", "HotelSignUp")"
+     data-create-url="@Url.Action("Create", "HotelSignUp")"
+     data-login-url="@Url.Action("Index", "LoginHMS")"
+     data-token="@tokens.RequestToken"
+     data-build="20261125d">
+
+    @* one inline sprite - no icon font, no CDN, nothing to download *@
+    <svg class="hsignup-sprite" aria-hidden="true">
+        <symbol id="hsignup-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+        <symbol id="hsignup-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 5.2A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a18 18 0 0 1-3.1 4"/><path d="M6.2 7.2A18 18 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.3-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+        <symbol id="hsignup-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+        <symbol id="hsignup-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></symbol>
+        <symbol id="hsignup-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m20 6-11 11-5-5"/></symbol>
+        <symbol id="hsignup-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+        <symbol id="hsignup-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+        <symbol id="hsignup-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+        <symbol id="hsignup-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v6c0 4.6 3.2 7.9 7.5 9 4.3-1.1 7.5-4.4 7.5-9V6Z"/><path d="m9.2 12 2 2 3.6-3.8"/></symbol>
+    </svg>
+
+    <div class="hsignup-page">
+        <div class="hsignup-shell">
+
+            @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+            {
+                <div class="hsignup-card" style="grid-template-columns:1fr">
+                    <div class="hsignup-main">
+                        <div class="hsignup-body">
+                            <div class="hsignup-alert">
+                                <svg class="hsignup-ic" aria-hidden="true"><use href="#hsignup-warn"></use></svg>
+                                <p>@Model.ErrorMessage</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+            <form class="hsignup-card" id="hsignupForm" method="post" enctype="multipart/form-data" novalidate>
+
+                @* ============================= the rail ============================= *@
+                <aside class="hsignup-rail">
+                    <span class="hsignup-logo" role="img" aria-label="ORAPMS - Property Management Software"></span>
+
+                    <span class="hsignup-eyebrow">
+                        <svg class="hsignup-ic" style="width:13px;height:13px" aria-hidden="true"><use href="#hsignup-shield"></use></svg>
+                        <span data-rail-eyebrow>Start your 7-day trial</span>
+                    </span>
+                    <h2 class="hsignup-rail-h" data-rail-h>Set up your property in three short steps.</h2>
+                    <p class="hsignup-rail-p" data-rail-p>Nothing is saved until the last step, so you can go back any time.</p>
+
+                    <div class="hsignup-track">
+                        <div class="hsignup-trk hsignup-is-on" data-trk="1">
+                            <div class="hsignup-trk-col">
+                                <span class="hsignup-trk-n"><b>1</b><svg class="hsignup-ic hsignup-trk-tick" aria-hidden="true"><use href="#hsignup-check"></use></svg></span>
+                                <span class="hsignup-trk-line"></span>
+                            </div>
+                            <div class="hsignup-trk-txt">
+                                <span class="hsignup-trk-t">Property</span>
+                                <span class="hsignup-trk-s" data-trk-s>Name, address, contact</span>
+                            </div>
+                        </div>
+                        <div class="hsignup-trk" data-trk="2">
+                            <div class="hsignup-trk-col">
+                                <span class="hsignup-trk-n"><b>2</b><svg class="hsignup-ic hsignup-trk-tick" aria-hidden="true"><use href="#hsignup-check"></use></svg></span>
+                                <span class="hsignup-trk-line"></span>
+                            </div>
+                            <div class="hsignup-trk-txt">
+                                <span class="hsignup-trk-t">Login</span>
+                                <span class="hsignup-trk-s" data-trk-s>Email, username, password</span>
+                            </div>
+                        </div>
+                        <div class="hsignup-trk" data-trk="3">
+                            <div class="hsignup-trk-col">
+                                <span class="hsignup-trk-n"><b>3</b><svg class="hsignup-ic hsignup-trk-tick" aria-hidden="true"><use href="#hsignup-check"></use></svg></span>
+                            </div>
+                            <div class="hsignup-trk-txt">
+                                <span class="hsignup-trk-t">Currency &amp; tax</span>
+                                <span class="hsignup-trk-s" data-trk-s>Logo, currency, tax rates</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p class="hsignup-rail-foot">
+                        <svg class="hsignup-ic" style="width:13px;height:13px" aria-hidden="true"><use href="#hsignup-shield"></use></svg>
+                        Your details are sent over a protected connection.
+                    </p>
+                </aside>
+
+                @* ============================= the form ============================= *@
+                <div class="hsignup-main" data-main>
+                    <div class="hsignup-main-head">
+                        <h1 class="hsignup-h" data-head>Property details</h1>
+                        <p class="hsignup-h-sub" data-sub>Step 1 of 3 &mdash; where the property is and how to reach it.</p>
+                    </div>
+
+                    <div class="hsignup-body hsignup-steady">
+
+                        @* the message about the attempt as a whole *@
+                        <div class="hsignup-alert" data-alert hidden>
+                            <svg class="hsignup-ic" aria-hidden="true"><use href="#hsignup-warn"></use></svg>
+                            <p data-alert-text></p>
+                        </div>
+
+                        @* ---------------- STEP 1 ---------------- *@
+                        <div data-step="1">
+                            <div class="hsignup-grid">
+                                <div class="hsignup-field hsignup-full" data-for="propertyName">
+                                    <label for="hsignupName">Property Name<span class="hsignup-req">*</span></label>
+                                    <input type="text" id="hsignupName" name="PropertyName" maxlength="100"
+                                           placeholder="e.g. Trivelles Mayfair" autocomplete="organization" required />
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field" data-for="country">
+                                    <label for="hsignupCountry">Country<span class="hsignup-req">*</span></label>
+                                    <select id="hsignupCountry" name="Country" data-country required>
+                                        <option value="">--Select Country--</option>
+                                        @foreach (var c in Model.Countries)
+                                        {
+                                            <option value="@c.Value">@c.Text</option>
+                                        }
+                                    </select>
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field" data-for="city">
+                                    <label for="hsignupCity">City<span class="hsignup-req">*</span></label>
+                                    <select id="hsignupCity" name="City" data-city required>
+                                        <option value="">--Select City--</option>
+                                    </select>
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field" data-for="postCode">
+                                    <label for="hsignupPost">Post Code</label>
+                                    <input type="text" id="hsignupPost" name="PostCode" maxlength="20"
+                                           placeholder="M1 4AA" autocomplete="postal-code" />
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field" data-for="state">
+                                    <label for="hsignupState">State</label>
+                                    <input type="text" id="hsignupState" name="State" maxlength="20"
+                                           placeholder="Greater Manchester" autocomplete="address-level1" />
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field" data-for="ntn">
+                                    <label for="hsignupNtn">VAT / NTN #</label>
+                                    <input type="text" id="hsignupNtn" name="Ntn" maxlength="20"
+                                           placeholder="1234567-8" inputmode="numeric" data-regnumber />
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field" data-for="strn">
+                                    <label for="hsignupStrn">STRN #</label>
+                                    <input type="text" id="hsignupStrn" name="Strn" maxlength="20"
+                                           placeholder="9876543-2" inputmode="numeric" data-regnumber />
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field hsignup-full" data-for="address">
+                                    <label for="hsignupAddress">Address<span class="hsignup-req">*</span></label>
+                                    <input type="text" id="hsignupAddress" name="Address" maxlength="70"
+                                           placeholder="Street, area, landmark" autocomplete="street-address" required />
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field hsignup-full" data-for="phone">
+                                    <label for="hsignupPhone">Phone Number<span class="hsignup-req">*</span></label>
+                                    <input type="tel" id="hsignupPhone" name="Phone" maxlength="20"
+                                           placeholder="+44 161 000 0000" autocomplete="tel" required />
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        @* ---------------- STEP 2 ---------------- *@
+                        <div data-step="2" hidden>
+                            <div class="hsignup-grid">
+                                <div class="hsignup-field hsignup-full" data-for="email">
+                                    <label for="hsignupEmail">Email<span class="hsignup-req">*</span></label>
+                                    <input type="email" id="hsignupEmail" name="Email" maxlength="50"
+                                           placeholder="name@@property.com" autocomplete="email" required />
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field hsignup-full" data-for="userName">
+                                    <label for="hsignupUser">UserName<span class="hsignup-req">*</span></label>
+                                    <input type="text" id="hsignupUser" name="UserName" maxlength="40"
+                                           placeholder="Used to sign in" autocomplete="username" required />
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field" data-for="password">
+                                    <label for="hsignupPw">Password<span class="hsignup-req">*</span></label>
+                                    <div class="hsignup-pw">
+                                        <input type="password" id="hsignupPw" name="Password" maxlength="30"
+                                               placeholder="At least 8 characters" autocomplete="new-password" required />
+                                        <button type="button" class="hsignup-eye" data-eye aria-label="Show password">
+                                            <svg class="hsignup-ic" aria-hidden="true"><use href="#hsignup-eye"></use></svg>
+                                        </button>
+                                    </div>
+                                    <span class="hsignup-meter" data-meter><i></i><i></i><i></i></span>
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field" data-for="confirmPassword">
+                                    <label for="hsignupPw2">Confirm password<span class="hsignup-req">*</span></label>
+                                    <div class="hsignup-pw">
+                                        <input type="password" id="hsignupPw2" name="ConfirmPassword" maxlength="30"
+                                               placeholder="Type it again" autocomplete="new-password" required />
+                                        <button type="button" class="hsignup-eye" data-eye aria-label="Show password">
+                                            <svg class="hsignup-ic" aria-hidden="true"><use href="#hsignup-eye"></use></svg>
+                                        </button>
+                                    </div>
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+                            </div>
+
+                            <p class="hsignup-rule">
+                                <svg class="hsignup-ic" style="width:13px;height:13px" aria-hidden="true"><use href="#hsignup-info"></use></svg>
+                                Password must be 8 characters or more and contain at least one letter and one number.
+                            </p>
+                        </div>
+
+                        @* ---------------- STEP 3 ---------------- *@
+                        <div data-step="3" hidden>
+                            <div class="hsignup-grid">
+                                <div class="hsignup-field" data-for="currency">
+                                    <label for="hsignupCurrency">Currency<span class="hsignup-req">*</span></label>
+                                    <select id="hsignupCurrency" name="Currency" required>
+                                        <option value="">--Select Currency--</option>
+                                        @foreach (var c in Model.Currencies)
+                                        {
+                                            <option value="@c.Value">@c.Text</option>
+                                        }
+                                    </select>
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field" data-for="logo">
+                                    <label for="hsignupLogo">Upload Logo<span class="hsignup-note">optional</span></label>
+                                    <label class="hsignup-drop" data-drop>
+                                        <input type="file" id="hsignupLogo" name="LogoFile"
+                                               accept=".png,.jpg,.jpeg,.gif,.webp" data-file />
+                                        <svg class="hsignup-ic" aria-hidden="true"><use href="#hsignup-up"></use></svg>
+                                        <span class="hsignup-drop-t" data-drop-t>Choose a file &mdash; PNG or JPG, up to 1 MB</span>
+                                        <button type="button" class="hsignup-drop-x" data-drop-x hidden aria-label="Remove logo">&times;</button>
+                                    </label>
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+
+                                <div class="hsignup-field hsignup-full" data-for="cover">
+                                    <label for="hsignupCover">Upload Cover Photo<span class="hsignup-note">optional</span></label>
+                                    <label class="hsignup-drop" data-drop>
+                                        <input type="file" id="hsignupCover" name="CoverFile"
+                                               accept=".png,.jpg,.jpeg,.gif,.webp" data-file />
+                                        <svg class="hsignup-ic" aria-hidden="true"><use href="#hsignup-up"></use></svg>
+                                        <span class="hsignup-drop-t" data-drop-t>Choose a file &mdash; PNG or JPG, up to 1 MB</span>
+                                        <button type="button" class="hsignup-drop-x" data-drop-x hidden aria-label="Remove cover photo">&times;</button>
+                                    </label>
+                                    <span class="hsignup-err-text" data-err></span>
+                                </div>
+                            </div>
+
+                            <p class="hsignup-lbl">Taxes &mdash; at least one</p>
+
+                            <div class="hsignup-taxrow" data-for="tax">
+                                <div class="hsignup-tax" data-tax="gst">
+                                    <input type="checkbox" id="hsignupGst" name="GstChecked" value="true" data-tax-box />
+                                    <label for="hsignupGst">GST</label>
+                                    <span class="hsignup-tax-val">
+                                        <input type="text" name="GstValue" maxlength="2" placeholder="0"
+                                               inputmode="numeric" data-tax-val disabled />
+                                        <span class="hsignup-pct">%</span>
+                                    </span>
+                                </div>
+                                <div class="hsignup-tax" data-tax="bedtax">
+                                    <input type="checkbox" id="hsignupBed" name="BedTaxChecked" value="true" data-tax-box />
+                                    <label for="hsignupBed">Bed Tax</label>
+                                    <span class="hsignup-tax-val">
+                                        <input type="text" name="BedTaxValue" maxlength="2" placeholder="0"
+                                               inputmode="numeric" data-tax-val disabled />
+                                        <span class="hsignup-pct">%</span>
+                                    </span>
+                                </div>
+                                <div class="hsignup-tax" data-tax="vat">
+                                    <input type="checkbox" id="hsignupVat" name="VatChecked" value="true" data-tax-box />
+                                    <label for="hsignupVat">VAT</label>
+                                    <span class="hsignup-tax-val">
+                                        <input type="text" name="VatValue" maxlength="2" placeholder="0"
+                                               inputmode="numeric" data-tax-val disabled />
+                                        <span class="hsignup-pct">%</span>
+                                    </span>
+                                </div>
+                            </div>
+                            <span class="hsignup-err-text" data-tax-err></span>
+
+                            <label class="hsignup-check">
+                                <input type="checkbox" name="IncludeVatInRate" value="true" /> Include VAT in Rate?
+                            </label>
+
+                            <p class="hsignup-rule">
+                                <svg class="hsignup-ic" style="width:13px;height:13px" aria-hidden="true"><use href="#hsignup-info"></use></svg>
+                                VAT cannot be combined with GST or Bed Tax &mdash; ticking VAT clears the other two, exactly as before.
+                            </p>
+                        </div>
+
+                        @* the invisible field only a bot fills in *@
+                        <div class="hsignup-hp" aria-hidden="true">
+                            <label for="hsignupWebsite">Website</label>
+                            <input type="text" id="hsignupWebsite" name="Website" tabindex="-1" autocomplete="off" />
+                        </div>
+
+                        @* carried through from the super-user link, untouched *@
+                        <input type="hidden" name="Rl" value="@f.Rl" />
+                        <input type="hidden" name="Un" value="@f.Un" />
+                        <input type="hidden" name="Ud" value="@f.Ud" />
+                        <input type="hidden" name="Hd" value="@f.Hd" />
+                        <input type="hidden" name="Hr" value="@f.Hr" />
+                        <input type="hidden" name="Hn" value="@f.Hn" />
+                        <input type="hidden" name="Ne" value="@f.Ne" />
+                    </div>
+
+                    <div class="hsignup-foot">
+                        <button type="button" class="hsignup-btn hsignup-btn-ghost" data-back hidden>
+                            <svg class="hsignup-ic" aria-hidden="true"><use href="#hsignup-left"></use></svg> Back
+                        </button>
+                        <span class="hsignup-foot-note">7&#8209;day trial &mdash; no card needed.</span>
+                        <button type="button" class="hsignup-btn hsignup-push" data-next>
+                            Continue <svg class="hsignup-ic" aria-hidden="true"><use href="#hsignup-right"></use></svg>
+                        </button>
+                        <button type="submit" class="hsignup-btn hsignup-push" data-create hidden>Create Account</button>
+                    </div>
+                </div>
+            </form>
+
+            @* ===================== the success panel ===================== *@
+            <div class="hsignup-card" data-done-card hidden style="grid-template-columns:1fr">
+                <div class="hsignup-done" role="status" aria-live="polite">
+                    <span class="hsignup-done-mark">
+                        <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4"
+                             stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></svg>
+                    </span>
+
+                    <h2 class="hsignup-done-h">Account created successfully</h2>
+                    <p class="hsignup-done-p">
+                        <b data-done-name></b> is ready. Sign in with the username below to start your 7&#8209;day trial.
+                    </p>
+
+                    <div class="hsignup-done-box">
+                        <div>
+                            <span class="hsignup-done-k">Username</span>
+                            <span class="hsignup-done-v" data-done-user></span>
+                        </div>
+                        <div>
+                            <span class="hsignup-done-k">Property id</span>
+                            <span class="hsignup-done-v" data-done-id></span>
+                        </div>
+                    </div>
+
+                    <a class="hsignup-btn hsignup-done-go" data-done-go href="#">
+                        Go to sign in <svg class="hsignup-ic" aria-hidden="true"><use href="#hsignup-right"></use></svg>
+                    </a>
+                    <p class="hsignup-done-note" data-done-note></p>
+                </div>
+            </div>
+            }
+
+            <p class="hsignup-credit">Powered by <a href="https://trivsmart.com">Tech Geni Ltd.</a></p>
+
+        </div>
+    </div>
+</div>

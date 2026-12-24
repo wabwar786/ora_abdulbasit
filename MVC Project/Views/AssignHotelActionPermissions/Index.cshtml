@@ -1,0 +1,121 @@
+@model Orapmshms.Models.AssignHotelActionPermissionsViewModel
+@{
+    ViewData["Title"] = "Assign Hotel Action Permissions";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/AssignHotelActionPermissions.css" asp-append-version="true" />
+}
+
+<div class="assignhotelperms-root" id="assignHotelPermsRoot"
+     data-cards-url="@Url.Action("Cards", "AssignHotelActionPermissions")"
+     data-save-url="@Url.Action("Save", "AssignHotelActionPermissions")"
+     data-max-hotels="@Model.MaxHotels">
+
+    <header class="assignhotelperms-head">
+        <div class="assignhotelperms-head-main">
+            <span class="assignhotelperms-head-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h8" /><path d="M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v5" /><path d="M8 7h3M8 11h3M8 15h3" /><path d="M19 12.5c-1.6.7-2.6 1-3.5 1.1 0 3 .9 5.3 3.5 6.9 2.6-1.6 3.5-3.9 3.5-6.9-.9-.1-1.9-.4-3.5-1.1z" /></svg>
+            </span>
+            <div>
+                <h1 class="assignhotelperms-title">Assign Hotel Action Permissions</h1>
+                <p class="assignhotelperms-subtitle">Grant page actions to one or more hotels. Saving applies the same permissions to every user of those hotels.</p>
+            </div>
+        </div>
+        <div class="assignhotelperms-head-actions">
+            <div class="assignhotelperms-filterwrap" id="assignHotelPermsFilterWrap">
+                <svg class="assignhotelperms-filter-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                <input type="search" class="assignhotelperms-filter" id="assignHotelPermsSearch" name="assignHotelPermsSearch" placeholder="Search permissions" autocomplete="off" aria-label="Search permissions" disabled />
+                <button type="button" class="assignhotelperms-filter-clear" id="assignHotelPermsSearchClear" aria-label="Clear search">&times;</button>
+                <span class="assignhotelperms-filter-count" id="assignHotelPermsSearchCount" hidden></span>
+            </div>
+            <button type="button" class="assignhotelperms-btn" id="assignHotelPermsSaveTop" disabled>Save hotel permissions</button>
+        </div>
+    </header>
+
+    <div class="assignhotelperms-bar">
+        <label class="assignhotelperms-bar-label" for="assignHotelPermsMsInput">Hotels</label>
+        <div class="assignhotelperms-bar-row">
+            <div class="assignhotelperms-ms" id="assignHotelPermsMs">
+                <div class="assignhotelperms-ms-field" id="assignHotelPermsMsField">
+                    <input type="text" class="assignhotelperms-ms-input" id="assignHotelPermsMsInput" name="assignHotelPermsMsInput" placeholder="Select hotel(s)" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="assignHotelPermsMsPop" />
+                </div>
+                <svg class="assignhotelperms-ms-caret" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                <div class="assignhotelperms-ms-pop" id="assignHotelPermsMsPop" role="listbox" aria-multiselectable="true" hidden>
+                    @foreach (var hotel in Model.Hotels)
+                    {
+                        <div class="assignhotelperms-ms-opt" data-value="@hotel.Value" role="option" aria-selected="false"><span class="assignhotelperms-tick"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg></span><span>@hotel.Text</span></div>
+                    }
+                    <div class="assignhotelperms-ms-none" id="assignHotelPermsMsNone" hidden>No hotel matches that name.</div>
+                </div>
+            </div>
+            <div>
+                <button type="button" class="assignhotelperms-btn-ghost assignhotelperms-pos" id="assignHotelPermsSelectAllHotels" title="Select all hotels">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    Select all
+                </button>
+                <button type="button" class="assignhotelperms-btn-ghost assignhotelperms-neg" id="assignHotelPermsClearHotels" title="Clear hotel selection">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                    Clear
+                </button>
+            </div>
+        </div>
+        <div class="assignhotelperms-bar-foot" id="assignHotelPermsBarFoot" hidden>
+            <span><b id="assignHotelPermsHotelCount">0</b> <span id="assignHotelPermsHotelWord">hotels</span></span>
+            <span><b id="assignHotelPermsPageCount">0</b> common pages</span>
+            <span><b id="assignHotelPermsPermCount">0</b> permissions &middot; <b id="assignHotelPermsOnCount">0</b> on</span>
+            <span class="assignhotelperms-badge assignhotelperms-ok" id="assignHotelPermsStatus"><i></i>Permissions loaded successfully</span>
+        </div>
+    </div>
+
+    <div class="assignhotelperms-alert" id="assignHotelPermsErr" role="alert" hidden="@(string.IsNullOrEmpty(Model.ErrorMessage) ? "hidden" : null)">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 8v5M12 16.5v.01" /></svg>
+        <span id="assignHotelPermsErrText">@(string.IsNullOrEmpty(Model.ErrorMessage) ? "Something went wrong." : Model.ErrorMessage)</span>
+        <button type="button" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <div class="assignhotelperms-sk" aria-hidden="true">
+        <div class="assignhotelperms-sk-card">
+            <div class="assignhotelperms-sk-line" style="width:180px"></div>
+            <div class="assignhotelperms-sk-grid"><div class="assignhotelperms-sk-box"></div><div class="assignhotelperms-sk-box"></div><div class="assignhotelperms-sk-box"></div><div class="assignhotelperms-sk-box"></div><div class="assignhotelperms-sk-box"></div><div class="assignhotelperms-sk-box"></div></div>
+        </div>
+        <div class="assignhotelperms-sk-card">
+            <div class="assignhotelperms-sk-line" style="width:140px"></div>
+            <div class="assignhotelperms-sk-grid"><div class="assignhotelperms-sk-box"></div><div class="assignhotelperms-sk-box"></div><div class="assignhotelperms-sk-box"></div><div class="assignhotelperms-sk-box"></div></div>
+        </div>
+    </div>
+
+    <div class="assignhotelperms-empty assignhotelperms-noresult" id="assignHotelPermsNoResult">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <b>No records found</b>
+        <span id="assignHotelPermsNoResultText">Nothing matches your search.</span>
+    </div>
+
+    <div class="assignhotelperms-empty" id="assignHotelPermsEmpty">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h8" /><path d="M5 21V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v5" /><path d="M8 7h3M8 11h3" /><path d="M17.5 14v6M14.5 17h6" /></svg>
+        <b>Select hotel(s) to load common pages and permissions.</b>
+        <span>Pick one hotel, or several to work on the pages they have in common.<br />Saving applies the chosen permissions to those hotels and to every user account they own.</span>
+    </div>
+
+    @* The category cards are written in here by the Cards action when the selection changes. *@
+    <div id="assignHotelPermsCards"></div>
+
+    <div class="assignhotelperms-savebar" id="assignHotelPermsSaveBar" hidden>
+        <span class="assignhotelperms-dirty" id="assignHotelPermsDirty" hidden><i></i><span id="assignHotelPermsDirtyText">0 changed</span></span>
+        <span class="assignhotelperms-hint">Saving writes these permissions to the selected hotel(s) and to every user account of those hotels.</span>
+        <div class="assignhotelperms-savebar-actions">
+            <button type="button" class="assignhotelperms-btn-ghost" id="assignHotelPermsReset">Reset changes</button>
+            <button type="button" class="assignhotelperms-btn" id="assignHotelPermsSaveBottom">Save hotel permissions</button>
+        </div>
+    </div>
+
+    <div class="assignhotelperms-token" id="assignHotelPermsToken" hidden>
+        @Html.AntiForgeryToken()
+    </div>
+</div>
+
+<div class="assignhotelperms-toasts" id="assignHotelPermsToasts" aria-live="polite"></div>
+
+@section Scripts {
+    <script src="~/js/AssignHotelActionPermissions.js" asp-append-version="true"></script>
+}

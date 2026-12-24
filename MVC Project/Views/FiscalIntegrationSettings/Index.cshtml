@@ -1,0 +1,218 @@
+@model Orapmshms.Models.FiscalIntegrationSettingsViewModel
+@{
+    ViewData["Title"] = "Fiscal Integration Settings";
+}
+@*
+    Fiscal Integration Settings - the page shell.
+
+    The page head (with the Property picker), the editor popup and the toast
+    stack live here and never move. Only _Screen is replaced, so changing the
+    property or saving a row does not reload the page, lose the scroll
+    position or throw away what the operator was looking at.
+
+    NOTHING SHARED IS TOUCHED. The stylesheet and the script are two new files
+    under wwwroot, pulled in by @@section Styles and @@section Scripts - the
+    sections _PmsLayout.cshtml already renders. pms-master.css, pms-ui.css,
+    _ViewImports, _ViewStart and the layout itself are not edited at all.
+*@
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/FiscalIntegrationSettings.css" asp-append-version="true" />
+}
+
+<div class="fiscalint-root"
+     data-fiscalint-root
+     data-hotel="@Model.Data.HotelId"
+     data-url-data="@Url.Action("Data", "FiscalIntegrationSettings")"
+     data-url-savenet="@Url.Action("SaveNetwork", "FiscalIntegrationSettings")"
+     data-url-saveint="@Url.Action("SaveIntegration", "FiscalIntegrationSettings")"
+     data-url-delete="@Url.Action("Delete", "FiscalIntegrationSettings")"
+     data-url-test="@Url.Action("Test", "FiscalIntegrationSettings")"
+     data-url-login="@Url.Action("Index", "LoginHMS")">
+
+    @* The antiforgery token every post below carries. *@
+    @Html.AntiForgeryToken()
+
+    @await Html.PartialAsync("_Icons")
+
+    <div class="fiscalint-page">
+
+        @* ===================== PAGE HEAD =====================
+            The property picker lives HERE, not in a card of its own. It scopes
+            every card below it, so the top of the page is where it belongs. *@
+        <div class="fiscalint-head">
+            <div class="fiscalint-head-row">
+                <span class="fiscalint-mark">
+                    <svg class="fiscalint-ic fiscalint-ic-lg" aria-hidden="true"><use href="#fiscalint-plug"></use></svg>
+                </span>
+                <div class="fiscalint-head-text">
+                    <h1 class="fiscalint-title">Fiscal Integrations</h1>
+                    <p class="fiscalint-sub">Configure checkout invoice routing to FBR and/or PRA.</p>
+                </div>
+
+                <div class="fiscalint-head-chips">
+                    <div class="fiscalint-scope">
+                        <label for="fiscalintProp">Property</label>
+                        <div class="fiscalint-pick" data-pick>
+                            <svg class="fiscalint-ic fiscalint-pick-ic" aria-hidden="true"><use href="#fiscalint-hotel"></use></svg>
+                            <input type="text" id="fiscalintProp" data-pick-in
+                                   value="@Model.Data.HotelName" autocomplete="off" aria-label="Property"
+                                   aria-expanded="false" aria-haspopup="listbox" />
+                            <button type="button" class="fiscalint-pick-x" data-pick-x aria-label="Clear">&times;</button>
+
+                            @*
+                                EVERY hotel is rendered here by Razor, so every name is
+                                HTML-encoded on the server. The script only hides and
+                                shows these buttons as the operator types - it never
+                                builds a row of markup out of a name, which is how a
+                                hotel called <script> would otherwise become one.
+                            *@
+                            <div class="fiscalint-pick-list" data-pick-list role="listbox" hidden>
+                                @foreach (var hotel in Model.Hotels)
+                                {
+                                    <button type="button" class="fiscalint-pick-opt @(hotel.HotelId == Model.Data.HotelId ? "fiscalint-is-cur" : "")"
+                                            role="option" data-pick-opt data-id="@hotel.HotelId">@hotel.Name</button>
+                                }
+                                <div class="fiscalint-pick-none" data-pick-none hidden>No property matches.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="fiscalint-btn fiscalint-btn-primary" data-new>
+                        <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-plus"></use></svg>Add Integration
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        @*
+            The wrapper is rendered even on the error path, so choosing another
+            property can still replace what is inside it. Without it the page
+            would be stuck on the error until the operator reloaded by hand.
+        *@
+        <div data-screen>
+            @if (Model.HasError)
+            {
+                <div class="fiscalint-card">
+                    <div class="fiscalint-empty fiscalint-empty-err">
+                        <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-warn"></use></svg>
+                        <p>@Model.ErrorMessage</p>
+                    </div>
+                </div>
+            }
+            else
+            {
+                @await Html.PartialAsync("_Screen", Model.Data)
+            }
+        </div>
+
+    </div>
+
+    @* ===================== THE EDITOR POPUP =====================
+        No x in the head: Cancel, Escape and a click on the dark area all
+        close it, and three buttons for one job is two too many. *@
+    <div class="fiscalint-backdrop" data-backdrop hidden>
+        <div class="fiscalint-dialog" role="dialog" aria-modal="true" aria-labelledby="fiscalintDialogTitle">
+
+            <div class="fiscalint-dialog-head">
+                <span class="fiscalint-mini">
+                    <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-edit"></use></svg>
+                </span>
+                <div>
+                    <span class="fiscalint-card-title" id="fiscalintDialogTitle" data-formtitle>Add Integration</span>
+                    <span class="fiscalint-card-note">One FBR and/or one PRA integration for this hotel.</span>
+                </div>
+                <span class="fiscalint-editing" data-editing hidden>
+                    <svg class="fiscalint-ic fiscalint-ic-sm" aria-hidden="true"><use href="#fiscalint-edit"></use></svg>
+                    <span data-editingtext></span>
+                </span>
+            </div>
+
+            <div class="fiscalint-dialog-body">
+
+                <p class="fiscalint-sec">Routing</p>
+                <div class="fiscalint-form fiscalint-c3">
+                    <div class="fiscalint-field" data-field="authority">
+                        <label for="fiscalintAuth">Authority<span class="fiscalint-req">*</span></label>
+                        <select id="fiscalintAuth" data-f-auth>
+                            <option value="FBR">FBR</option>
+                            <option value="PRA">PRA</option>
+                        </select>
+                        <span class="fiscalint-err-text" data-err>This hotel already has one of these.</span>
+                    </div>
+
+                    <div class="fiscalint-field" data-field="port">
+                        <label for="fiscalintPort">External/Public Port<span class="fiscalint-req">*</span></label>
+                        <input type="text" id="fiscalintPort" data-f-port inputmode="numeric" maxlength="5"
+                               autocomplete="off" placeholder="8524 / 8525" />
+                        <span class="fiscalint-hint">Public router port forwarded to this fiscal service.</span>
+                        <span class="fiscalint-err-text" data-err>Must be between 1 and 65535.</span>
+                    </div>
+
+                    <div class="fiscalint-field" data-field="pos">
+                        <label for="fiscalintPos">POS ID<span class="fiscalint-req">*</span></label>
+                        <input type="text" id="fiscalintPos" data-f-pos inputmode="numeric" maxlength="9"
+                               autocomplete="off" placeholder="POS ID" />
+                        <span class="fiscalint-err-text" data-err>POS ID is required.</span>
+                    </div>
+                </div>
+
+                <p class="fiscalint-sec fiscalint-sec-gap">Endpoints</p>
+                <div class="fiscalint-form fiscalint-c2">
+                    <div class="fiscalint-field" data-field="invoice">
+                        <label for="fiscalintInv">Invoice Path<span class="fiscalint-req">*</span></label>
+                        <input type="text" id="fiscalintInv" data-f-inv class="fiscalint-mono-in" maxlength="250" autocomplete="off" />
+                        <span class="fiscalint-err-text" data-err>Invoice Path must start with / and cannot contain a host name.</span>
+                    </div>
+                    <div class="fiscalint-field" data-field="health">
+                        <label for="fiscalintHea">Health Path<span class="fiscalint-req">*</span></label>
+                        <input type="text" id="fiscalintHea" data-f-hea class="fiscalint-mono-in" maxlength="250" autocomplete="off" />
+                        <span class="fiscalint-err-text" data-err>Health Path must start with / and cannot contain a host name.</span>
+                    </div>
+                </div>
+
+                <p class="fiscalint-sec fiscalint-sec-gap">Defaults</p>
+                <div class="fiscalint-form fiscalint-c2">
+                    <div class="fiscalint-field">
+                        <label for="fiscalintItem">Default Item Code</label>
+                        <input type="text" id="fiscalintItem" data-f-item maxlength="100" autocomplete="off" placeholder="ROOM-RENT" />
+                    </div>
+                    <div class="fiscalint-field">
+                        <label for="fiscalintPct">Default PCT Code</label>
+                        <input type="text" id="fiscalintPct" data-f-pct maxlength="100" autocomplete="off" placeholder="99130000" />
+                    </div>
+                </div>
+
+                <div class="fiscalint-form fiscalint-c2 fiscalint-sec-gap">
+                    <div class="fiscalint-field">
+                        <label for="fiscalintOn">Status</label>
+                        <div class="fiscalint-pill-wrap">
+                            <label class="fiscalint-pill fiscalint-is-on" data-pill>
+                                <input type="checkbox" id="fiscalintOn" data-f-on checked /> Enabled
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fiscalint-field fiscalint-wide fiscalint-sec-gap">
+                    <label for="fiscalintNotes">Notes</label>
+                    <textarea id="fiscalintNotes" data-f-notes maxlength="500"></textarea>
+                </div>
+            </div>
+
+            <div class="fiscalint-dialog-foot">
+                <button type="button" class="fiscalint-btn fiscalint-btn-primary" data-save>
+                    <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-save"></use></svg>Save Integration
+                </button>
+                <button type="button" class="fiscalint-btn fiscalint-push" data-cancel>Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    @* every message lands here, bottom right *@
+    <div class="fiscalint-toasts" data-toasts aria-live="polite"></div>
+</div>
+
+@section Scripts {
+    <script src="~/js/FiscalIntegrationSettings.js" asp-append-version="true"></script>
+}

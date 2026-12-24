@@ -1,0 +1,1617 @@
+/* =============================================================
+   ActivateProperties - module stylesheet.
+   Every class is prefixed activateprops-; the custom properties live
+   on .activateprops-root, never on :root, so nothing here can reach
+   another page.
+   ============================================================= */
+
+.activateprops-root {
+    --activateprops-ink: #16233A;
+    --activateprops-ink-2: #33425C;
+    --activateprops-muted: #6B7A93;
+    --activateprops-soft: #93A1B5;
+    --activateprops-line: #E7ECF4;
+    --activateprops-line-2: #F1F5FA;
+    --activateprops-navy: #102F5C;
+    --activateprops-navy-hover: #0B2347;
+    --activateprops-blue-soft: #EBF1F8;
+    --activateprops-band: #F8FAFC;
+    --activateprops-red: #D63B3B;
+    --activateprops-red-soft: #FCE9E9;
+    --activateprops-green: #15803D;
+
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    width: 100%;
+    max-width: none;
+    margin: 0 auto;
+
+    /* The gutter is the module's own, so the page never touches the sidebar
+       or the right edge whatever the layout around it does. box-sizing is
+       border-box below, so it does not widen the page. */
+    padding: 6px 18px 0;
+
+    color: var(--activateprops-ink);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+/* The root itself is included: it carries the page gutter, and with the
+   default content-box that padding would be ADDED to width:100% and push the
+   page 36px wider than its container. */
+.activateprops-root,
+.activateprops-root *,
+.activateprops-root *::before,
+.activateprops-root *::after { box-sizing: border-box; }
+
+/* The stacking rules below set display on the table, which would otherwise
+   beat the browser's own [hidden] rule and show every state at once. */
+.activateprops-root [hidden] { display: none !important; }
+
+.activateprops-label {
+    display: block;
+    font-size: 10px; font-weight: 700; letter-spacing: .4px;
+    text-transform: uppercase; color: var(--activateprops-muted);
+}
+
+/* ---------- page header ---------- */
+.activateprops-head {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 14px;
+}
+.activateprops-head-icon {
+    width: 32px; height: 32px; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px;
+    background: var(--activateprops-blue-soft); color: var(--activateprops-navy);
+}
+.activateprops-head-icon svg { width: 17px; height: 17px; }
+
+.activateprops-title {
+    margin: 0;
+    font-size: 18px; font-weight: 700; letter-spacing: -.2px;
+    color: var(--activateprops-ink);
+}
+.activateprops-subtitle {
+    margin-top: 2px; font-size: 12.5px; color: var(--activateprops-muted);
+}
+
+/* ---------- cards ---------- */
+.activateprops-card {
+    border: 1px solid var(--activateprops-line); border-radius: 12px; background: #fff;
+    box-shadow: 0 1px 2px rgba(22, 35, 58, .04);
+    overflow: hidden;
+}
+
+.activateprops-filters {
+    margin-bottom: 14px; padding: 14px 16px;
+    display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px;
+    overflow: visible;                 /* the range popover escapes the card */
+}
+
+.activateprops-field { min-width: 0; }
+.activateprops-spacer { flex: 1 1 auto; }
+
+/* ---------- search ---------- */
+.activateprops-search { position: relative; width: 340px; }
+
+.activateprops-search .activateprops-input {
+    padding-left: 32px; padding-right: 30px;
+}
+
+.activateprops-search-icon {
+    position: absolute; left: 10px; bottom: 9px;
+    width: 15px; height: 15px; pointer-events: none;
+    color: var(--activateprops-soft);
+}
+
+.activateprops-search-clear {
+    position: absolute; right: 6px; bottom: 6px;
+    width: 22px; height: 22px;
+    display: none; align-items: center; justify-content: center;
+    border: 0; border-radius: 5px; background: transparent;
+    color: var(--activateprops-soft);
+    font: inherit; font-size: 15px; line-height: 1; cursor: pointer;
+}
+.activateprops-search-clear:hover {
+    background: var(--activateprops-line-2); color: var(--activateprops-ink-2);
+}
+.activateprops-search.activateprops-has-value .activateprops-search-clear { display: inline-flex; }
+.activateprops-search input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+/* ---------- inputs ---------- */
+.activateprops-input {
+    width: 100%; height: 34px; margin-top: 5px; padding: 0 11px;
+    border: 1px solid var(--activateprops-line); border-radius: 8px;
+    background: var(--activateprops-band);
+    font: inherit; font-size: 12.5px; color: var(--activateprops-ink);
+}
+.activateprops-input:focus {
+    outline: none; background: #fff;
+    border-color: #3E6592; box-shadow: 0 0 0 3px rgba(16, 47, 92, .10);
+}
+.activateprops-input::placeholder { color: var(--activateprops-soft); }
+
+.activateprops-select {
+    height: 30px; padding: 0 26px 0 9px;
+    border: 1px solid var(--activateprops-line); border-radius: 7px;
+    background: #fff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236B7A93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center;
+    background-size: 11px;
+    font: inherit; font-size: 12px; color: var(--activateprops-ink-2);
+    -webkit-appearance: none; -moz-appearance: none; appearance: none;
+    cursor: pointer;
+}
+.activateprops-select:focus {
+    outline: none; border-color: #3E6592; box-shadow: 0 0 0 3px rgba(16, 47, 92, .10);
+}
+
+/* ---------- buttons ---------- */
+.activateprops-btn {
+    height: 34px; padding: 0 18px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border: 1px solid transparent; border-radius: 8px;
+    font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    cursor: pointer; text-decoration: none;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+.activateprops-btn svg { width: 14px; height: 14px; flex: none; }
+
+.activateprops-btn-primary { background: var(--activateprops-navy); color: #fff; }
+.activateprops-btn-primary:hover { background: var(--activateprops-navy-hover); color: #fff; }
+
+.activateprops-btn-ghost {
+    background: #fff; border-color: var(--activateprops-line); color: var(--activateprops-ink-2);
+}
+.activateprops-btn-ghost:hover {
+    background: var(--activateprops-line-2); border-color: #C9D6E6; color: var(--activateprops-navy);
+}
+
+.activateprops-btn:focus-visible { outline: 2px solid var(--activateprops-navy); outline-offset: 2px; }
+
+.activateprops-btn-sm { height: 30px; padding: 0 13px; font-size: 12px; border-radius: 7px; }
+
+/* =============================================================
+   RANGE PICKER
+   One field showing "from - to", a popover with two months.
+   ============================================================= */
+.activateprops-range { position: relative; width: 290px; }
+
+.activateprops-range-field {
+    width: 100%; height: 34px; margin-top: 5px; padding: 0 30px 0 32px;
+    display: flex; align-items: center;
+    border: 1px solid var(--activateprops-line); border-radius: 8px;
+    background: var(--activateprops-band);
+    font: inherit; font-size: 12.5px; color: var(--activateprops-ink);
+    text-align: left; cursor: pointer;
+}
+.activateprops-range-field:hover { border-color: #C9D6E6; }
+.activateprops-range.activateprops-open .activateprops-range-field,
+.activateprops-range-field:focus-visible {
+    outline: none; background: #fff;
+    border-color: #3E6592; box-shadow: 0 0 0 3px rgba(16, 47, 92, .10);
+}
+
+.activateprops-range-placeholder { color: var(--activateprops-soft); }
+
+.activateprops-range-icon {
+    position: absolute; left: 10px; bottom: 9px;
+    width: 15px; height: 15px; pointer-events: none;
+    color: var(--activateprops-soft);
+}
+
+.activateprops-range-clear {
+    position: absolute; right: 6px; bottom: 6px;
+    width: 22px; height: 22px;
+    display: none; align-items: center; justify-content: center;
+    border: 0; border-radius: 5px; background: transparent;
+    color: var(--activateprops-soft);
+    font: inherit; font-size: 15px; line-height: 1; cursor: pointer;
+}
+.activateprops-range-clear:hover {
+    background: var(--activateprops-line-2); color: var(--activateprops-ink-2);
+}
+.activateprops-range.activateprops-has-value .activateprops-range-clear { display: inline-flex; }
+
+/* ---- popover ---- */
+.activateprops-pop {
+    position: absolute; z-index: 60; top: calc(100% + 6px); left: 0;
+    display: none;
+    border: 1px solid var(--activateprops-line); border-radius: 12px; background: #fff;
+    box-shadow: 0 14px 34px rgba(22, 35, 58, .18);
+}
+.activateprops-range.activateprops-open .activateprops-pop { display: block; }
+
+/* a popover near the right edge opens leftwards */
+.activateprops-pop.activateprops-pop-right { left: auto; right: 0; }
+
+.activateprops-pop-body {
+    display: flex; gap: 18px;
+    padding: 14px 16px 6px;
+}
+
+.activateprops-cal { width: 224px; }
+
+.activateprops-cal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 26px; margin-bottom: 8px;
+}
+.activateprops-cal-title {
+    font-size: 12.5px; font-weight: 700; color: var(--activateprops-ink);
+}
+.activateprops-cal-nav {
+    width: 24px; height: 24px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--activateprops-line); border-radius: 6px; background: #fff;
+    color: var(--activateprops-ink-2); cursor: pointer;
+}
+.activateprops-cal-nav:hover { background: var(--activateprops-line-2); color: var(--activateprops-navy); }
+.activateprops-cal-nav svg { width: 12px; height: 12px; }
+.activateprops-cal-nav-spacer { width: 24px; height: 24px; }
+
+.activateprops-cal-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px;
+}
+
+.activateprops-cal-dow {
+    height: 22px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 9.5px; font-weight: 700; letter-spacing: .3px;
+    text-transform: uppercase; color: var(--activateprops-soft);
+}
+
+.activateprops-day {
+    height: 28px;
+    display: flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 6px; background: transparent;
+    font: inherit; font-size: 12px; font-variant-numeric: tabular-nums;
+    color: var(--activateprops-ink-2); cursor: pointer;
+}
+.activateprops-day:hover { background: var(--activateprops-line-2); }
+.activateprops-day.activateprops-out { color: var(--activateprops-soft); opacity: .45; }
+.activateprops-day.activateprops-today { box-shadow: inset 0 0 0 1px #C9D6E6; }
+
+.activateprops-day.activateprops-in {
+    background: var(--activateprops-blue-soft); border-radius: 0; color: var(--activateprops-navy);
+}
+.activateprops-day.activateprops-edge {
+    background: var(--activateprops-navy); color: #fff; font-weight: 700;
+}
+.activateprops-day.activateprops-edge:hover { background: var(--activateprops-navy-hover); }
+.activateprops-day.activateprops-start { border-radius: 6px 0 0 6px; }
+.activateprops-day.activateprops-end { border-radius: 0 6px 6px 0; }
+.activateprops-day.activateprops-start.activateprops-end { border-radius: 6px; }
+
+.activateprops-pop-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 16px 14px;
+}
+.activateprops-pop-hint { font-size: 11px; color: var(--activateprops-muted); }
+
+/* ---------- table ---------- */
+.activateprops-scroll { overflow: auto; max-height: 560px; }
+
+.activateprops-table {
+    width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.activateprops-table thead th {
+    position: sticky; top: 0; z-index: 2;
+    height: 36px; padding: 0 14px;
+    background: var(--activateprops-band);
+    box-shadow: inset 0 -1px 0 var(--activateprops-line);
+    font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+    color: var(--activateprops-muted); text-align: left; white-space: nowrap;
+}
+
+.activateprops-table tbody td {
+    height: 42px; padding: 0 14px;
+    border-bottom: 1px solid var(--activateprops-line-2);
+    color: var(--activateprops-ink-2); vertical-align: middle; white-space: nowrap;
+}
+.activateprops-table tbody tr:last-child td { border-bottom: 0; }
+.activateprops-table tbody tr { transition: background-color .12s; }
+.activateprops-table tbody tr:hover td { background: #F6F9FD; }
+
+/* Rate Plan and Room Type are the two columns the eye scans for, so both
+   carry the same quiet blue chip. */
+.activateprops-chip {
+    display: inline-block; max-width: 180px; padding: 3px 9px;
+    border: 1px solid transparent; border-radius: 6px;
+    font-size: 12px; font-weight: 600;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    vertical-align: middle;
+}
+
+.activateprops-chip-plan {
+    background: var(--activateprops-blue-soft); border-color: #D8E3F0;
+    color: var(--activateprops-navy);
+}
+
+.activateprops-chip-room {
+    background: var(--activateprops-blue-soft); border-color: #D8E3F0;
+    color: var(--activateprops-navy);
+}
+
+/* long values get an ellipsis and keep their title tooltip */
+.activateprops-ellipsis {
+    display: inline-block; max-width: 170px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    vertical-align: bottom;
+}
+
+/* the rate period is one column: from, a dash, to */
+.activateprops-period { white-space: nowrap; }
+.activateprops-dash { margin: 0 7px; color: var(--activateprops-soft); }
+
+.activateprops-rate { font-weight: 600; color: var(--activateprops-ink); }
+
+/* ---------- states ---------- */
+.activateprops-state {
+    padding: 34px 16px; text-align: center;
+    font-size: 12.5px; color: var(--activateprops-muted);
+}
+.activateprops-state-error { color: var(--activateprops-red); }
+
+/* loading: three quiet bars, so the table does not jump */
+.activateprops-skeleton { padding: 14px 14px 4px; }
+.activateprops-skeleton span {
+    display: block; height: 12px; margin-bottom: 12px; border-radius: 6px;
+    background: linear-gradient(90deg, #EEF3F9 25%, #F7FAFD 37%, #EEF3F9 63%);
+    background-size: 400% 100%;
+    animation: activateprops-shimmer 1.2s ease-in-out infinite;
+}
+.activateprops-skeleton span:nth-child(2) { width: 88%; }
+.activateprops-skeleton span:nth-child(3) { width: 72%; }
+
+@keyframes activateprops-shimmer {
+    from { background-position: 100% 50%; }
+    to   { background-position: 0 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .activateprops-skeleton span { animation: none; }
+}
+
+/* ---------- footer bar ---------- */
+.activateprops-foot {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+    padding: 11px 14px;
+    border-top: 1px solid var(--activateprops-line); background: var(--activateprops-band);
+}
+
+.activateprops-pager { display: flex; align-items: center; gap: 4px; }
+
+.activateprops-pg {
+    min-width: 30px; height: 30px; padding: 0 7px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--activateprops-line); border-radius: 7px; background: #fff;
+    font: inherit; font-size: 12px; font-weight: 600;
+    color: var(--activateprops-ink-2); cursor: pointer;
+}
+.activateprops-pg:hover:not(:disabled) {
+    background: var(--activateprops-line-2); border-color: #C9D6E6; color: var(--activateprops-navy);
+}
+.activateprops-pg.activateprops-active {
+    background: var(--activateprops-navy); border-color: var(--activateprops-navy); color: #fff;
+}
+.activateprops-pg:disabled { color: var(--activateprops-soft); cursor: not-allowed; opacity: .6; }
+
+.activateprops-size { display: flex; align-items: center; gap: 7px; }
+.activateprops-size-cap {
+    font-size: 10px; font-weight: 700; letter-spacing: .4px;
+    text-transform: uppercase; color: var(--activateprops-muted);
+}
+
+.activateprops-pageinfo {
+    font-size: 12px; color: var(--activateprops-ink-2);
+}
+
+/* Swapped on request: the size + page count sit on the left and the pager
+   on the right. The markup order is unchanged - flex order does the move, so
+   the tab order still runs pager, size, page count. */
+.activateprops-foot-right {
+    display: flex; align-items: center; gap: 10px;
+    order: 1; margin-right: auto;
+}
+.activateprops-pager { order: 2; }
+.activateprops-pageinfo b { color: var(--activateprops-ink); }
+
+/* ---------- responsive ---------- */
+@media screen and (max-width: 900px) {
+    .activateprops-pop-body { flex-direction: column; gap: 10px; }
+    .activateprops-cal { width: 100%; }
+}
+
+@media screen and (max-width: 640px) {
+    .activateprops-root { padding: 6px 12px 0; }
+    .activateprops-filters { flex-direction: column; align-items: stretch; }
+    .activateprops-search,
+    .activateprops-range { width: 100%; }
+    .activateprops-actions { display: flex; gap: 8px; }
+    .activateprops-actions .activateprops-btn { flex: 1 1 auto; }
+
+    .activateprops-pop { left: 0; right: 0; }
+
+    .activateprops-scroll { max-height: none; }
+
+    /* the table stacks: no horizontal scrolling on a phone */
+    .activateprops-table,
+    .activateprops-table tbody,
+    .activateprops-table tr,
+    .activateprops-table td { display: block; width: 100%; }
+    .activateprops-table thead { display: none; }
+    .activateprops-table tbody tr {
+        padding: 11px 14px; border-bottom: 1px solid var(--activateprops-line-2);
+    }
+    .activateprops-table tbody tr:last-child { border-bottom: 0; }
+    .activateprops-table tbody td {
+        height: auto; padding: 3px 0; border: 0; white-space: normal;
+    }
+    .activateprops-table tbody td::before {
+        content: attr(data-label);
+        display: block; margin-bottom: 2px;
+        font-size: 10px; font-weight: 700; letter-spacing: .4px;
+        text-transform: uppercase; color: var(--activateprops-muted);
+    }
+    .activateprops-ellipsis,
+    .activateprops-chip { max-width: none; white-space: normal; }
+
+    /* Method and Receipt are centred in the grid; stacked, they have to read
+       as plain left-aligned fields like every other one. */
+    .activateprops-table tbody td[data-label="Method"],
+    .activateprops-table tbody td[data-label="Receipt"],
+    .activateprops-table tbody td.activateprops-money { text-align: left !important; }
+
+    /* Sr # is the row's own heading when there is no table header. */
+    .activateprops-table tbody td.activateprops-sr {
+        width: auto; margin-bottom: 4px;
+        font-size: 13px; font-weight: 700; color: var(--activateprops-ink);
+    }
+    .activateprops-table tbody td.activateprops-sr::before { display: inline; margin-right: 6px; }
+
+    .activateprops-guest { max-width: none; white-space: normal; }
+    .activateprops-countbar { padding: 9px 14px; }
+
+    .activateprops-foot { padding: 11px 14px; }
+    .activateprops-foot-right { order: 0; margin-right: 0; }
+    .activateprops-pager { order: 0; }
+}
+
+/* =============================================================
+   ActivateProperties - the parts this page adds on top of the
+   shared theme foundation. Every class is prefixed activateprops-.
+   ============================================================= */
+
+/* ---------- cards ---------- */
+
+.activateprops-card {
+    padding: 0;
+    margin-bottom: 18px;
+    overflow: visible;
+    border: 1px solid var(--activateprops-line);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(16, 47, 92, .05), 0 8px 24px -14px rgba(16, 47, 92, .22);
+}
+
+.activateprops-card:last-of-type { margin-bottom: 0; }
+
+/* ---------- page header ---------- */
+
+.activateprops-pagehead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 18px;
+}
+
+.activateprops-pagetitle { display: flex; align-items: center; gap: 12px; }
+
+.activateprops-pagemark {
+    width: 34px; height: 34px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: var(--activateprops-blue-soft);
+    border: 1px solid #D9E4F1;
+    color: var(--activateprops-navy);
+}
+
+.activateprops-pagemark svg { width: 17px; height: 17px; }
+
+.activateprops-pagetext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.activateprops-pageh1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--activateprops-ink);
+    line-height: 1.2;
+}
+
+.activateprops-pagesub {
+    font-size: 12px;
+    color: var(--activateprops-muted);
+    line-height: 1.3;
+}
+
+/* ---------- help popover ---------- */
+
+.activateprops-help { position: relative; }
+
+.activateprops-help-btn {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--activateprops-line);
+    border-radius: 50%;
+    background: #fff;
+    color: var(--activateprops-muted);
+    cursor: pointer;
+}
+
+.activateprops-help-btn svg { width: 13px; height: 13px; }
+.activateprops-help-btn:hover { border-color: var(--activateprops-navy); color: var(--activateprops-navy); }
+
+.activateprops-help-pop {
+    position: absolute;
+    top: 30px;
+    right: 0;
+    z-index: 60;
+    width: 340px;
+    max-width: min(340px, calc(100vw - 36px));
+    padding: 12px 14px;
+    background: #fff;
+    border: 1px solid var(--activateprops-line);
+    border-radius: 8px;
+    box-shadow: 0 16px 38px rgba(16, 47, 92, .16);
+    font-size: 11.5px;
+    color: var(--activateprops-ink-2);
+    line-height: 1.5;
+}
+
+.activateprops-help-pop[hidden] { display: none; }
+
+/* ---------- card head ---------- */
+
+/* a defined head bar - the table underneath then starts on a clean edge
+   instead of floating under loose controls */
+.activateprops-cardhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--activateprops-line);
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(180deg, #FDFEFF 0%, var(--activateprops-band) 100%);
+}
+
+.activateprops-cardtitle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -.005em;
+    text-transform: none;
+    color: var(--activateprops-ink);
+}
+
+/* a plain hairline icon reads as a section marker; the filled tile read as
+   decoration and made the head look busier than the data below it */
+.activateprops-cardtitle svg {
+    width: 15px; height: 15px;
+    flex: none;
+    color: var(--activateprops-navy);
+}
+
+.activateprops-headtools { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+
+.activateprops-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 2px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--activateprops-blue-soft);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--activateprops-navy);
+    white-space: nowrap;
+}
+
+.activateprops-badge b {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the search strip ---------- */
+
+/* the page's own pair of buttons sits beside the box; the box itself filters
+   as you type, so Search is a confirmation rather than the only way */
+.activateprops-searchbar { display: flex; align-items: center; gap: 7px; }
+
+.activateprops-searchbar .activateprops-search { width: 240px; }
+.activateprops-searchbar .activateprops-input { margin-top: 0; }
+.activateprops-searchbar .activateprops-search-clear { bottom: 6px; }
+
+/* ---------- the legend ---------- */
+
+/* a quiet caption strip, not a coloured band - it explains the row accent
+   and should never outweigh the data it explains */
+.activateprops-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 20px;
+    margin: 0;
+    padding: 9px 18px;
+    border: 0;
+    border-bottom: 1px solid var(--activateprops-line-2);
+    background: #fff;
+}
+
+.activateprops-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--activateprops-muted);
+}
+
+.activateprops-swatch {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border: 0;
+    border-radius: 50%;
+}
+
+/* the four row states - the same four colours, now at full strength on a
+   small dot instead of washed across the whole row */
+.activateprops-sw-ta { background: #3E6592; }
+.activateprops-sw-ti { background: #8E93C8; }
+.activateprops-sw-sa { background: #15803D; }
+.activateprops-sw-si { background: #D63B3B; }
+
+/* ---------- the table ---------- */
+
+.activateprops-tablewrap {
+    margin: 0;
+    border-top: 0;
+    border-bottom-left-radius: 12px;
+    border-bottom-right-radius: 12px;
+    overflow: hidden;
+}
+
+/* fourteen columns do not fit a laptop, so the body scrolls sideways under a
+   header that stays put - the page did the same, by hand */
+/* 36px header + ten 46px rows - the pane then cuts on a row edge instead of
+   slicing the eleventh row in half, which is what made it look unfinished */
+.activateprops-scroll {
+    overflow: auto;
+    max-height: 496px;
+    cursor: default;
+}
+
+/* drag-to-scroll still works, but the pointer stays the normal cursor -
+   no grab/grabbing hand anywhere on the grid */
+.activateprops-scroll.activateprops-dragging { cursor: default; user-select: none; }
+
+.activateprops-table { white-space: nowrap; }
+.activateprops-table thead th {
+    position: sticky; top: 0; z-index: 3;
+    box-shadow: inset 0 -1px 0 var(--activateprops-line), 0 6px 10px -10px rgba(16, 47, 92, .5);
+}
+.activateprops-table tbody td { height: 46px; padding: 0 16px; vertical-align: middle; }
+.activateprops-table thead th { padding: 0 16px; }
+
+/* The page coloured the whole row. That carries the same four states but
+   turns the grid into a block of colour, so the state now rides on a 3px
+   accent at the row's left edge plus a faint tint - same information, the
+   data stays the loudest thing on screen. */
+.activateprops-table tbody tr td:first-child { position: relative; }
+
+/* the state marker: a short rounded bar inset from the row edge. An
+   edge-to-edge stripe looked like a rendering seam; this reads as a
+   deliberate marker. */
+.activateprops-table tbody tr td:first-child::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 11px;
+    bottom: 11px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: transparent;
+}
+.activateprops-table thead th:first-child { box-shadow: inset 0 -1px 0 var(--activateprops-line); }
+
+.activateprops-row-ta td,
+.activateprops-row-ti td,
+.activateprops-row-sa td,
+.activateprops-row-si td { background: #fff; }
+
+/* the transparent default above is written as `.activateprops-table tbody tr
+   td:first-child::before`, so these must carry the same prefix to out-specify
+   it - without it the marker never paints */
+.activateprops-table tbody tr.activateprops-row-ta td:first-child::before { background: #3E6592; }
+.activateprops-table tbody tr.activateprops-row-ti td:first-child::before { background: #8E93C8; }
+.activateprops-table tbody tr.activateprops-row-sa td:first-child::before { background: #15803D; }
+.activateprops-table tbody tr.activateprops-row-si td:first-child::before { background: #D63B3B; }
+
+.activateprops-table tbody tr:hover td { background: #F7FAFE; }
+.activateprops-table tbody tr:hover td:first-child::before { top: 0; bottom: 0; border-radius: 0; }
+.activateprops-table tbody tr td:first-child::before { transition: top .12s, bottom .12s; }
+
+.activateprops-sr {
+    width: 1%;
+    padding-left: 18px !important;
+    color: var(--activateprops-soft);
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+}
+.activateprops-name {
+    font-weight: 650;
+    font-size: 13px;
+    letter-spacing: -.005em;
+    color: var(--activateprops-ink);
+}
+
+.activateprops-ellipsis {
+    display: inline-block;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+
+.activateprops-mono {
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    color: var(--activateprops-ink-2);
+}
+
+.activateprops-dim { color: var(--activateprops-soft); }
+
+/* dates and ids are read, not clicked - a chip around each one was pure
+   decoration and made twelve rows look like a hundred controls */
+.activateprops-date {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--activateprops-ink-2);
+    white-space: nowrap;
+}
+
+.activateprops-pid {
+    display: inline-block;
+    max-width: 160px;
+    font-size: 11px;
+    letter-spacing: .01em;
+    color: var(--activateprops-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+}
+
+/* ---------- the Show password link ---------- */
+
+.activateprops-show {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--activateprops-navy);
+    cursor: pointer;
+}
+
+.activateprops-show svg { width: 12px; height: 12px; }
+.activateprops-show:hover { text-decoration: underline; }
+
+/* ---------- the stripe fee cell ---------- */
+
+.activateprops-fee {
+    display: inline-block;
+    min-width: 46px;
+    padding: 2px 6px;
+    border: 1px dashed transparent;
+    border-radius: 5px;
+    font-variant-numeric: tabular-nums;
+    cursor: text;
+}
+
+.activateprops-fee:hover { border-color: var(--activateprops-soft); background: rgba(255, 255, 255, .6); }
+
+.activateprops-fee-input {
+    width: 70px;
+    height: 24px;
+    padding: 0 6px;
+    border: 1px solid var(--activateprops-navy);
+    border-radius: 5px;
+    font: inherit;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    background: #fff;
+}
+
+.activateprops-fee-input:focus { outline: none; box-shadow: 0 0 0 3px rgba(16, 47, 92, .1); }
+
+/* ---------- the two toggles ---------- */
+
+.activateprops-toggle {
+    position: relative;
+    display: inline-block;
+    width: 32px;
+    height: 18px;
+    flex: none;
+    vertical-align: middle;
+    cursor: pointer;
+}
+
+.activateprops-toggle input {
+    position: absolute;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: pointer;
+}
+
+.activateprops-track {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: #CFD8E6;
+    transition: background .15s ease;
+    pointer-events: none;
+}
+
+.activateprops-track::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(22, 35, 58, .3);
+    transition: transform .15s ease;
+}
+
+.activateprops-toggle input:checked + .activateprops-track { background: var(--activateprops-navy); }
+.activateprops-toggle input:checked + .activateprops-track::after { transform: translateX(14px); }
+.activateprops-toggle input:focus-visible + .activateprops-track { box-shadow: 0 0 0 3px rgba(16, 47, 92, .18); }
+
+/* ---------- the per-row buttons ---------- */
+
+.activateprops-ops { display: flex; gap: 5px; flex-wrap: nowrap; }
+
+.activateprops-op {
+    height: 26px;
+    min-width: 62px;
+    padding: 0 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--activateprops-line);
+    border-radius: 6px;
+    background: #fff;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--activateprops-ink-2);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color .12s, color .12s, background-color .12s;
+}
+
+.activateprops-op:hover { border-color: var(--activateprops-navy); color: var(--activateprops-navy); background: #fff; }
+.activateprops-op-primary {
+    border-color: #B9CBE2;
+    background: var(--activateprops-blue-soft);
+    color: var(--activateprops-navy);
+}
+.activateprops-op-primary:hover { background: #DCE8F6; border-color: var(--activateprops-navy); }
+.activateprops-op-danger { border-color: #E3B6B6; color: var(--activateprops-red); }
+.activateprops-op-danger:hover { border-color: var(--activateprops-red); color: #BE2F2F; background: var(--activateprops-red-soft); }
+
+/* ---------- modals ---------- */
+
+.activateprops-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(16, 35, 58, .45);
+    backdrop-filter: blur(2px);
+}
+
+/* display:flex above beats the browser's own [hidden] { display:none }, so
+   without this the overlay stays laid over the page while invisible and
+   swallows every click on it. */
+.activateprops-overlay[hidden] { display: none; }
+
+.activateprops-modal {
+    width: 420px;
+    max-width: 100%;
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(16, 47, 92, .3);
+    animation: activateprops-pop .18s ease-out;
+}
+
+.activateprops-modal-wide { width: 470px; }
+
+@keyframes activateprops-pop {
+    from { opacity: 0; transform: translateY(-8px) scale(.99); }
+    to   { opacity: 1; transform: none; }
+}
+
+.activateprops-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--activateprops-line);
+}
+
+.activateprops-modal-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--activateprops-navy);
+}
+
+.activateprops-modal-x {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--activateprops-muted);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.activateprops-modal-x:hover { background: var(--activateprops-line-2); color: var(--activateprops-ink); }
+
+.activateprops-modal-body { padding: 16px; }
+
+.activateprops-modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    padding: 13px 16px;
+    border-top: 1px solid var(--activateprops-line);
+    background: var(--activateprops-band);
+    border-radius: 0 0 12px 12px;
+}
+
+.activateprops-ask { margin: 0 0 14px; font-size: 12.5px; color: var(--activateprops-ink-2); line-height: 1.5; }
+.activateprops-ask b { color: var(--activateprops-ink); }
+
+/* ---------- the password field ---------- */
+
+.activateprops-pwd { position: relative; }
+
+.activateprops-pwd .activateprops-input { padding-right: 36px; }
+
+.activateprops-eye {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--activateprops-soft);
+    cursor: pointer;
+}
+
+.activateprops-eye svg { width: 14px; height: 14px; }
+.activateprops-eye:hover { background: var(--activateprops-line-2); color: var(--activateprops-ink-2); }
+
+.activateprops-hint {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 9px 11px;
+    border-left: 3px solid var(--activateprops-navy);
+    border-radius: 0 6px 6px 0;
+    background: var(--activateprops-blue-soft);
+    font-size: 11px;
+    color: var(--activateprops-navy);
+    line-height: 1.45;
+}
+
+.activateprops-hint svg { flex: none; width: 13px; height: 13px; margin-top: 1px; }
+
+.activateprops-err {
+    margin-top: 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--activateprops-red);
+}
+
+.activateprops-err[hidden] { display: none; }
+
+/* ---------- the subscription modal ---------- */
+
+.activateprops-sub-rows {
+    margin: 0 0 16px;
+    border: 1px solid var(--activateprops-line);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.activateprops-sub-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    font-size: 12px;
+    color: var(--activateprops-ink-2);
+}
+
+.activateprops-sub-row + .activateprops-sub-row { border-top: 1px solid var(--activateprops-line-2); }
+.activateprops-sub-row:nth-child(even) { background: var(--activateprops-band); }
+.activateprops-sub-row b { color: var(--activateprops-ink); font-variant-numeric: tabular-nums; }
+.activateprops-sub-new b { color: var(--activateprops-green); }
+
+.activateprops-slider-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin: 0 0 9px;
+}
+
+.activateprops-months {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--activateprops-navy);
+    font-variant-numeric: tabular-nums;
+}
+
+.activateprops-months span { font-size: 11px; font-weight: 600; color: var(--activateprops-muted); margin-left: 4px; }
+
+/* the page's 1-12 slider, in the theme's own colours */
+.activateprops-slider {
+    width: 100%;
+    height: 5px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--activateprops-line);
+    -webkit-appearance: none;
+    appearance: none;
+    cursor: pointer;
+}
+
+.activateprops-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    background: var(--activateprops-navy);
+    box-shadow: 0 1px 4px rgba(16, 47, 92, .4);
+    cursor: pointer;
+}
+
+.activateprops-slider::-moz-range-thumb {
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    border: 3px solid #fff;
+    background: var(--activateprops-navy);
+    box-shadow: 0 1px 4px rgba(16, 47, 92, .4);
+    cursor: pointer;
+}
+
+.activateprops-slider:focus-visible { outline: none; }
+.activateprops-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(16, 47, 92, .18); }
+
+.activateprops-ticks {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 6px;
+    font-size: 10px;
+    color: var(--activateprops-soft);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the revealed password ---------- */
+
+.activateprops-reveal {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 12px;
+    border: 1px solid var(--activateprops-line);
+    border-radius: 8px;
+    background: var(--activateprops-band);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    color: var(--activateprops-ink);
+    word-break: break-all;
+}
+
+/* ---------- the two CM choices ---------- */
+
+.activateprops-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+
+.activateprops-choice {
+    padding: 13px 12px;
+    border: 1px solid var(--activateprops-line);
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.activateprops-choice:hover { border-color: var(--activateprops-navy); background: var(--activateprops-blue-soft); }
+.activateprops-choice b { display: block; font-size: 12.5px; color: var(--activateprops-ink); margin-bottom: 2px; }
+.activateprops-choice span { font-size: 11px; color: var(--activateprops-muted); }
+
+/* ---------- the toast ---------- */
+
+.activateprops-toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 1060;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 260px;
+    max-width: min(400px, calc(100vw - 36px));
+    padding: 11px 12px;
+    border-left: 3px solid var(--activateprops-navy);
+    border-radius: 0 8px 8px 0;
+    background: var(--activateprops-blue-soft);
+    color: var(--activateprops-navy);
+    box-shadow: 0 16px 38px rgba(16, 47, 92, .18);
+    font-size: 12px;
+    animation: activateprops-toast-in .22s ease-out;
+}
+
+.activateprops-toast[hidden] { display: none; }
+.activateprops-toast-icon { flex: none; width: 15px; height: 15px; margin-top: 1px; }
+.activateprops-toast-text { flex: 1; }
+.activateprops-toast-success .activateprops-toast-icon { color: var(--activateprops-green); }
+.activateprops-toast-error { border-left-color: var(--activateprops-red); }
+.activateprops-toast-error .activateprops-toast-icon { color: var(--activateprops-red); }
+
+.activateprops-toast-x {
+    flex: none;
+    width: 18px; height: 18px;
+    padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 4px;
+    background: transparent; color: inherit;
+    font-size: 16px; line-height: 1; cursor: pointer; opacity: .55;
+}
+
+.activateprops-toast-x:hover { opacity: 1; background: rgba(16, 47, 92, .1); }
+
+@keyframes activateprops-toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- the loading overlay ---------- */
+
+.activateprops-loading {
+    position: fixed;
+    inset: 0;
+    z-index: 1070;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(16, 35, 58, .35);
+}
+
+.activateprops-loading[hidden] { display: none; }
+
+.activateprops-spinner {
+    width: 34px;
+    height: 34px;
+    border: 3px solid rgba(255, 255, 255, .45);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: activateprops-spin .7s linear infinite;
+}
+
+@keyframes activateprops-spin { to { transform: rotate(360deg); } }
+
+/* ---------- responsive ---------- */
+
+@media screen and (max-width: 860px) {
+    .activateprops-cardhead { align-items: flex-start; }
+    .activateprops-searchbar { width: 100%; }
+    .activateprops-searchbar .activateprops-search { flex: 1; width: auto; }
+}
+
+@media screen and (max-width: 560px) {
+    .activateprops-searchbar { flex-wrap: wrap; }
+    .activateprops-searchbar .activateprops-search { width: 100%; flex: none; }
+    .activateprops-searchbar .activateprops-btn { flex: 1; }
+    .activateprops-choices { grid-template-columns: 1fr; }
+    .activateprops-modal-foot { flex-direction: column-reverse; }
+    .activateprops-modal-foot .activateprops-btn { width: 100%; }
+}
+
+/* ---------- print ----------
+
+   The page has no print button and none was added. This only keeps a browser's
+   own Ctrl+P sane. */
+@media print {
+    @page { size: A4 landscape; margin: 10mm; }
+
+    .activateprops-headtools,
+    .activateprops-searchbar,
+    .activateprops-overlay,
+    .activateprops-toast,
+    .activateprops-loading,
+    .activateprops-ops,
+    .activateprops-help-pop { display: none !important; }
+
+    .activateprops-card { border: 0; box-shadow: none; padding: 0; }
+    .activateprops-tablewrap { margin: 8px 0 0; border: 0; }
+    .activateprops-scroll { max-height: none !important; overflow: visible !important; }
+    .activateprops-table thead { display: table-header-group; }
+    .activateprops-table thead th { position: static; }
+    .activateprops-table tbody tr { page-break-inside: avoid; }
+}
+
+/* =============================================================
+   HEAD BAR
+   A light blue band - the product's own tint rather than its full
+   navy, which read as a heavy black stripe above the data. The
+   title and controls stay in their normal colours; every rule here
+   is scoped to the head bar so the modals' own inputs and buttons
+   are untouched.
+   ============================================================= */
+.activateprops-card {
+    border-radius: 10px;
+    border-color: #DDE5F0;
+    box-shadow: 0 1px 2px rgba(16, 47, 92, .06), 0 14px 30px -22px rgba(16, 47, 92, .38);
+}
+
+.activateprops-cardhead {
+    padding: 13px 18px;
+    border-radius: 10px 10px 0 0;
+    background: linear-gradient(180deg, #F4F8FD 0%, #E9F0F9 100%);
+    border-bottom: 1px solid #D9E4F1;
+}
+
+.activateprops-cardtitle { color: var(--activateprops-navy); font-size: 13.5px; }
+.activateprops-cardtitle svg { color: #5E82AC; }
+
+.activateprops-badge {
+    background: #fff;
+    border: 1px solid #D9E4F1;
+    color: var(--activateprops-navy);
+}
+
+.activateprops-cardhead .activateprops-input {
+    background: #fff;
+    border-color: #D1DEEE;
+    color: var(--activateprops-ink);
+}
+.activateprops-cardhead .activateprops-input::placeholder { color: var(--activateprops-soft); }
+.activateprops-cardhead .activateprops-input:focus {
+    border-color: #3E6592;
+    box-shadow: 0 0 0 3px rgba(16, 47, 92, .10);
+}
+
+.activateprops-cardhead .activateprops-btn-ghost { background: #fff; }
+
+.activateprops-legend {
+    background: #fff;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--activateprops-line-2);
+}
+
+.activateprops-table thead th {
+    background: var(--activateprops-band);
+    color: var(--activateprops-muted);
+}
+
+/* =============================================================
+   VIEW TABS
+   Requests | Trial | Approved | Expired. Requests shows the trial
+   request grid; the other three are the same properties grid with
+   its own slice of the rows, so the three never overlap.
+   ============================================================= */
+/* no container strip - the tabs sit straight on the page background */
+.activateprops-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 14px;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.activateprops-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 16px;
+    border: 1px solid var(--activateprops-line);
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--activateprops-ink-2);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .12s, color .12s;
+}
+
+.activateprops-tab:hover { background: #E4ECF6; color: var(--activateprops-navy); }
+.activateprops-tab:focus-visible { outline: 2px solid var(--activateprops-navy); outline-offset: -2px; }
+
+.activateprops-tab[aria-selected="true"] {
+    background: var(--activateprops-navy);
+    border-color: var(--activateprops-navy);
+    color: #fff;
+}
+
+.activateprops-tabcount {
+    min-width: 20px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--activateprops-line-2);
+    font-size: 10.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--activateprops-ink-2);
+    text-align: center;
+}
+
+.activateprops-tab[aria-selected="true"] .activateprops-tabcount {
+    background: rgba(255, 255, 255, .20);
+    color: #fff;
+}
+
+.activateprops-card[hidden] { display: none; }
+
+/* "screen and" matters: a bare max-width query also matches PRINT, because
+   A4 is about 794 CSS px, and it would rebuild the tabs on paper */
+@media screen and (max-width: 560px) {
+    .activateprops-tab { flex: 1 1 auto; justify-content: center; padding: 0 10px; font-size: 12px; }
+}
+
+
+/* =============================================================
+   Columns kept in the page but not shown (Check-In Policy, Card Payment)
+   ============================================================= */
+.activateprops-root .activateprops-col-off { display: none !important; }
+
+/* =============================================================
+   The row's Actions button and its menu
+   ============================================================= */
+.activateprops-actions {
+    height: 28px;
+    padding: 0 9px 0 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--activateprops-line);
+    border-radius: 8px;
+    background: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--activateprops-ink);
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color .12s, color .12s, box-shadow .12s;
+}
+.activateprops-actions svg { width: 14px; height: 14px; color: var(--activateprops-muted); transition: transform .15s ease; }
+.activateprops-actions:hover,
+.activateprops-actions.is-open { border-color: #B9CBE2; color: var(--activateprops-navy); box-shadow: 0 1px 3px rgba(16, 47, 92, .08); }
+.activateprops-actions.is-open svg { transform: rotate(180deg); }
+.activateprops-actions:focus-visible { outline: 2px solid var(--activateprops-navy); outline-offset: 2px; }
+
+/* the menu sits on the screen, outside the table's scroll box; its colours
+   are written out here as well, in case it is ever moved out of the root */
+.activateprops-menu {
+    position: fixed;
+    z-index: 1050;
+    width: 270px;
+    padding: 0 0 6px;
+    background: #fff;
+    border: 1px solid #E7ECF4;
+    border-radius: 12px;
+    box-shadow: 0 14px 34px rgba(16, 47, 92, .16), 0 2px 6px rgba(16, 47, 92, .06);
+    color: #16233A;
+    font-size: 12.5px;
+    overflow: hidden;
+}
+.activateprops-menu[hidden] { display: none; }
+.activateprops-menu-head {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 11px 16px 10px;
+    margin-bottom: 4px;
+    background: #F6F8FC;
+    border-bottom: 1px solid #EEF1F6;
+}
+.activateprops-menu-head small {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #6B7A93;
+}
+.activateprops-menu-head b {
+    font-size: 14px;
+    font-weight: 700;
+    color: #16233A;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.activateprops-menu-item {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding: 8px 16px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    color: #16233A;
+    cursor: pointer;
+}
+.activateprops-menu-item svg { width: 17px; height: 17px; flex: none; margin-top: 1px; color: #6B7A93; }
+.activateprops-menu-item span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.activateprops-menu-item b { font-size: 13px; font-weight: 600; }
+.activateprops-menu-item small { font-size: 11.5px; color: #6B7A93; }
+.activateprops-menu-item:hover,
+.activateprops-menu-item:focus-visible { background: #F1F5FB; outline: none; }
+.activateprops-menu-item:hover svg,
+.activateprops-menu-item:focus-visible svg { color: #102F5C; }
+.activateprops-menu-danger,
+.activateprops-menu-danger svg { color: #D63B3B; }
+.activateprops-menu-danger:hover,
+.activateprops-menu-danger:focus-visible { background: #FDEFEF; }
+.activateprops-menu-danger:hover svg { color: #D63B3B; }
+.activateprops-menu-sep { height: 1px; margin: 5px 0; background: #EEF1F6; }
+
+@media print {
+    .activateprops-actions, .activateprops-menu { display: none !important; }
+}
+
+
+/* ---------- Property Control: grid, name, menu id, View Details ---------- */
+
+/* no fixed height: the grid grows with its rows and the page scrolls,
+   so 1000+ rows scroll as smoothly as any page */
+.activateprops-root .activateprops-scroll { max-height: none; }
+
+/* the property name opens the same Actions menu */
+.activateprops-root .activateprops-namebtn {
+    padding: 0; border: 0; background: none;
+    font: inherit; font-weight: 700; color: inherit;
+    cursor: pointer; text-align: left;
+}
+.activateprops-root .activateprops-namebtn:hover,
+.activateprops-root .activateprops-namebtn.is-open { color: #1F4E8C; text-decoration: underline; text-underline-offset: 3px; }
+.activateprops-root .activateprops-namebtn:focus-visible { outline: 2px solid #1F4E8C; outline-offset: 2px; border-radius: 3px; }
+
+/* the property id, under the name in the menu header */
+.activateprops-menu-head .activateprops-menu-id {
+    font-size: 11.5px; font-weight: 600; color: #6B7A93;
+}
+
+/* View Details rows: long values (an address) wrap on the right */
+.activateprops-info-rows .activateprops-sub-row b {
+    text-align: right; overflow-wrap: anywhere; font-weight: 600;
+}
+.activateprops-info-rows .activateprops-sub-row span:first-child { flex: none; color: #6B7A93; }
+.activateprops-info-rows .activateprops-fee { cursor: text; }
+/* an empty fee still gives something to double click */
+.activateprops-info-rows .activateprops-fee:empty::before { content: "\2014"; color: #93A1B5; }
+
+/* a menu taller than the space left scrolls inside itself */
+.activateprops-root .activateprops-menu { overflow-y: auto; overscroll-behavior: contain; }
+
+/* the hidden username box the browser fills instead of the search box */
+.activateprops-root .activateprops-trap {
+    position: absolute; left: -9999px; top: 0;
+    width: 1px; height: 1px; opacity: 0; pointer-events: none;
+}
+
+/* ---------- Property ID link + copy (View Details) ---------- */
+
+.activateprops-info-rows .activateprops-sub-row .activateprops-linkbox.activateprops-linkbox {
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+    max-width: 100%;
+    font-weight: 500;
+    text-align: right;
+}
+
+.activateprops-info-rows .activateprops-sub-row .activateprops-linktext.activateprops-linktext {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--activateprops-ink);
+    word-break: break-all;
+    user-select: all;
+}
+
+.activateprops-copy {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--activateprops-line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--activateprops-ink-2);
+    cursor: pointer;
+}
+
+.activateprops-copy:hover { border-color: var(--activateprops-ink-2); color: var(--activateprops-ink); }
+.activateprops-copy:focus-visible { outline: 2px solid var(--activateprops-ink-2); outline-offset: 1px; }
+.activateprops-copy svg { width: 14px; height: 14px; }
+.activateprops-info-rows .activateprops-sub-row > b { min-width: 0; }

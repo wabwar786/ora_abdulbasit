@@ -1,0 +1,1584 @@
+/* User and Permissions - tab "User Access" (build 20261126d).
+   The Hotels Permissions styles under their own prefix: useraccess- / useraccessacts-. */
+.useraccess-root {
+    --useraccess-ink: #16233A;
+    --useraccess-ink-2: #33425C;
+    --useraccess-muted: #6B7A93;
+    --useraccess-soft: #93A1B5;
+    --useraccess-line: #E7ECF4;
+    --useraccess-line-2: #F1F5FA;
+    --useraccess-navy: #102F5C;
+    --useraccess-navy-hover: #0B2347;
+    --useraccess-blue-soft: #EBF1F8;
+    --useraccess-band: #F8FAFC;
+    --useraccess-red: #D63B3B;
+    --useraccess-red-soft: #FCE9E9;
+    --useraccess-green: #15803D;
+
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    width: 100%;
+    max-width: none;
+    margin: 0 auto;
+
+    /* The gutter is the module's own, so the page never touches the sidebar
+       or the right edge whatever the layout around it does. box-sizing is
+       border-box below, so it does not widen the page. */
+    padding: 6px 18px 0;
+
+    color: var(--useraccess-ink);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+/* The root itself is included: it carries the page gutter, and with the
+   default content-box that padding would be ADDED to width:100% and push the
+   page 36px wider than its container. */
+.useraccess-root,
+.useraccess-root *,
+.useraccess-root *::before,
+.useraccess-root *::after { box-sizing: border-box; }
+
+/* The stacking rules below set display on the table, which would otherwise
+   beat the browser's own [hidden] rule and show every state at once. */
+.useraccess-root [hidden] { display: none !important; }
+
+.useraccess-label {
+    display: block;
+    font-size: 10px; font-weight: 700; letter-spacing: .4px;
+    text-transform: uppercase; color: var(--useraccess-muted);
+}
+
+/* ---------- cards ---------- */
+.useraccess-card {
+    border: 1px solid var(--useraccess-line); border-radius: 12px; background: #fff;
+    box-shadow: 0 1px 2px rgba(22, 35, 58, .04);
+    overflow: hidden;
+}
+
+/* ---------- search ---------- */
+.useraccess-search { position: relative; width: 340px; }
+
+.useraccess-search .useraccess-input {
+    padding-left: 32px; padding-right: 30px;
+}
+
+.useraccess-search-icon {
+    position: absolute; left: 10px; bottom: 9px;
+    width: 15px; height: 15px; pointer-events: none;
+    color: var(--useraccess-soft);
+}
+
+.useraccess-search-clear {
+    position: absolute; right: 6px; bottom: 6px;
+    width: 22px; height: 22px;
+    display: none; align-items: center; justify-content: center;
+    border: 0; border-radius: 5px; background: transparent;
+    color: var(--useraccess-soft);
+    font: inherit; font-size: 15px; line-height: 1; cursor: pointer;
+}
+.useraccess-search-clear:hover {
+    background: var(--useraccess-line-2); color: var(--useraccess-ink-2);
+}
+.useraccess-search.useraccess-has-value .useraccess-search-clear { display: inline-flex; }
+
+/* ---------- inputs ---------- */
+.useraccess-input {
+    width: 100%; height: 34px; margin-top: 5px; padding: 0 11px;
+    border: 1px solid var(--useraccess-line); border-radius: 8px;
+    background: var(--useraccess-band);
+    font: inherit; font-size: 12.5px; color: var(--useraccess-ink);
+}
+.useraccess-input:focus {
+    outline: none; background: #fff;
+    border-color: #3E6592; box-shadow: 0 0 0 3px rgba(16, 47, 92, .10);
+}
+.useraccess-input::placeholder { color: var(--useraccess-soft); }
+
+.useraccess-select {
+    height: 30px; padding: 0 26px 0 9px;
+    border: 1px solid var(--useraccess-line); border-radius: 7px;
+    background: #fff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236B7A93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center;
+    background-size: 11px;
+    font: inherit; font-size: 12px; color: var(--useraccess-ink-2);
+    -webkit-appearance: none; -moz-appearance: none; appearance: none;
+    cursor: pointer;
+}
+.useraccess-select:focus {
+    outline: none; border-color: #3E6592; box-shadow: 0 0 0 3px rgba(16, 47, 92, .10);
+}
+
+/* ---------- buttons ---------- */
+.useraccess-btn {
+    height: 34px; padding: 0 18px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border: 1px solid transparent; border-radius: 8px;
+    font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    cursor: pointer; text-decoration: none;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+.useraccess-btn svg { width: 14px; height: 14px; flex: none; }
+
+.useraccess-btn-primary { background: var(--useraccess-navy); color: #fff; }
+.useraccess-btn-primary:hover { background: var(--useraccess-navy-hover); color: #fff; }
+
+.useraccess-btn-ghost {
+    background: #fff; border-color: var(--useraccess-line); color: var(--useraccess-ink-2);
+}
+.useraccess-btn-ghost:hover {
+    background: var(--useraccess-line-2); border-color: #C9D6E6; color: var(--useraccess-navy);
+}
+
+.useraccess-btn:focus-visible { outline: 2px solid var(--useraccess-navy); outline-offset: 2px; }
+
+.useraccess-table {
+    width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.useraccess-table thead th {
+    position: sticky; top: 0; z-index: 2;
+    height: 36px; padding: 0 14px;
+    background: var(--useraccess-band);
+    box-shadow: inset 0 -1px 0 var(--useraccess-line);
+    font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+    color: var(--useraccess-muted); text-align: left; white-space: nowrap;
+}
+
+.useraccess-table tbody td {
+    height: 42px; padding: 0 14px;
+    border-bottom: 1px solid var(--useraccess-line-2);
+    color: var(--useraccess-ink-2); vertical-align: middle; white-space: nowrap;
+}
+.useraccess-table tbody tr:last-child td { border-bottom: 0; }
+.useraccess-table tbody tr { transition: background-color .12s; }
+.useraccess-table tbody tr:hover td { background: #F6F9FD; }
+
+/* Rate Plan and Room Type are the two columns the eye scans for, so both
+   carry the same quiet blue chip. */
+.useraccess-chip {
+    display: inline-block; max-width: 180px; padding: 3px 9px;
+    border: 1px solid transparent; border-radius: 6px;
+    font-size: 12px; font-weight: 600;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    vertical-align: middle;
+}
+
+/* ---------- states ---------- */
+.useraccess-state {
+    padding: 34px 16px; text-align: center;
+    font-size: 12.5px; color: var(--useraccess-muted);
+}
+
+@keyframes useraccess-shimmer {
+    from { background-position: 100% 50%; }
+    to { background-position: 0 50%; }}
+
+@media screen and (max-width: 640px) {
+    .useraccess-root { padding: 6px 12px 0; }
+    .useraccess-search { width: 100%; }
+
+    /* the table stacks: no horizontal scrolling on a phone */
+    .useraccess-table,
+.useraccess-table tbody,
+.useraccess-table tr,
+.useraccess-table td { display: block; width: 100%; }
+    .useraccess-table thead { display: none; }
+    .useraccess-table tbody tr {
+        padding: 11px 14px; border-bottom: 1px solid var(--useraccess-line-2);
+    }
+    .useraccess-table tbody tr:last-child { border-bottom: 0; }
+    .useraccess-table tbody td {
+        height: auto; padding: 3px 0; border: 0; white-space: normal;
+    }
+    .useraccess-table tbody td::before {
+        content: attr(data-label);
+        display: block; margin-bottom: 2px;
+        font-size: 10px; font-weight: 700; letter-spacing: .4px;
+        text-transform: uppercase; color: var(--useraccess-muted);
+    }
+    .useraccess-chip { max-width: none; white-space: normal; }
+
+    /* Method and Receipt are centred in the grid; stacked, they have to read
+       as plain left-aligned fields like every other one. */
+    .useraccess-table tbody td[data-label="Method"],
+.useraccess-table tbody td[data-label="Receipt"] { text-align: left !important; }}
+/* =============================================================
+   AddPages - the parts this page adds on top of the shared theme
+   foundation. Every class is prefixed useraccess-; the custom
+   properties live on .useraccess-root, never on :root.
+   ============================================================= */
+
+/* ---------- cards ---------- */
+
+.useraccess-card {
+    padding: 0;
+    margin-bottom: 18px;
+    overflow: visible;
+    border: 1px solid var(--useraccess-line);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(16, 47, 92, .05), 0 8px 24px -14px rgba(16, 47, 92, .22);
+}
+
+.useraccess-card:last-of-type { margin-bottom: 0; }
+
+/* ---------- page header ---------- */
+
+.useraccess-pagehead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 18px;
+}
+
+.useraccess-pagetitle { display: flex; align-items: center; gap: 12px; }
+
+.useraccess-pagemark {
+    width: 34px; height: 34px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: var(--useraccess-blue-soft);
+    border: 1px solid #D9E4F1;
+    color: var(--useraccess-navy);
+}
+
+.useraccess-pagemark svg { width: 17px; height: 17px; }
+
+.useraccess-pagetext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.useraccess-pageh1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--useraccess-ink);
+    line-height: 1.2;
+}
+
+.useraccess-pagesub {
+    font-size: 12px;
+    color: var(--useraccess-muted);
+    line-height: 1.3;
+}
+
+/* ---------- card head ---------- */
+
+/* a defined head bar - the table underneath then starts on a clean edge
+   instead of floating under loose controls */
+.useraccess-cardhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--useraccess-line);
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(180deg, #FDFEFF 0%, var(--useraccess-band) 100%);
+}
+
+.useraccess-cardtitle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -.005em;
+    text-transform: none;
+    color: var(--useraccess-ink);
+}
+
+/* a plain hairline icon reads as a section marker; the filled tile read as
+   decoration and made the head look busier than the data below it */
+.useraccess-cardtitle svg {
+    width: 15px; height: 15px;
+    flex: none;
+    color: var(--useraccess-navy);
+}
+
+.useraccess-headtools { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+
+.useraccess-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 2px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--useraccess-blue-soft);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--useraccess-navy);
+    white-space: nowrap;
+}
+
+.useraccess-badge b {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the search strip ---------- */
+
+/* the page's own pair of buttons sits beside the box; the box itself filters
+   as you type, so Search is a confirmation rather than the only way */
+.useraccess-searchbar { display: flex; align-items: center; gap: 7px; }
+
+.useraccess-searchbar .useraccess-search { width: 240px; }
+.useraccess-searchbar .useraccess-input { margin-top: 0; }
+.useraccess-searchbar .useraccess-search-clear { bottom: 6px; }
+
+/* dates and ids are read, not clicked - a chip around each one was pure
+   decoration and made twelve rows look like a hundred controls */
+
+/* ---------- modals ---------- */
+
+.useraccess-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(16, 35, 58, .45);
+    backdrop-filter: blur(2px);
+}
+
+/* display:flex above beats the browser's own [hidden] { display:none }, so
+   without this the overlay stays laid over the page while invisible and
+   swallows every click on it. */
+.useraccess-overlay[hidden] { display: none; }
+
+.useraccess-modal {
+    width: 420px;
+    max-width: 100%;
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(16, 47, 92, .3);
+    animation: useraccess-pop .18s ease-out;
+}
+
+@keyframes useraccess-pop {
+    from { opacity: 0; transform: translateY(-8px) scale(.99); }
+    to { opacity: 1; transform: none; }}
+
+.useraccess-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--useraccess-line);
+}
+
+.useraccess-modal-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--useraccess-navy);
+}
+
+.useraccess-modal-x {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--useraccess-muted);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.useraccess-modal-x:hover { background: var(--useraccess-line-2); color: var(--useraccess-ink); }
+
+.useraccess-modal-body { padding: 16px; }
+
+.useraccess-modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    padding: 13px 16px;
+    border-top: 1px solid var(--useraccess-line);
+    background: var(--useraccess-band);
+    border-radius: 0 0 12px 12px;
+}
+
+/* ---------- the toast ---------- */
+
+.useraccess-toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 1060;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 260px;
+    max-width: min(400px, calc(100vw - 36px));
+    padding: 11px 12px;
+    border-left: 3px solid var(--useraccess-navy);
+    border-radius: 0 8px 8px 0;
+    background: var(--useraccess-blue-soft);
+    color: var(--useraccess-navy);
+    box-shadow: 0 16px 38px rgba(16, 47, 92, .18);
+    font-size: 12px;
+    animation: useraccess-toast-in .22s ease-out;
+}
+
+.useraccess-toast[hidden] { display: none; }
+.useraccess-toast-icon { flex: none; width: 15px; height: 15px; margin-top: 1px; }
+.useraccess-toast-text { flex: 1; }
+.useraccess-toast-success .useraccess-toast-icon { color: var(--useraccess-green); }
+.useraccess-toast-error { border-left-color: var(--useraccess-red); }
+.useraccess-toast-error .useraccess-toast-icon { color: var(--useraccess-red); }
+
+.useraccess-toast-x {
+    flex: none;
+    width: 18px; height: 18px;
+    padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 4px;
+    background: transparent; color: inherit;
+    font-size: 16px; line-height: 1; cursor: pointer; opacity: .55;
+}
+
+.useraccess-toast-x:hover { opacity: 1; background: rgba(16, 47, 92, .1); }
+
+@keyframes useraccess-toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }}
+
+/* ---------- the loading overlay ---------- */
+
+.useraccess-loading {
+    position: fixed;
+    inset: 0;
+    z-index: 1070;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(16, 35, 58, .35);
+}
+
+.useraccess-loading[hidden] { display: none; }
+
+.useraccess-spinner {
+    width: 34px;
+    height: 34px;
+    border: 3px solid rgba(255, 255, 255, .45);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: useraccess-spin .7s linear infinite;
+}
+
+@keyframes useraccess-spin { to { transform: rotate(360deg); }}
+
+/* ---------- responsive ---------- */
+
+@media screen and (max-width: 860px) {
+    .useraccess-cardhead { align-items: flex-start; }
+    .useraccess-searchbar { width: 100%; }
+    .useraccess-searchbar .useraccess-search { flex: 1; width: auto; }}
+
+@media screen and (max-width: 560px) {
+    .useraccess-searchbar { flex-wrap: wrap; }
+    .useraccess-searchbar .useraccess-search { width: 100%; flex: none; }
+    .useraccess-searchbar .useraccess-btn { flex: 1; }
+    .useraccess-modal-foot { flex-direction: column-reverse; }
+    .useraccess-modal-foot .useraccess-btn { width: 100%; }}
+
+/* ---------- print ----------
+
+   The page has no print button and none was added. This only keeps a browser's
+   own Ctrl+P sane. */
+@media print {
+    @page { size: A4 landscape; margin: 10mm; }
+
+    .useraccess-card { border: 0; box-shadow: none; padding: 0; }}
+
+/* =============================================================
+   VIEW TABS
+   Requests | Trial | Approved | Expired. Requests shows the trial
+   request grid; the other three are the same properties grid with
+   its own slice of the rows, so the three never overlap.
+   ============================================================= */
+/* no container strip - the tabs sit straight on the page background */
+
+.useraccess-card[hidden] { display: none; }
+
+
+/* =============================================================
+   THE PAGE ITSELF
+   A form card over a grid card. The form is the page's own five
+   fields in one row; the grid is its GridView.
+   ============================================================= */
+
+/* ---------- the status pill (lblStatus) ---------- */
+
+.useraccess-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.useraccess-status svg { width: 12px; height: 12px; flex: none; }
+
+/* display:inline-flex above out-ranks the browser's own [hidden] rule, so
+   the pill needs this to actually disappear when it has nothing to say. */
+.useraccess-status[hidden] { display: none; }
+
+/* a plain message, neither success nor failure */
+.useraccess-status-idle {
+    background: var(--useraccess-band);
+    border-color: var(--useraccess-line);
+    color: var(--useraccess-muted);
+}
+
+.useraccess-status-ok {
+    background: #E6F4EA;
+    border-color: #BFE2CB;
+    color: var(--useraccess-green);
+}
+
+.useraccess-status-err {
+    background: var(--useraccess-red-soft);
+    border-color: #E3B6B6;
+    color: var(--useraccess-red);
+}
+
+@keyframes useraccess-landed {
+    from { background: #E9F3EC; }
+    to { background: transparent; }}
+
+/* ---------- the empty state ---------- */
+
+.useraccess-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    padding: 34px 20px;
+    text-align: center;
+}
+
+.useraccess-empty-mark {
+    width: 40px; height: 40px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 11px;
+    background: var(--useraccess-band);
+    border: 1px solid var(--useraccess-line);
+    color: var(--useraccess-soft);
+}
+
+.useraccess-empty-mark svg { width: 18px; height: 18px; }
+
+.useraccess-empty b {
+    font-size: 13px; font-weight: 650; color: var(--useraccess-ink-2);
+}
+
+.useraccess-empty span {
+    font-size: 12px; color: var(--useraccess-muted);
+}
+
+/* ---------- the confirm dialog ---------- */
+
+.useraccess-warn { display: flex; align-items: flex-start; gap: 12px; }
+
+.useraccess-warn-mark {
+    width: 34px; height: 34px; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 9px;
+    background: var(--useraccess-red-soft);
+    color: var(--useraccess-red);
+}
+
+.useraccess-warn-mark svg { width: 16px; height: 16px; }
+.useraccess-warn-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+.useraccess-warn-text b {
+    font-size: 13.5px; font-weight: 700; letter-spacing: -.01em;
+    color: var(--useraccess-ink);
+}
+
+.useraccess-warn-text span {
+    font-size: 12.5px; line-height: 1.45; color: var(--useraccess-ink-2);
+}
+
+.useraccess-target {
+    display: block;
+    margin: 10px 0 0;
+    padding: 9px 12px;
+    border: 1px solid var(--useraccess-line);
+    border-radius: 7px;
+    background: var(--useraccess-band);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--useraccess-ink);
+    word-break: break-word;
+}
+
+.useraccess-btn-danger {
+    background: var(--useraccess-red);
+    border-color: var(--useraccess-red);
+    color: #fff;
+}
+
+.useraccess-btn-danger:hover { background: #BE2F2F; border-color: #BE2F2F; color: #fff; }
+
+/* ---------- the page-load error banner ---------- */
+
+.useraccess-banner {
+    display: flex; align-items: center; gap: 9px;
+    margin: 0 0 14px;
+    padding: 11px 14px;
+    border: 1px solid #E3B6B6;
+    border-left: 3px solid var(--useraccess-red);
+    border-radius: 8px;
+    background: var(--useraccess-red-soft);
+    font-size: 12.5px; font-weight: 600; color: #8E2727;
+}
+
+/* ---------- the quiet "of N total" ---------- */
+
+.useraccess-filtered {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--useraccess-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.useraccess-filtered[hidden] { display: none; }
+
+/* ---------- grid head band + row hover ----------
+   The head carries the soft blue already used elsewhere in the theme
+   (the editing row, the record badge) instead of the near-white band, so
+   the column names read as a header and not as a first row.
+
+   Hover is deliberately a touch stronger than the default: the rows here
+   are tall and the eye needs to hold its line across seven columns. It
+   stays BELOW the editing tint, which is the same blue at full strength. */
+
+.useraccess-table thead th {
+    background: var(--useraccess-blue-soft);
+    color: var(--useraccess-ink-2);
+    box-shadow: inset 0 -1px 0 var(--useraccess-line);
+}
+
+.useraccess-table tbody tr:hover td { background: #F0F5FB; }
+/* =========================================================================
+   PagesToHotel - the blocks this page has and no other page does.
+
+   Everything above this file is the shared chrome already approved on the
+   earlier modules. Nothing here introduces a new colour, font or radius;
+   it only arranges the parts this page needs.
+   ========================================================================= */
+
+/* ---------- the legend, in the page header ----------
+   The original put three coloured dots in the header to say what a page
+   card's left strip means. Same information, same place, in theme colours. */
+
+.useraccess-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.useraccess-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--useraccess-muted);
+    white-space: nowrap;
+}
+
+.useraccess-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex: none;
+}
+
+/* Restricted is the page's show=0 state, so it borrows the theme's red.
+   Council is its own group - the theme's green. Normal is the quiet one. */
+.useraccess-dot-restricted { background: var(--useraccess-red); }
+.useraccess-dot-council { background: var(--useraccess-green); }
+.useraccess-dot-normal { background: var(--useraccess-soft); }
+
+/* ---------- the one Select all ----------
+   ONE master checkbox, at the top, for every page on the screen. There is
+   deliberately no second one inside each category block. */
+
+.useraccess-selectall {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--useraccess-line);
+    border-radius: 8px;
+    background: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--useraccess-ink-2);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+
+.useraccess-selectall:hover { border-color: var(--useraccess-soft); }
+
+/* ---------- the two-column layout ----------
+   Pages on the left, the hotel controls on the right, exactly as the page
+   had it. The right column is fixed so the page cards keep a steady width. */
+
+.useraccess-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 14px;
+    align-items: start;
+}
+
+/* ---------- the toolbar above the pages ---------- */
+
+.useraccess-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+}
+
+/* The shared component pins its search to 240px, which is right beside a
+   grid header but too narrow here - this toolbar has the whole width and the
+   placeholder was being cut. It takes the room the buttons do not. */
+.useraccess-toolbar .useraccess-searchbar { flex: 1; min-width: 260px; }
+.useraccess-toolbar .useraccess-searchbar .useraccess-search { width: auto; flex: 1; }
+
+/* The three icon buttons. The original drew them as 44px white squares with
+   a coloured glyph; these are the theme's own 34px icon buttons, with the
+   action's colour on the glyph only - the same reading, a quieter frame. */
+.useraccess-tools {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.useraccess-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--useraccess-line);
+    background: #fff;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--useraccess-ink-2);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color .12s, background-color .12s, color .12s;
+}
+
+.useraccess-tool svg { width: 15px; height: 15px; flex: none; }
+
+.useraccess-tool:hover:not(:disabled) {
+    border-color: var(--useraccess-soft);
+    background: var(--useraccess-band);
+}
+
+.useraccess-tool:disabled { opacity: .5; cursor: not-allowed; }
+
+/* allocate to selected - the primary action, so it is the navy button */
+.useraccess-tool-go {
+    background: var(--useraccess-navy);
+    border-color: var(--useraccess-navy);
+    color: #fff;
+}
+.useraccess-tool-go:hover:not(:disabled) {
+    background: var(--useraccess-navy-hover);
+    border-color: var(--useraccess-navy-hover);
+    color: #fff;
+}
+
+/* allocate to ALL hotels - reaches every property, so it is marked */
+.useraccess-tool-all { color: var(--useraccess-navy); }
+.useraccess-tool-all svg { color: var(--useraccess-navy); }
+
+.useraccess-tool-del { color: var(--useraccess-red); }
+.useraccess-tool-del:hover:not(:disabled) {
+    border-color: #E3B6B6;
+    background: var(--useraccess-red-soft);
+    color: var(--useraccess-red);
+}
+
+/* how many are ticked right now - the original never said */
+.useraccess-picked {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--useraccess-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.useraccess-catname {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--useraccess-ink);
+    min-width: 0;
+}
+
+.useraccess-catname svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    color: var(--useraccess-soft);
+}
+
+.useraccess-catcount {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--useraccess-muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the Support chip ----------
+   Disabled until its page is ticked, exactly as the page behaved. */
+
+.useraccess-support {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    padding: 3px 8px 3px 6px;
+    border: 1px dashed var(--useraccess-line);
+    border-radius: 999px;
+    background: var(--useraccess-band);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--useraccess-muted);
+    cursor: pointer;
+    user-select: none;
+    transition: opacity .12s, border-color .12s, color .12s;
+}
+
+.useraccess-support-off {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.useraccess-support-on {
+    border-style: solid;
+    border-color: #BFE2CB;
+    background: #E6F4EA;
+    color: var(--useraccess-green);
+}
+
+/* ---------- the checkboxes ----------
+   One size, one accent, everywhere on the page. */
+
+.useraccess-root .useraccess-check {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    margin: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    color-scheme: light;
+    border: 1px solid #9AA5B4;
+    border-radius: 3px;
+    background: #fff;
+    box-shadow: none;
+    cursor: pointer;
+}
+.useraccess-root .useraccess-check:checked {
+    background: #102F5C url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3 3 7-7' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    border-color: #102F5C;
+}
+.useraccess-root .useraccess-check:indeterminate {
+    background: #102F5C url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8h10' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    border-color: #102F5C;
+}
+.useraccess-root .useraccess-check:focus-visible { outline: 2px solid #102F5C; outline-offset: 2px; }
+.useraccess-root .useraccess-check:disabled { opacity: .55; cursor: not-allowed; }
+
+.useraccess-root .useraccess-support .useraccess-check { width: 13px; height: 13px; }
+.useraccess-root .useraccess-selectall .useraccess-check { width: 14px; height: 14px; }
+
+/* ---------- the right-hand controls ---------- */
+
+.useraccess-side { position: sticky; top: 14px; }
+
+.useraccess-tool-box { padding: 12px 14px; }
+.useraccess-tool-box + .useraccess-tool-box {
+    border-top: 1px solid var(--useraccess-line-2);
+}
+
+.useraccess-help {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--useraccess-muted);
+    line-height: 1.45;
+}
+
+/* lbHotels - the multi-select list. Kept as a real <select multiple>, which
+   is what the page used, so Ctrl-click still behaves the way the staff
+   already know. */
+.useraccess-listbox {
+    width: 100%;
+    height: 300px;
+    padding: 4px;
+    border: 1px solid var(--useraccess-line);
+    border-radius: 8px;
+    background: #fff;
+    font-family: inherit;
+    font-size: 12.5px;
+    color: var(--useraccess-ink-2);
+    outline: none;
+}
+
+.useraccess-listbox:focus {
+    border-color: var(--useraccess-navy);
+    box-shadow: 0 0 0 3px rgba(16, 47, 92, .10);
+}
+
+.useraccess-listbox option {
+    padding: 5px 8px;
+    border-radius: 5px;
+}
+
+.useraccess-listbox option:checked {
+    background: var(--useraccess-navy) linear-gradient(0deg, var(--useraccess-navy), var(--useraccess-navy));
+    color: #fff;
+}
+
+/* how many hotels are selected */
+.useraccess-chosen {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 7px;
+    font-size: 11px;
+    color: var(--useraccess-muted);
+}
+
+.useraccess-link {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--useraccess-navy);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.useraccess-link:disabled { color: var(--useraccess-soft); cursor: not-allowed; text-decoration: none; }
+
+/* the preview hotel, named once so the Delete button's scope is never a
+   guess - the original's tooltip was the only clue */
+.useraccess-previewing {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid #C3D4E8;
+    border-radius: 7px;
+    background: var(--useraccess-blue-soft);
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--useraccess-ink-2);
+}
+
+.useraccess-previewing svg {
+    width: 13px;
+    height: 13px;
+    flex: none;
+    margin-top: 1px;
+    color: var(--useraccess-navy);
+}
+
+.useraccess-previewing[hidden] { display: none; }
+
+/* ---------- the pages pane ---------- */
+
+.useraccess-pages {
+    max-height: 620px;
+    overflow: auto;
+}
+
+@media screen and (max-width: 1040px) {
+    .useraccess-layout { grid-template-columns: minmax(0, 1fr); }
+    .useraccess-side { position: static; }
+    .useraccess-listbox { height: 200px; }
+    .useraccess-pages { max-height: none; }}
+
+@media screen and (max-width: 680px) {
+    .useraccess-toolbar .useraccess-searchbar { min-width: 100%; }
+
+    /* A three-column grid, not a flex row: flex keeps the buttons on one
+       line at their natural width and the last one runs off the screen.
+       minmax(0, 1fr) lets them shrink to what is actually there. */
+    .useraccess-tools {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        width: 100%;
+    }
+
+    .useraccess-tool {
+        justify-content: center;
+        padding: 0 6px;
+        gap: 5px;
+        font-size: 10px;
+        letter-spacing: .02em;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .useraccess-tool svg { width: 13px; height: 13px; }
+
+    /* the head tools wrap rather than squeeze the count out of the row */
+    .useraccess-headtools { flex-wrap: wrap; }}
+
+/* ---------- a confirmation that is NOT destructive ----------
+   Allocate adds and updates; it removes nothing, so it does not get the red
+   mark that Remove and Allocate-to-all carry. Same dialog, calmer. */
+
+.useraccess-warn-plain .useraccess-warn-mark {
+    background: var(--useraccess-blue-soft);
+    color: var(--useraccess-navy);
+}
+
+.useraccess-caret {
+    width: 13px;
+    height: 13px;
+    flex: none;
+    color: var(--useraccess-soft);
+    transition: transform .15s ease;
+}
+
+.useraccess-catright {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* how many of this category are ticked - only when some are */
+.useraccess-catpicked {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--useraccess-navy);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.useraccess-catpicked[hidden] { display: none; }
+
+/* ---------- the legend sits in the head row now ----------
+   It used to take a strip of its own under the head, which pushed the first
+   row of cards down for information you read once. */
+
+.useraccess-headleft {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+/* ---------- Show: all / selected ----------
+   Across 73 pages, "what have I actually ticked" is the question the page
+   could not answer. Two words, no new panel. */
+
+.useraccess-seg {
+    display: inline-flex;
+    height: 28px;
+    padding: 2px;
+    border: 1px solid var(--useraccess-line);
+    border-radius: 8px;
+    background: var(--useraccess-band);
+}
+
+.useraccess-seg button {
+    border: 0;
+    background: none;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--useraccess-muted);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.useraccess-seg button:hover { color: var(--useraccess-ink-2); }
+
+.useraccess-seg button[aria-pressed="true"] {
+    background: #fff;
+    color: var(--useraccess-navy);
+    box-shadow: 0 1px 2px rgba(16, 47, 92, .10);
+}
+
+/* ---------- the chosen hotels, as chips ----------
+   A list box 12 rows tall hides what you picked the moment you scroll it.
+   The chips say it outright, and each one can be taken off. */
+
+.useraccess-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+}
+
+.useraccess-chips[hidden] { display: none; }
+
+.useraccess-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 3px 5px 3px 9px;
+    border: 1px solid #C3D4E8;
+    border-radius: 999px;
+    background: var(--useraccess-blue-soft);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--useraccess-navy);
+}
+
+.useraccess-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.useraccess-chip button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--useraccess-navy);
+    cursor: pointer;
+}
+
+.useraccess-chip button:hover { background: #fff; }
+
+/* ---------- the sticky action bar ----------
+   Once pages are ticked, the buttons are far up the page. This slides in at
+   the foot of the pages pane carrying the count and the same three actions,
+   so nobody scrolls back to act. */
+
+.useraccess-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-top: 1px solid var(--useraccess-line);
+    background: #fff;
+    box-shadow: 0 -6px 14px -10px rgba(16, 47, 92, .35);
+}
+
+.useraccess-bar[hidden] { display: none; }
+
+.useraccess-barcount {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--useraccess-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.useraccess-barcount b { color: var(--useraccess-navy); }
+
+.useraccess-barnote {
+    display: block;
+    margin-top: 1px;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--useraccess-muted);
+}
+
+@media screen and (max-width: 680px) {
+    .useraccess-bar { gap: 8px; }
+    .useraccess-bar .useraccess-tools { width: 100%; }
+    .useraccess-headleft { gap: 8px; }
+    .useraccess-seg button { padding: 0 8px; }}
+
+/* =========================================================================
+   ENHANCEMENTS
+   ========================================================================= */
+
+/* ---------- the legend filters ----------
+   The three keys were decoration. They are buttons now: press one and the
+   list shows only that kind. No new control was added for it. */
+
+.useraccess-key {
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 2px 8px 2px 6px;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color .12s, background-color .12s, color .12s;
+}
+
+.useraccess-key:hover {
+    border-color: var(--useraccess-line);
+    background: var(--useraccess-band);
+}
+
+.useraccess-key[aria-pressed="true"] {
+    border-color: #C3D4E8;
+    background: var(--useraccess-blue-soft);
+    color: var(--useraccess-navy);
+}
+
+/* ---------- what changed against the preview property ----------
+   The whole point of Preview is to see what a property has. Once you start
+   ticking, the question becomes "what am I about to CHANGE" - and the page
+   had no answer. These two marks are that answer. */
+
+.useraccess-delta {
+    display: inline-flex;
+    align-items: center;
+    height: 16px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex: none;
+}
+
+.useraccess-delta-add {
+    background: #E6F4EA;
+    color: var(--useraccess-green);
+    border: 1px solid #BFE2CB;
+}
+
+.useraccess-delta-drop {
+    background: var(--useraccess-red-soft);
+    color: var(--useraccess-red);
+    border: 1px solid #E3B6B6;
+}
+
+/* the counts, in the sticky bar */
+.useraccess-deltas {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 8px;
+}
+
+/* ---------- Support, in bulk ----------
+   Ticking Support on sixty pages one at a time is not work anybody should
+   be doing. */
+
+.useraccess-bulk {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--useraccess-muted);
+    white-space: nowrap;
+}
+
+.useraccess-bulk .useraccess-link { font-size: 11px; }
+
+@media screen and (max-width: 1040px) {
+    .useraccess-bulk { display: none; }}
+
+/* =========================================================================
+   THE LIST
+   The page cards became a list, so this page reads the same way as the
+   other converted pages - one table, one row per page, categories as group
+   headers inside it.
+   ========================================================================= */
+
+.useraccess-pages { overflow: auto; max-height: 620px; }
+
+.useraccess-table { table-layout: auto; }
+
+/* The tick column. Left-aligned with a small indent rather than centred in
+   a wide cell: the state accent sits at the row's left edge, and a centred
+   box left a gap between the two that read as a mistake. */
+.useraccess-tickcell { width: 38px; }
+.useraccess-table tbody td.useraccess-tickcell { padding: 0 0 0 13px; }
+.useraccess-table thead th.useraccess-tickcell { padding: 0 0 0 13px; }
+
+/* The Support column is right-aligned, header included.
+   .useraccess-table thead th (two classes + an element) out-specifies a
+   bare .useraccess-supcell, so the header kept the table's default left
+   alignment and the label sat a hundred pixels to the left of the chips it
+   was labelling. The header rule has to carry the same prefix to win. */
+.useraccess-supcell { white-space: nowrap; }
+.useraccess-table thead th.useraccess-supcell { text-align: right; }
+.useraccess-table tbody td.useraccess-supcell { text-align: right; }
+
+/* ---------- the category row ----------
+   A full-width row inside the same table, so the categories are part of the
+   list rather than a separate block stacked above it. It stays put while
+   its own rows scroll under it. */
+
+.useraccess-table tbody tr.useraccess-catrow td {
+    position: sticky;
+    top: 36px;                       /* under the table head, which is at 0 */
+    z-index: 1;
+    height: 34px;
+    padding: 0 14px;
+    background: #F5F7FA;
+    border-bottom: 1px solid var(--useraccess-line);
+    border-top: 1px solid var(--useraccess-line);
+    cursor: pointer;
+}
+
+.useraccess-table tbody tr.useraccess-catrow:first-child td { border-top: 0; }
+.useraccess-table tbody tr.useraccess-catrow:hover td { background: #F5F7FA; }
+
+.useraccess-catline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+/* ---------- the page row ---------- */
+
+/* The state accent rides on the first cell. It MUST carry the same
+   .useraccess-table tbody tr prefix as the generic cell rule, or that rule
+   out-specifies it and the accent paints transparent. */
+.useraccess-table tbody tr.useraccess-prow td:first-child { position: relative; }
+
+.useraccess-table tbody tr.useraccess-prow td:first-child::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--useraccess-soft);
+}
+
+/* every page row stands out from the action rows under it */
+.useraccess-table tbody tr.useraccess-prow td { background: #F0F5FB; }
+
+/* a ticked row, and a row that differs from the previewed property */
+.useraccess-table tbody tr.useraccess-prow-on td { background: var(--useraccess-blue-soft); }
+.useraccess-table tbody tr.useraccess-prow-on:hover td { background: var(--useraccess-blue-soft); }
+
+.useraccess-table tbody td.useraccess-menucell {
+    font-weight: 600;
+    color: var(--useraccess-ink);
+    white-space: normal;
+}
+
+.useraccess-table tbody td.useraccess-namecell {
+    color: var(--useraccess-muted);
+    font-size: 12px;
+}
+
+/* the delta mark sits with the menu name */
+.useraccess-menuline {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+/* ---------- small screens ----------
+   base.css already turns the table into stacked blocks here; these put the
+   tick and the Support chip back where they belong in that shape. */
+
+@media screen and (max-width: 640px) {
+    .useraccess-table tbody tr.useraccess-catrow td {
+        position: static;
+        padding: 8px 12px;
+    }
+
+    /* base.css stacks every cell with its column name in front of it. For
+       four columns that is five lines per page and a wall of repeated
+       labels. Here the row keeps its shape instead: the tick and the menu on
+       one line, the page name under it, Support on the right. */
+    .useraccess-table tbody tr.useraccess-prow {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "tick menu support"
+            "tick name support";
+        align-items: center;
+        column-gap: 10px;
+        padding: 8px 12px 8px 14px;
+    }
+
+    .useraccess-table tbody tr.useraccess-prow td {
+        display: block;
+        height: auto;
+        padding: 0;
+        border: 0;
+    }
+
+    /* the column name in front of each value - not wanted in this shape */
+    .useraccess-table tbody tr.useraccess-prow td::before { content: none; }
+
+    .useraccess-table tbody td.useraccess-tickcell { grid-area: tick; }
+    .useraccess-table tbody td.useraccess-menucell { grid-area: menu; }
+    .useraccess-table tbody td.useraccess-namecell { grid-area: name; }
+    .useraccess-table tbody td.useraccess-supcell { grid-area: support; }
+
+    /* the accent rail spans the whole row, not just the first cell */
+    .useraccess-table tbody tr.useraccess-prow td:first-child::before { content: none; }
+
+    .useraccess-table tbody tr.useraccess-prow { position: relative; }
+
+    .useraccess-table tbody tr.useraccess-prow::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 8px;
+        bottom: 8px;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background: var(--useraccess-soft);
+    }}
+
+/* the caret now lives on a table row, so it carries its own state class
+   rather than inheriting one from a wrapper that no longer exists */
+.useraccess-caret-shut { transform: rotate(-90deg); }
+
+/* Support is kept in the page but not shown: the column, its header and the
+   "Support: all / none" links. Support already set on a property's pages
+   still goes back unchanged when its pages are allocated again. */
+.useraccess-root .useraccess-col-off { display: none !important; }
+
+
+/* =============================================================
+   Part 2 - each page's actions, right under the page
+   ============================================================= */
+.useraccess-root tr.useraccessacts-has > td { border-bottom: 0 !important; }
+.useraccess-root tr.useraccessacts-actrow > td {
+    padding: 0 14px 12px 48px !important;
+    border-top: 0 !important;
+    background: transparent;
+}
+.useraccessacts-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.useraccessacts-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    padding: 0 11px 0 8px;
+    border: 1px solid #DCE4EF;
+    border-radius: 7px;
+    background: #fff;
+    font-size: 12px;
+    color: #33425C;
+    cursor: pointer;
+    user-select: none;
+}
+.useraccessacts-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.useraccessacts-tick {
+    width: 15px; height: 15px; flex: none;
+    display: inline-grid; place-items: center;
+    border: 1.5px solid #B7C2D3; border-radius: 4px;
+    background: #fff; color: transparent;
+}
+.useraccessacts-tick svg { width: 10px; height: 10px; }
+.useraccessacts-chip:hover { border-color: #B9CBE2; }
+.useraccessacts-chip:focus-within { outline: 2px solid #102F5C; outline-offset: 1px; }
+.useraccessacts-chip.is-on { background: #EAF1FA; border-color: #B9CBE2; color: #102F5C; font-weight: 600; }
+.useraccessacts-chip.is-on .useraccessacts-tick { background: #102F5C; border-color: #102F5C; color: #fff; }
+.useraccessacts-all {
+    margin-left: auto;
+    padding: 4px 2px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: #102F5C;
+    cursor: pointer;
+}
+.useraccessacts-all:hover { text-decoration: underline; }
+
+/* phone: the list becomes cards; the actions sit inside the card's width */
+@media screen and (max-width: 680px) {
+    .useraccess-root tr.useraccessacts-actrow { display: block; }
+    .useraccess-root tr.useraccessacts-actrow > td { display: block; padding: 0 12px 12px !important; }
+    .useraccessacts-all { margin-left: 0; }
+}
+
+/* the Controls card never grows with a long user name: the preview list and the
+   user list keep the card's width and cut the text with an ellipsis */
+.useraccess-side, .useraccess-side .useraccess-card { min-width: 0; }
+.useraccess-tool-box .useraccess-select {
+    display: block; width: 100%; max-width: 100%; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.useraccess-tool-box .useraccess-listbox { width: 100%; max-width: 100%; min-width: 0; }
+
+/* the Preview label with its Clear all link on the same line */
+.useraccess-labelrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

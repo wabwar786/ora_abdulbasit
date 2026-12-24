@@ -1,0 +1,439 @@
+/* ===================================================================================
+   PagesToGeneralUser  -  wwwroot/css/pages-to-general-user.css
+   Build 20261006b
+
+   Prefix: pagestogeneraluser-  on every class, every element id and every custom
+   property. Derived from the full page name, not initials: short initial prefixes have
+   collided with a sibling module in this project before.
+
+   No :root (the custom properties are declared on the page root AND on every element
+   that renders outside it - the toast stack, the modal veil and the modal itself are
+   appended to body and would inherit nothing). No font-family: the layout's font is
+   inherited. No pms- names. No @import, no CDN, no icon font - every icon is an inline
+   <svg> in the markup.
+
+   Mobile breakpoints are "@media screen and (max-width: ...)". A bare max-width query
+   also fires when printing, because A4 is about 794 CSS px.
+   =================================================================================== */
+
+.pagestogeneraluser-root,
+.pagestogeneraluser-toasts,
+.pagestogeneraluser-veil,
+.pagestogeneraluser-modal{
+  --pagestogeneraluser-ink:#16233A;
+  --pagestogeneraluser-ink-2:#33425C;
+  --pagestogeneraluser-muted:#6B7A93;
+  --pagestogeneraluser-soft:#93A1B5;
+  --pagestogeneraluser-line:#E7ECF4;
+  --pagestogeneraluser-line-2:#F1F5FA;
+  --pagestogeneraluser-blue:#2F5078;
+  --pagestogeneraluser-blue-2:#24405F;
+  --pagestogeneraluser-blue-3:#3E6592;
+  --pagestogeneraluser-blue-soft:#EBF1F8;
+  --pagestogeneraluser-red:#D63B3B;
+  --pagestogeneraluser-red-soft:#FBEDED;
+  --pagestogeneraluser-green:#15803D;
+  --pagestogeneraluser-green-soft:#E7F4EC;
+  --pagestogeneraluser-amber:#B45309;
+  --pagestogeneraluser-amber-soft:#FDF2E3;
+  --pagestogeneraluser-edge:#DCE4EF;
+  --pagestogeneraluser-edge-2:#C7D3E3;
+}
+
+.pagestogeneraluser-root{
+  padding:14px 16px 28px;
+  font-size:13px; color:var(--pagestogeneraluser-ink-2); line-height:1.45;
+}
+.pagestogeneraluser-root *{ box-sizing:border-box; }
+.pagestogeneraluser-root [hidden]{ display:none !important; }
+.pagestogeneraluser-sp{ flex:1 1 auto; }
+
+/* ---------------- head ---------------- */
+.pagestogeneraluser-head{ display:flex; align-items:center; gap:11px; margin:0 0 14px; }
+.pagestogeneraluser-head-icon{
+  width:36px; height:36px; flex:0 0 36px; border-radius:10px;
+  background:var(--pagestogeneraluser-blue); color:#fff;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 2px 6px rgba(47,80,120,.25);
+}
+.pagestogeneraluser-title{ font-size:19px; font-weight:700; color:var(--pagestogeneraluser-ink); margin:0; letter-spacing:-.25px; }
+.pagestogeneraluser-subtitle{ font-size:12.5px; color:var(--pagestogeneraluser-muted); margin:1px 0 0; }
+
+/* ---------------- cards ---------------- */
+.pagestogeneraluser-card{
+  background:#fff; border:1px solid var(--pagestogeneraluser-line); border-radius:12px;
+  box-shadow:0 1px 2px rgba(22,35,58,.05); margin:0 0 12px; overflow:hidden;
+}
+.pagestogeneraluser-cardhead{
+  display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+  min-height:44px; padding:9px 14px; border-bottom:1px solid var(--pagestogeneraluser-line);
+}
+.pagestogeneraluser-eyebrow{
+  font-size:10.5px; font-weight:700; letter-spacing:.9px; text-transform:uppercase;
+  color:var(--pagestogeneraluser-soft);
+}
+.pagestogeneraluser-cardhead h2{ font-size:13px; font-weight:700; color:var(--pagestogeneraluser-ink); margin:0; }
+
+/* a second strip under the head, for the controls of that card */
+.pagestogeneraluser-tools{
+  display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+  padding:9px 14px; border-bottom:1px solid var(--pagestogeneraluser-line);
+  background:var(--pagestogeneraluser-line-2);
+}
+
+/* legend - the legacy Restricted / Council / Normal key */
+.pagestogeneraluser-legend{ display:flex; align-items:center; gap:13px; flex-wrap:wrap; }
+.pagestogeneraluser-leg{
+  display:inline-flex; align-items:center; gap:6px;
+  font-size:11px; font-weight:600; color:var(--pagestogeneraluser-muted); white-space:nowrap;
+}
+.pagestogeneraluser-dot{ width:8px; height:8px; border-radius:50%; flex:0 0 8px; }
+.pagestogeneraluser-dot.is-restricted{ background:var(--pagestogeneraluser-red); }
+.pagestogeneraluser-dot.is-council{ background:var(--pagestogeneraluser-amber); }
+.pagestogeneraluser-leg-plain{ color:var(--pagestogeneraluser-soft); }
+
+/* ---------------- step 1 bar ----------------
+   One row, not a stacked field: the step label, the select, the chosen user and
+   the action sit on a single 36px baseline, so the card is ~56px instead of the
+   160px a label-over-control layout costs. */
+.pagestogeneraluser-bar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 14px; }
+.pagestogeneraluser-bar h2{ font-size:13px; font-weight:700; color:var(--pagestogeneraluser-ink); margin:0; white-space:nowrap; }
+.pagestogeneraluser-f-user{ width:250px; max-width:100%; }
+.pagestogeneraluser-help{ font-size:11px; color:var(--pagestogeneraluser-muted); line-height:1.4; }
+
+.pagestogeneraluser-selectwrap{ position:relative; }
+.pagestogeneraluser-select{
+  width:100%; height:36px; padding:0 30px 0 11px; font:inherit; font-size:12.5px;
+  color:var(--pagestogeneraluser-ink); background:#fff;
+  border:1px solid var(--pagestogeneraluser-edge); border-radius:9px;
+  appearance:none; -webkit-appearance:none; cursor:pointer;
+  transition:border-color .15s, box-shadow .15s;
+}
+.pagestogeneraluser-select:hover{ border-color:var(--pagestogeneraluser-edge-2); }
+.pagestogeneraluser-select:focus{ outline:none; border-color:var(--pagestogeneraluser-blue-3); box-shadow:0 0 0 3px rgba(47,80,120,.13); }
+.pagestogeneraluser-caret{ position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--pagestogeneraluser-soft); pointer-events:none; display:flex; }
+
+.pagestogeneraluser-div{ width:1px; height:24px; flex:0 0 1px; background:var(--pagestogeneraluser-line); }
+
+.pagestogeneraluser-who{ display:flex; align-items:center; gap:9px; min-width:0; }
+.pagestogeneraluser-who > div{ min-width:0; }
+.pagestogeneraluser-avatar{
+  width:30px; height:30px; flex:0 0 30px; border-radius:9px;
+  background:var(--pagestogeneraluser-blue); color:#fff;
+  display:flex; align-items:center; justify-content:center;
+  font-size:11px; font-weight:700; letter-spacing:.3px;
+  box-shadow:0 1px 3px rgba(47,80,120,.25);
+}
+.pagestogeneraluser-who-name{ font-size:12.5px; font-weight:700; color:var(--pagestogeneraluser-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pagestogeneraluser-who-sub{ font-size:11px; color:var(--pagestogeneraluser-muted); white-space:nowrap; font-variant-numeric:tabular-nums; }
+
+/* ---------------- buttons ---------------- */
+.pagestogeneraluser-btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  height:36px; padding:0 15px; font:inherit; font-size:12.5px; font-weight:600;
+  border-radius:9px; border:1px solid transparent; cursor:pointer; white-space:nowrap;
+  transition:background .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+.pagestogeneraluser-btn[disabled]{ opacity:.42; cursor:not-allowed; }
+.pagestogeneraluser-btn.is-primary{ background:var(--pagestogeneraluser-blue); color:#fff; box-shadow:0 1px 2px rgba(47,80,120,.25); }
+.pagestogeneraluser-btn.is-primary:hover:not([disabled]){ background:var(--pagestogeneraluser-blue-2); }
+.pagestogeneraluser-btn.is-ghost{ background:#fff; color:var(--pagestogeneraluser-ink-2); border-color:var(--pagestogeneraluser-edge); }
+.pagestogeneraluser-btn.is-ghost:hover:not([disabled]){ background:var(--pagestogeneraluser-line-2); border-color:var(--pagestogeneraluser-edge-2); color:var(--pagestogeneraluser-ink); }
+.pagestogeneraluser-btn.is-danger{ background:#fff; color:var(--pagestogeneraluser-red); border-color:#F0CFCF; }
+.pagestogeneraluser-btn.is-danger:hover:not([disabled]){ background:var(--pagestogeneraluser-red-soft); border-color:#E6B6B6; }
+.pagestogeneraluser-btn.is-solid-danger{ background:var(--pagestogeneraluser-red); color:#fff; }
+.pagestogeneraluser-btn.is-solid-danger:hover:not([disabled]){ background:#BF3333; }
+.pagestogeneraluser-btn.is-sm{ height:30px; padding:0 11px; font-size:11.5px; border-radius:8px; }
+/* after every .is-* variant, and an outline rather than a box-shadow: .is-primary sets
+   its own box-shadow at the same specificity and later in the file, so a shadow ring was
+   simply overwritten on the two buttons that most need one. An outline also survives
+   forced-colors mode. */
+.pagestogeneraluser-btn:focus-visible{
+  outline:2px solid var(--pagestogeneraluser-blue-3); outline-offset:2px;
+}
+
+/* a pair of small buttons that read as one control */
+.pagestogeneraluser-seg{ display:inline-flex; }
+.pagestogeneraluser-seg .pagestogeneraluser-btn{ border-radius:0; margin-left:-1px; }
+.pagestogeneraluser-seg .pagestogeneraluser-btn:first-child{ border-radius:8px 0 0 8px; margin-left:0; }
+.pagestogeneraluser-seg .pagestogeneraluser-btn:last-child{ border-radius:0 8px 8px 0; }
+.pagestogeneraluser-seg .pagestogeneraluser-btn:hover{ position:relative; z-index:1; }
+
+/* ---------------- pills ---------------- */
+.pagestogeneraluser-pill{
+  display:inline-flex; align-items:center; height:21px; padding:0 9px;
+  font-size:11px; font-weight:700; border-radius:999px; white-space:nowrap;
+  background:var(--pagestogeneraluser-blue-soft); color:var(--pagestogeneraluser-blue);
+  font-variant-numeric:tabular-nums;
+}
+.pagestogeneraluser-pill.is-mute{ background:var(--pagestogeneraluser-line-2); color:var(--pagestogeneraluser-muted); }
+.pagestogeneraluser-pill.is-ok{ background:var(--pagestogeneraluser-green-soft); color:var(--pagestogeneraluser-green); }
+
+
+/* ---------------- search ---------------- */
+.pagestogeneraluser-search{ position:relative; display:flex; align-items:center; width:290px; max-width:100%; }
+.pagestogeneraluser-search input{
+  width:100%; height:32px; padding:0 30px 0 31px; font:inherit; font-size:12px;
+  color:var(--pagestogeneraluser-ink); background:#fff;
+  border:1px solid var(--pagestogeneraluser-edge); border-radius:8px;
+  transition:border-color .15s, box-shadow .15s;
+}
+.pagestogeneraluser-search input:hover{ border-color:var(--pagestogeneraluser-edge-2); }
+.pagestogeneraluser-search input:focus{ outline:none; border-color:var(--pagestogeneraluser-blue-3); box-shadow:0 0 0 3px rgba(47,80,120,.13); }
+.pagestogeneraluser-search input::-webkit-search-cancel-button{ display:none; }
+.pagestogeneraluser-mag{ position:absolute; left:9px; color:var(--pagestogeneraluser-soft); display:flex; pointer-events:none; }
+.pagestogeneraluser-x{
+  position:absolute; right:5px; width:22px; height:22px; border:none; background:transparent;
+  color:var(--pagestogeneraluser-soft); border-radius:6px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+.pagestogeneraluser-x:hover{ background:var(--pagestogeneraluser-line-2); color:var(--pagestogeneraluser-ink); }
+.pagestogeneraluser-x:focus-visible{ outline:2px solid var(--pagestogeneraluser-blue-3); outline-offset:1px; }
+
+/* ---------------- check mark box ---------------- */
+.pagestogeneraluser-cb{
+  width:16px; height:16px; flex:0 0 16px; border-radius:5px;
+  border:1.5px solid var(--pagestogeneraluser-edge-2); background:#fff;
+  display:flex; align-items:center; justify-content:center; color:#fff;
+  transition:background .12s, border-color .12s;
+}
+.pagestogeneraluser-cb svg{ opacity:0; }
+/* chained onto a prefixed class, never standalone: a bare ".is-checked >" would match
+   any element on the host layout that happens to carry that word. */
+.pagestogeneraluser-row.is-checked > .pagestogeneraluser-cb,
+.pagestogeneraluser-chip.is-checked > .pagestogeneraluser-cb,
+.pagestogeneraluser-cb.is-some,
+.pagestogeneraluser-cb.is-all{
+  background:var(--pagestogeneraluser-blue); border-color:var(--pagestogeneraluser-blue);
+}
+.pagestogeneraluser-row.is-checked > .pagestogeneraluser-cb svg,
+.pagestogeneraluser-chip.is-checked > .pagestogeneraluser-cb svg,
+.pagestogeneraluser-cb.is-some svg,
+.pagestogeneraluser-cb.is-all svg{ opacity:1; }
+
+/* ---------------- step 2 : one scroll region, sticky category heads --- */
+.pagestogeneraluser-scroll{ max-height:560px; overflow:auto; }
+.pagestogeneraluser-cathead{
+  position:sticky; top:0; z-index:2;
+  display:flex; align-items:center; gap:9px;
+  min-height:34px; padding:5px 14px 5px 18px; background:var(--pagestogeneraluser-line-2);
+  border-bottom:1px solid var(--pagestogeneraluser-line);
+  box-shadow:0 1px 0 rgba(22,35,58,.03);
+  cursor:pointer; user-select:none;
+}
+.pagestogeneraluser-cathead:hover{ background:#E9EFF8; }
+.pagestogeneraluser-cathead:focus-visible{ outline:none; box-shadow:0 0 0 2px var(--pagestogeneraluser-blue-3) inset; }
+.pagestogeneraluser-cat + .pagestogeneraluser-cat .pagestogeneraluser-cathead{ border-top:1px solid var(--pagestogeneraluser-line); }
+/* category icon - inline SVG, picked from the category name. No icon font and
+   no CDN: the legacy page pulled Font Awesome 6.5.0 off cdnjs, which the
+   developer guide does not allow and which cost a round trip on every load. */
+.pagestogeneraluser-catic{
+  width:23px; height:23px; flex:0 0 23px; border-radius:7px;
+  background:#fff; border:1px solid var(--pagestogeneraluser-line);
+  color:var(--pagestogeneraluser-blue); display:flex; align-items:center; justify-content:center;
+}
+.pagestogeneraluser-catname{
+  font-size:10.5px; font-weight:700; letter-spacing:.8px; text-transform:uppercase;
+  color:var(--pagestogeneraluser-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.pagestogeneraluser-catn{
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:19px; height:19px; padding:0 6px; border-radius:999px;
+  background:#fff; border:1px solid var(--pagestogeneraluser-line);
+  font-size:10.5px; font-weight:700; color:var(--pagestogeneraluser-muted);
+  font-variant-numeric:tabular-nums;
+}
+.pagestogeneraluser-catn.is-some{ background:var(--pagestogeneraluser-blue-soft); border-color:#C3D4E8; color:var(--pagestogeneraluser-blue); }
+
+/* ---------------- list rows ----------------
+   One list, one column. The name and the file name sit next to each other and
+   the rest of the row is a spacer, so nothing is stretched across the width;
+   the meta stays on the right edge. 34px rows with a hairline between them and
+   no gaps - 158 pages read as one list inside the scroll box below. */
+/* on a wide screen the rows are only a third as wide as the card, so the list
+   flows into a second (or third) column instead of leaving the right half
+   blank. One column again under 1120px. */
+.pagestogeneraluser-rows{
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(540px, 1fr));
+}
+.pagestogeneraluser-row{
+  position:relative; display:flex; align-items:center; gap:9px;
+  min-height:34px; padding:0 14px;
+  border-bottom:1px solid var(--pagestogeneraluser-line-2);
+  box-shadow:1px 0 0 var(--pagestogeneraluser-line-2);
+  cursor:pointer; user-select:none; transition:background .1s;
+}
+.pagestogeneraluser-row:hover{ background:var(--pagestogeneraluser-line-2); }
+.pagestogeneraluser-row.is-checked{ background:var(--pagestogeneraluser-blue-soft); }
+.pagestogeneraluser-row.is-checked:hover{ background:#E4EDF8; }
+.pagestogeneraluser-row:focus-visible{ outline:none; box-shadow:0 0 0 2px var(--pagestogeneraluser-blue-3) inset; }
+
+/* status marker - the same dot the legend shows, in a fixed slot so the names
+   stay aligned. A 3px bar down the row edge read as a glitch at the card edge
+   and left the normal rows looking broken. */
+.pagestogeneraluser-mark{ width:7px; height:7px; flex:0 0 7px; border-radius:50%; }
+.pagestogeneraluser-mark.is-restricted{ background:var(--pagestogeneraluser-red); }
+.pagestogeneraluser-mark.is-council{ background:var(--pagestogeneraluser-amber); }
+.pagestogeneraluser-mark.is-none{ background:none; }
+
+.pagestogeneraluser-rname{
+  font-size:12px; font-weight:600; color:var(--pagestogeneraluser-ink); flex:0 1 auto;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.pagestogeneraluser-rfile{
+  font-size:11px; color:var(--pagestogeneraluser-soft); flex:0 1 auto; letter-spacing:.1px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.pagestogeneraluser-rsp{ flex:1 1 auto; min-width:0; }
+.pagestogeneraluser-sep{ color:var(--pagestogeneraluser-edge-2); flex:0 0 auto; font-size:11px; }
+.pagestogeneraluser-rloc{
+  font-size:10px; font-weight:700; letter-spacing:.5px; text-transform:uppercase;
+  color:var(--pagestogeneraluser-soft); white-space:nowrap;
+}
+.pagestogeneraluser-has{
+  width:16px; height:16px; flex:0 0 16px; border-radius:50%;
+  background:var(--pagestogeneraluser-green-soft); color:var(--pagestogeneraluser-green);
+  display:flex; align-items:center; justify-content:center;
+}
+
+/* ---------------- step 3 : user chips ----------------
+   User names are short, so a full-width row per user left most of the card
+   empty. Chips wrap, so ten users take two lines and a hundred still read. */
+.pagestogeneraluser-chips{ display:flex; flex-wrap:wrap; gap:7px; padding:12px 14px; }
+.pagestogeneraluser-chip{
+  display:inline-flex; align-items:center; gap:8px;
+  height:32px; padding:0 13px 0 4px; max-width:100%;
+  border:1px solid var(--pagestogeneraluser-edge); border-radius:999px; background:#fff;
+  font-size:12px; font-weight:600; color:var(--pagestogeneraluser-ink-2);
+  cursor:pointer; user-select:none; white-space:nowrap;
+  transition:background .13s, border-color .13s, color .13s;
+}
+.pagestogeneraluser-chip:hover{ border-color:var(--pagestogeneraluser-edge-2); background:var(--pagestogeneraluser-line-2); color:var(--pagestogeneraluser-ink); }
+.pagestogeneraluser-chip.is-checked{
+  background:var(--pagestogeneraluser-blue-soft); border-color:var(--pagestogeneraluser-blue-3); color:var(--pagestogeneraluser-blue);
+  box-shadow:0 0 0 1px var(--pagestogeneraluser-blue-3) inset;
+}
+.pagestogeneraluser-chip:focus-visible{ outline:none; box-shadow:0 0 0 3px rgba(47,80,120,.22); }
+.pagestogeneraluser-chip-name{ overflow:hidden; text-overflow:ellipsis; }
+.pagestogeneraluser-uav{
+  width:24px; height:24px; flex:0 0 24px; border-radius:50%;
+  background:var(--pagestogeneraluser-line-2); color:var(--pagestogeneraluser-muted);
+  display:flex; align-items:center; justify-content:center;
+  font-size:9.5px; font-weight:700; letter-spacing:.2px;
+}
+.pagestogeneraluser-chip.is-checked .pagestogeneraluser-uav{ background:var(--pagestogeneraluser-blue); color:#fff; }
+/* the user being previewed in step 1 keeps a ring, picked or not */
+.pagestogeneraluser-chip.is-preview .pagestogeneraluser-uav{ box-shadow:0 0 0 2px #fff, 0 0 0 3.5px var(--pagestogeneraluser-blue); }
+
+/* ---------------- footers ---------------- */
+.pagestogeneraluser-foot{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:10px 14px; border-top:1px solid var(--pagestogeneraluser-line);
+  background:var(--pagestogeneraluser-line-2);
+  font-size:11.5px; color:var(--pagestogeneraluser-muted);
+}
+.pagestogeneraluser-foot b{ color:var(--pagestogeneraluser-ink); font-weight:700; font-variant-numeric:tabular-nums; }
+.pagestogeneraluser-arrow{ color:var(--pagestogeneraluser-soft); }
+
+/* ---------------- states ---------------- */
+.pagestogeneraluser-state{
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  padding:44px 20px; text-align:center; color:var(--pagestogeneraluser-muted);
+}
+.pagestogeneraluser-state-ic{
+  width:44px; height:44px; border-radius:12px; margin-bottom:5px;
+  background:var(--pagestogeneraluser-line-2); color:var(--pagestogeneraluser-soft);
+  display:flex; align-items:center; justify-content:center;
+}
+.pagestogeneraluser-state b{ font-size:13.5px; color:var(--pagestogeneraluser-ink); font-weight:700; }
+.pagestogeneraluser-state p{ font-size:12.5px; margin:0; max-width:360px; }
+
+/* ---------------- notice strip ---------------- */
+.pagestogeneraluser-notice{
+  display:flex; align-items:flex-start; gap:9px;
+  padding:10px 13px; margin:0 0 12px; border-radius:10px; font-size:12px;
+  background:var(--pagestogeneraluser-amber-soft); color:#7A4208;
+  border:1px solid #F0DCB8;
+}
+.pagestogeneraluser-notice b{ color:#5F330A; }
+.pagestogeneraluser-notice svg{ flex:0 0 15px; margin-top:1px; }
+
+/* ---------------- toasts ---------------- */
+.pagestogeneraluser-toasts{
+  position:fixed; right:18px; bottom:18px; z-index:60;
+  display:flex; flex-direction:column; gap:8px; max-width:330px;
+}
+.pagestogeneraluser-toast{
+  display:flex; align-items:flex-start; gap:9px; padding:10px 13px;
+  border-radius:10px; background:#fff; border:1px solid var(--pagestogeneraluser-line); border-left-width:3px;
+  box-shadow:0 8px 22px rgba(22,35,58,.14); font-size:12px; color:var(--pagestogeneraluser-muted);
+  animation:pagestogeneraluser-in .18s ease-out;
+}
+@keyframes pagestogeneraluser-in{ from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none} }
+.pagestogeneraluser-toast b{ display:block; color:var(--pagestogeneraluser-ink); font-size:12.5px; margin-bottom:1px; }
+.pagestogeneraluser-toast.is-ok{ border-left-color:var(--pagestogeneraluser-green); } .pagestogeneraluser-toast.is-ok .pagestogeneraluser-tic{ color:var(--pagestogeneraluser-green); }
+.pagestogeneraluser-toast.is-bad{ border-left-color:var(--pagestogeneraluser-red); } .pagestogeneraluser-toast.is-bad .pagestogeneraluser-tic{ color:var(--pagestogeneraluser-red); }
+.pagestogeneraluser-tic{ flex:0 0 16px; margin-top:1px; }
+
+/* ---------------- modal ---------------- */
+.pagestogeneraluser-veil{ position:fixed; inset:0; background:rgba(22,35,58,.42); z-index:70; animation:pagestogeneraluser-fade .15s ease-out; }
+@keyframes pagestogeneraluser-fade{ from{opacity:0} to{opacity:1} }
+.pagestogeneraluser-modal{
+  position:fixed; z-index:71; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min(430px, calc(100vw - 32px));
+  background:#fff; border-radius:13px; border:1px solid var(--pagestogeneraluser-line);
+  box-shadow:0 20px 50px rgba(22,35,58,.26);
+  font-size:13px; color:var(--pagestogeneraluser-ink-2);
+  max-height:calc(100vh - 32px); overflow-y:auto;
+}
+.pagestogeneraluser-modal *{ box-sizing:border-box; }
+.pagestogeneraluser-modal-head{ display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--pagestogeneraluser-line); }
+.pagestogeneraluser-modal-head h3{ font-size:14px; font-weight:700; color:var(--pagestogeneraluser-ink); margin:0; }
+.pagestogeneraluser-modal-head p{ font-size:11.5px; color:var(--pagestogeneraluser-muted); margin:1px 0 0; }
+.pagestogeneraluser-warn{
+  width:30px; height:30px; flex:0 0 30px; border-radius:9px;
+  background:var(--pagestogeneraluser-red-soft); color:var(--pagestogeneraluser-red);
+  display:flex; align-items:center; justify-content:center;
+}
+.pagestogeneraluser-warn.is-blue{ background:var(--pagestogeneraluser-blue-soft); color:var(--pagestogeneraluser-blue); }
+.pagestogeneraluser-modal-body{ padding:14px 16px; font-size:12.5px; color:var(--pagestogeneraluser-muted); }
+.pagestogeneraluser-modal-body b{ color:var(--pagestogeneraluser-ink); }
+.pagestogeneraluser-modal-foot{ display:flex; justify-content:flex-end; gap:8px; padding:0 16px 15px; }
+.pagestogeneraluser-close{
+  width:28px; height:28px; border-radius:8px; border:1px solid var(--pagestogeneraluser-line); background:#fff;
+  color:var(--pagestogeneraluser-muted); cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
+.pagestogeneraluser-close:hover{ background:var(--pagestogeneraluser-line-2); color:var(--pagestogeneraluser-ink); }
+.pagestogeneraluser-close:focus-visible{ outline:2px solid var(--pagestogeneraluser-blue-3); outline-offset:1px; }
+
+/* ---------------- responsive ---------------- */
+@media screen and (max-width:760px){
+  .pagestogeneraluser-f-user{ width:100%; }
+  .pagestogeneraluser-search{ width:100%; }
+  .pagestogeneraluser-div{ display:none; }
+  .pagestogeneraluser-legend{ gap:9px; }
+  .pagestogeneraluser-bar .pagestogeneraluser-btn, .pagestogeneraluser-foot .pagestogeneraluser-btn{ flex:1 1 auto; }
+  .pagestogeneraluser-scroll{ max-height:none; }
+  .pagestogeneraluser-cathead{ position:static; }
+  .pagestogeneraluser-rfile, .pagestogeneraluser-sep{ display:none; }
+  .pagestogeneraluser-rows{ grid-template-columns:minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion:reduce){
+  .pagestogeneraluser-root *, .pagestogeneraluser-toast, .pagestogeneraluser-veil{ animation:none !important; transition:none !important; }
+}
+
+/* ---------------- print ----------------
+   The responsive rules are "@media screen", so printing inherits the desktop layout -
+   including the 560px scroll box, the sticky category heads and the fixed overlays. */
+@media print{
+  .pagestogeneraluser-scroll{ max-height:none; overflow:visible; }
+  .pagestogeneraluser-cathead{ position:static; box-shadow:none; }
+  .pagestogeneraluser-toasts,
+  .pagestogeneraluser-veil,
+  .pagestogeneraluser-modal{ display:none !important; }
+  .pagestogeneraluser-card{ box-shadow:none; }
+  .pagestogeneraluser-cat,
+  .pagestogeneraluser-row{ break-inside:avoid; page-break-inside:avoid; }
+  .pagestogeneraluser-rows{ grid-template-columns:minmax(0, 1fr); }
+  .pagestogeneraluser-row{ box-shadow:none; }
+}

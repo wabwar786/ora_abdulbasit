@@ -1,0 +1,985 @@
+@model Orapmshms.Models.PropertySettingsTabsViewModel
+@{
+    ViewData["Title"] = "Property Settings";
+
+    // ================= Hotel Workspace =================
+    // Property Control, Property Settings, Hotel Permissions, Subscription and
+    // Fiscal Integration for ONE property: it is picked once in the list on
+    // the left and its parts open as tabs on the right.
+    //
+    // Which tab opens first is decided HERE, on the server, so the page never
+    // shows the wrong tab for a moment before the script runs.
+    string active = Model.ActiveTab;
+    bool hotelwsSuper = Model.Activate.IsSuperUser;
+
+    // The selected property is the one Property Settings loaded: the hotelId
+    // of the address when this account may open it, otherwise the first
+    // property it may open (PropertySettingsService.LoadAsync decides).
+    string hotelwsHotelId = Model.Settings.HasProperty ? Model.Settings.HotelId : string.Empty;
+
+    bool hotelwsPermit = !Model.Permissions.Pages.LoadFailed && string.IsNullOrEmpty(Model.Permissions.ActionsMessage);
+    string hotelwsPermitMessage = Model.Permissions.Pages.LoadFailed
+        ? Model.Permissions.Pages.LoadMessage
+        : Model.Permissions.ActionsMessage;
+
+    // The rows are handed to the page as JSON rather than as markup, because
+    // the list re-renders on every keystroke of its search box - one render
+    // path, in one place.
+    //
+    // System.Text.Json's default encoder escapes <, >, & and ' to \u003C and
+    // friends, so a property name holding "</script>" cannot close the block
+    // this is written into. That is the whole reason this is JsonSerializer
+    // and not string building.
+    var payload = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        properties = Model.Activate.Properties.Select(p => new
+        {
+            hotelId = p.HotelId,
+            name = p.Name,
+            address = p.Address,
+            phone = p.Phone,
+            username = p.UserName,
+            email = p.Email,
+            currency = p.Currency,
+            registration = p.RegistrationDate,
+            expiry = p.ExpiryDate,
+            propertyId = p.PropertyId,
+            stripeFee = p.StripeFee,
+            subscription = p.SubscriptionType,
+            status = p.ActiveStatus,
+            checkInPolicy = p.CheckInPolicy,
+            cardPayment = p.CardPayment,
+            bucket = p.Bucket
+        }),
+        trials = Model.Activate.Trials.Select(t => new
+        {
+            id = t.Id,
+            name = t.Name,
+            email = t.Email,
+            phone = t.Phone,
+            property = t.PropertyName,
+            country = t.Country
+        }),
+        // the Property Settings picker's own list: every property this account may open
+        hotels = Model.Settings.Hotels.Select(h => new { id = h.Value, name = h.Text }),
+        // what Property Settings loaded for the selected property
+        selected = Model.Settings.HasProperty
+            ? new
+            {
+                id = Model.Settings.HotelId,
+                name = Model.Settings.Name,
+                email = Model.Settings.Email,
+                user = Model.Settings.Username,
+                phone = Model.Settings.Phone,
+                address = Model.Settings.Address,
+                city = Model.Settings.City,
+                postcode = Model.Settings.Postcode,
+                website = Model.Settings.Website,
+                timeZone = Model.Settings.TimeZoneId,
+                currency = Model.Settings.Currency,
+                fee = Model.Settings.StripeFee,
+                subscription = Model.Settings.SubscriptionType,
+                active = Model.Settings.ActiveStatus,
+                reg = Model.Settings.RegistrationDateText,
+                exp = Model.Settings.ExpiryDateText
+            }
+            : null,
+        // TimeZonesTB, the list Property Settings offers; New property uses the same one
+        zones = Model.Settings.TimeZones.Where(z => !string.IsNullOrEmpty(z.Value)).Select(z => new[] { z.Value, z.Text })
+    });
+
+    // ================= Property Settings tab (the existing form, as it was) =================
+    var statusClass = Model.Settings.ActiveStatus ? "propsettings-ok" : "propsettings-off";
+    var logoSrc = string.IsNullOrWhiteSpace(Model.Settings.LogoUrl)
+        ? Orapmshms.Models.PropertySettingsViewModel.PlaceholderImage : Url.Content(Model.Settings.LogoUrl);
+    var imageSrc = string.IsNullOrWhiteSpace(Model.Settings.ImageUrl)
+        ? Orapmshms.Models.PropertySettingsViewModel.PlaceholderImage : Url.Content(Model.Settings.ImageUrl);
+    var fallbackSrc = Orapmshms.Models.PropertySettingsViewModel.PlaceholderImage;
+    var statusText = Model.Settings.ActiveStatus ? "Active" : "Inactive";
+
+    // The property is chosen in the list on the left and named in the header
+    // above the tabs, so its form is shown whenever a property was loaded.
+    bool propSettingsChosen = Model.Settings.HasProperty;
+    bool propSettingsShowForm = Model.Settings.HasProperty;
+
+    // ================= Hotel Permissions tab =================
+    // The catalogue and the hotel list, carried BY THE PAGE as before.
+    // Each page is a fixed-order array rather than an object: a few hundred
+    // rows repeating the property names is kilobytes of the page spent on
+    // nothing.
+    var hotelwsPageRows = new List<object[]>();
+    foreach (var p in Model.Permissions.Pages.Pages)
+    {
+        hotelwsPageRows.Add(new object[] { p.PageName, p.Menu, p.Category, p.Location, p.Show });
+    }
+    string hotelwsPagesJson = System.Text.Json.JsonSerializer.Serialize(hotelwsPageRows);
+
+    var hotelwsPermHotels = new List<string[]>();
+    foreach (var h in Model.Permissions.Pages.Hotels)
+    {
+        hotelwsPermHotels.Add(new[] { h.Email, h.Name });
+    }
+    string hotelwsPermHotelsJson = System.Text.Json.JsonSerializer.Serialize(hotelwsPermHotels);
+
+    // Actions: { "pageName": [[menuId, actionId, "action text (else action name)"], ...] }.
+    // Keys: [["email", "hotelId|userId"], ...] - the e-mail is what Assign
+    // Module allocates by, "hotelId|userId" is what Hotel Permissions saves by.
+    var hotelwsActions = new Dictionary<string, List<object[]>>(StringComparer.OrdinalIgnoreCase);
+    foreach (var a in Model.Permissions.Actions)
+    {
+        if (!hotelwsActions.TryGetValue(a.PageName, out var list))
+        {
+            list = new List<object[]>();
+            hotelwsActions[a.PageName] = list;
+        }
+        list.Add(new object[] { a.MenuId, a.ActionId, a.ActionText.Length > 0 ? a.ActionText : a.ActionName });
+    }
+    string hotelwsActionsJson = System.Text.Json.JsonSerializer.Serialize(hotelwsActions);
+
+    var hotelwsKeys = new List<string[]>();
+    foreach (var k in Model.Permissions.HotelKeys)
+    {
+        hotelwsKeys.Add(new[] { k.Email, k.HotelId + "|" + k.UserId });
+    }
+    string hotelwsKeysJson = System.Text.Json.JsonSerializer.Serialize(hotelwsKeys);
+
+    // Worked out HERE, in a code block, and never as an inline expression:
+    // Razor does not reliably carry a chained .TrimEnd('/') into an implicit
+    // expression, and when it does not the method call is emitted as literal
+    // text. The build still succeeds and every fetch 404s.
+    string hotelwsBuild = Orapmshms.Models.PropertySettingsTabsViewModel.Build;
+    string hotelwsUrlPage = Url.Content("~/PropertySettings").TrimEnd('/');
+    string hotelwsUrlActivate = Url.Content("~/ActivateProperties").TrimEnd('/');
+    string hotelwsUrlPages = Url.Content("~/PagesToHotel").TrimEnd('/');
+    string hotelwsUrlActions = Url.Content("~/AssignHotelActionPermissions").TrimEnd('/');
+    string hotelwsUrlFiscal = Url.Content("~/FiscalIntegrationSettings").TrimEnd('/');
+    string hotelwsUrlFiscalJs = Url.Content("~/js/FiscalIntegrationSettings.js") + "?v=" + hotelwsBuild;
+    string hotelwsUrlSignUp = Url.Content("~/HotelSignUp").TrimEnd('/');
+    string hotelwsUrlLists = Url.Content("~/PropertySettings/SignUpLists");
+    string hotelwsUrlCopy = Url.Content("~/PropertySettings/CopySource");
+    string hotelwsHn = Context.Request.Query["hn"].ToString();
+}
+@*
+    Property Control as a Hotel Workspace (design: Hotel Workspace template v0.8).
+
+    ONE page for a property: the list on the left picks it, the tabs on the
+    right are View Details, Property Settings, Hotel Permissions, Subscription
+    and Fiscal Integration. "New property" is Property SignUp, and the Requests
+    list is the trial requests.
+
+    Nothing new is saved by this page. Every button posts to the action the
+    older screens already used (ActivateProperties, PagesToHotel,
+    AssignHotelActionPermissions, FiscalIntegrationSettings, HotelSignUp), and
+    the Property Settings form below is the existing one, as it was.
+
+    Build: data-build on the root below (F12 -> Elements), and the line at the
+    foot of the page.
+*@
+
+<div class="hotelws-root" id="hotelwsRoot"
+     data-build="@hotelwsBuild"
+     data-hotel="@hotelwsHotelId"
+     data-tab="@active"
+     data-super="@(hotelwsSuper ? "true" : "false")"
+     data-permit="@(hotelwsPermit ? "true" : "false")"
+     data-permit-message="@hotelwsPermitMessage"
+     data-hn="@hotelwsHn"
+     data-url-page="@hotelwsUrlPage"
+     data-url-activate="@hotelwsUrlActivate"
+     data-url-pages="@hotelwsUrlPages"
+     data-url-actions="@hotelwsUrlActions"
+     data-url-fiscal="@hotelwsUrlFiscal"
+     data-url-fiscaljs="@hotelwsUrlFiscalJs"
+     data-url-signup="@hotelwsUrlSignUp"
+     data-url-lists="@hotelwsUrlLists"
+     data-url-copy="@hotelwsUrlCopy">
+
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="hotelws-i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="hotelws-i-building" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M3 21h18"/><path d="M8 7h4M8 11h4M8 15h4"/></symbol>
+    <symbol id="hotelws-i-sliders" viewBox="0 0 24 24"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2.2"/><circle cx="9" cy="12" r="2.2"/><circle cx="17" cy="18" r="2.2"/></symbol>
+    <symbol id="hotelws-i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="hotelws-i-plug" viewBox="0 0 24 24"><path d="M9 2v6M15 2v6"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v5"/></symbol>
+    <symbol id="hotelws-i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></symbol>
+    <symbol id="hotelws-i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="hotelws-i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+    <symbol id="hotelws-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="hotelws-i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="hotelws-i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></symbol>
+    <symbol id="hotelws-i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="hotelws-i-percent" viewBox="0 0 24 24"><path d="M19 5 5 19"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></symbol>
+    <symbol id="hotelws-i-server" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/></symbol>
+    <symbol id="hotelws-i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
+    <symbol id="hotelws-i-save" viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></symbol>
+    <symbol id="hotelws-i-table" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></symbol>
+    <symbol id="hotelws-i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="hotelws-i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/></symbol>
+    <symbol id="hotelws-i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="hotelws-i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="hotelws-i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="hotelws-i-eyeoff" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.3 6.3A17 17 0 0 0 2 12s3.6 7 10 7a9.6 9.6 0 0 0 4.2-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="hotelws-i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol>
+    <symbol id="hotelws-i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12 20 3M16 7l3 3M13.5 9.5l2 2"/></symbol>
+    <symbol id="hotelws-i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  </svg>
+
+  <header class="hotelws-page">
+    <span class="hotelws-page-ic"><svg class="hotelws-ic" aria-hidden="true"><use href="#hotelws-i-building"/></svg></span>
+    <div>
+      <h1>Property Control</h1>
+      <p>Select a property once. Its details, settings, permissions, subscription and fiscal integration open on the right.</p>
+    </div>
+    @if (hotelwsSuper)
+    {
+      @* was: the separate Property SignUp page *@
+      <button type="button" class="hotelws-btn is-primary hotelws-page-act" data-act="new-open" id="hotelwsNewBtn"><svg class="hotelws-ic" aria-hidden="true"><use href="#hotelws-i-plus"/></svg>New property</button>
+    }
+  </header>
+
+  @if (!string.IsNullOrEmpty(Model.Activate.Message))
+  {
+    <p class="hotelws-alert is-page" role="alert">@Model.Activate.Message</p>
+  }
+
+  <div class="hotelws-layout">
+
+    @* ============ 1. PROPERTY LIST (was: Property / Request List grid + its row menu) ============ *@
+    <aside class="hotelws-card hotelws-rail @(hotelwsSuper ? null : "is-plain")" aria-label="Properties">
+      <div class="hotelws-rail-top">
+        <div class="hotelws-rail-title"><span>Properties</span><span class="hotelws-count" id="hotelwsRailCount">0</span></div>
+        <label class="hotelws-search">
+          <svg class="hotelws-ic" aria-hidden="true"><use href="#hotelws-i-search"/></svg>
+          <input class="hotelws-input" type="search" id="hotelwsRailSearch" placeholder="Name/Email/Address" aria-label="Search properties" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" maxlength="100">
+        </label>
+        @if (hotelwsSuper)
+        {
+          <div class="hotelws-buckets" role="group" aria-label="Subscription stage">
+            <button type="button" class="hotelws-bucket" data-bucket="requests">Requests <b>0</b></button>
+            <button type="button" class="hotelws-bucket" data-bucket="trial">Trial <b>0</b></button>
+            <button type="button" class="hotelws-bucket" data-bucket="approved">Approved <b>0</b></button>
+            <button type="button" class="hotelws-bucket" data-bucket="expired">Expired <b>0</b></button>
+          </div>
+        }
+      </div>
+      <div class="hotelws-rail-list" id="hotelwsRailList"></div>
+      @if (hotelwsSuper)
+      {
+        <div class="hotelws-legend" aria-hidden="true">
+          <span><i class="hotelws-dot is-ta"></i>Trial &amp; Active</span>
+          <span><i class="hotelws-dot is-ti"></i>Trial &amp; Inactive</span>
+          <span><i class="hotelws-dot is-sa"></i>Subscribed &amp; Active</span>
+          <span><i class="hotelws-dot is-si"></i>Subscribed &amp; Inactive</span>
+        </div>
+      }
+    </aside>
+
+    @* ============ 2. WORKSPACE ============ *@
+    <section class="hotelws-main" id="hotelwsMain" aria-label="Selected property">
+
+      <div class="hotelws-guard" id="hotelwsGuard" role="alert" hidden>
+        <svg class="hotelws-ic" aria-hidden="true"><use href="#hotelws-i-alert"/></svg>
+        <span id="hotelwsGuardText"></span>
+        <span class="hotelws-spacer"></span>
+        <button type="button" class="hotelws-btn is-small" data-act="guard-stay" id="hotelwsGuardStay">Stay</button>
+        <button type="button" class="hotelws-btn is-small is-danger" data-act="guard-go" id="hotelwsGuardGo">Discard and switch</button>
+      </div>
+
+      @* 2a. the selected property *@
+      <div id="hotelwsHotelView" hidden="@(Model.Settings.HasProperty ? null : "hidden")">
+        <div class="hotelws-cq">
+          <div class="hotelws-card hotelws-hcard">
+            <div class="hotelws-hhead">
+              <span class="hotelws-avatar" id="hotelwsAvatar" aria-hidden="true"></span>
+              <div class="hotelws-htitle">
+                <h2 class="hotelws-hname"><span id="hotelwsName">@Model.Settings.Name</span><span class="hotelws-pill" id="hotelwsStatus"></span></h2>
+                <p class="hotelws-hnote" id="hotelwsSetupNote" hidden></p>
+              </div>
+              <div class="hotelws-hside">
+                @* only while a new property is being set up *@
+                <div class="hotelws-setup" id="hotelwsSetup" hidden></div>
+                <dl class="hotelws-hfacts">
+                  <div><dt>Expiry</dt><dd id="hotelwsExp"></dd></div>
+                  <div><dt>Hotel ID</dt><dd id="hotelwsId">@hotelwsHotelId</dd></div>
+                </dl>
+              </div>
+            </div>
+            <div class="hotelws-tabs" role="tablist" aria-label="Sections for the selected property">
+            <button type="button" role="tab" class="hotelws-tab @(active == "details" ? "is-active" : null)" id="hotelwsTab-details" data-tab="details" aria-controls="hotelwsPanel-details"
+                    aria-selected="@(active == "details" ? "true" : "false")" tabindex="@(active == "details" ? "0" : "-1")"><svg class="hotelws-ic hotelws-tab-ic" aria-hidden="true"><use href="#hotelws-i-info"/></svg><span>View Details</span></button>
+            <button type="button" role="tab" class="hotelws-tab @(active == "settings" ? "is-active" : null)" id="hotelwsTab-settings" data-tab="settings" aria-controls="hotelwsPanel-settings"
+                    aria-selected="@(active == "settings" ? "true" : "false")" tabindex="@(active == "settings" ? "0" : "-1")"><svg class="hotelws-ic hotelws-tab-ic" aria-hidden="true"><use href="#hotelws-i-sliders"/></svg><span class="hotelws-tabstep" aria-hidden="true" hidden></span><span>Property Settings</span><span class="hotelws-sr hotelws-tabstep-sr"></span></button>
+            <button type="button" role="tab" class="hotelws-tab @(active == "permissions" ? "is-active" : null)" id="hotelwsTab-permissions" data-tab="permissions" aria-controls="hotelwsPanel-permissions"
+                    aria-selected="@(active == "permissions" ? "true" : "false")" tabindex="@(active == "permissions" ? "0" : "-1")"><svg class="hotelws-ic hotelws-tab-ic" aria-hidden="true"><use href="#hotelws-i-lock"/></svg><span class="hotelws-tabstep" aria-hidden="true" hidden></span><span>Hotel Permissions</span><span class="hotelws-sr hotelws-tabstep-sr"></span></button>
+            <button type="button" role="tab" class="hotelws-tab @(active == "subscription" ? "is-active" : null)" id="hotelwsTab-subscription" data-tab="subscription" aria-controls="hotelwsPanel-subscription"
+                    aria-selected="@(active == "subscription" ? "true" : "false")" tabindex="@(active == "subscription" ? "0" : "-1")"><svg class="hotelws-ic hotelws-tab-ic" aria-hidden="true"><use href="#hotelws-i-calendar"/></svg><span class="hotelws-tabstep" aria-hidden="true" hidden></span><span>Subscription</span><span class="hotelws-sr hotelws-tabstep-sr"></span></button>
+            <button type="button" role="tab" class="hotelws-tab @(active == "fiscal" ? "is-active" : null)" id="hotelwsTab-fiscal" data-tab="fiscal" aria-controls="hotelwsPanel-fiscal"
+                    aria-selected="@(active == "fiscal" ? "true" : "false")" tabindex="@(active == "fiscal" ? "0" : "-1")"><svg class="hotelws-ic hotelws-tab-ic" aria-hidden="true"><use href="#hotelws-i-plug"/></svg><span class="hotelws-tabstep" aria-hidden="true" hidden></span><span>Fiscal Integration</span><span class="hotelws-sr hotelws-tabstep-sr"></span></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="hotelws-panel hotelws-cq" role="tabpanel" id="hotelwsPanel-details" aria-labelledby="hotelwsTab-details" hidden="@(active == "details" ? null : "hidden")"></div>
+
+        @* The existing Property Settings form. NOT inside a .hotelws-cq: its toasts are
+           position:fixed and must stay fixed to the window (see hotel-workspace.css). *@
+        <div class="hotelws-panel" role="tabpanel" id="hotelwsPanel-settings" aria-labelledby="hotelwsTab-settings" hidden="@(active == "settings" ? null : "hidden")">
+<div class="propsettings-root" id="propSettingsRoot"
+     data-url="@Url.Action("Index", "PropertySettings")"
+     data-hotel="@Model.Settings.HotelId">
+
+    <header class="propsettings-head">
+        <div class="propsettings-head-main">
+            <span class="propsettings-head-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18" /><path d="M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16" /><path d="M16 9h3a2 2 0 0 1 2 2v10" /><path d="M9 7h3M9 11h3M9 15h3" /></svg>
+            </span>
+            <div>
+                <h1 class="propsettings-title">Property Settings</h1>
+                <p class="propsettings-subtitle">Manage property profile, branding, FBR, tax, location, subscription and operational settings.</p>
+            </div>
+        </div>
+        <div class="propsettings-head-actions">
+            @* Hotel Workspace: tax and property options of another property, put into this form as unsaved changes. *@
+            <select class="hotelws-select is-copy" id="hotelwsSetCopy" hidden
+                    aria-label="Copy tax and property options from another property"
+                    title="Copies tax and property options only. Property information stays as it is."></select>
+            <div class="propsettings-filterwrap" id="propSettingsFilterWrap">
+                <svg class="propsettings-filter-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                <input type="search" class="propsettings-filter" id="propSettingsSearch" placeholder="Search settings" autocomplete="off" aria-label="Search settings" />
+                <button type="button" class="propsettings-filter-clear" id="propSettingsSearchClear" aria-label="Clear search">&times;</button>
+                <span class="propsettings-filter-count" id="propSettingsSearchCount" hidden></span>
+            </div>
+            <button type="button" class="propsettings-btn-ghost" id="propSettingsReloadTop">Reload</button>
+            <button type="button" class="propsettings-btn" id="propSettingsSaveTop" @(propSettingsShowForm ? "" : "disabled")>Save changes</button>
+        </div>
+    </header>
+
+    <div class="propsettings-bar">
+        <img class="propsettings-bar-logo" id="propSettingsBarLogo" src="@(propSettingsChosen ? logoSrc : fallbackSrc)" data-fallback="@fallbackSrc" alt="" aria-hidden="true" />
+        <label class="propsettings-bar-label" for="propSettingsHotels">Property</label>
+        <select class="propsettings-select" id="propSettingsHotels">
+            <option value="" selected="@(!propSettingsChosen)">-- Select property --</option>
+            @foreach (var hotel in Model.Settings.Hotels)
+            {
+                <option value="@hotel.Value" selected="@(propSettingsChosen && hotel.Value == Model.Settings.HotelId)">@hotel.Text</option>
+            }
+        </select>
+        @if (propSettingsChosen)
+        {
+            <div class="propsettings-bar-right">
+                <span class="propsettings-bar-meta">Hotel ID <b>@Model.Settings.HotelId</b></span>
+                <span class="propsettings-badge @statusClass" id="propSettingsStatusBadge"><i></i>@statusText</span>
+            </div>
+        }
+    </div>
+
+    <div class="propsettings-alert" id="propSettingsErr" role="alert" @(string.IsNullOrEmpty(Model.Settings.ErrorMessage) ? "hidden" : "")>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 8v5M12 16.5v.01" /></svg>
+        <span id="propSettingsErrText">@(string.IsNullOrEmpty(Model.Settings.ErrorMessage) ? "Correct the highlighted fields, then save again." : Model.Settings.ErrorMessage)</span>
+        <button type="button" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <div class="propsettings-noresult" id="propSettingsNoResult">
+        <b>No records found</b>
+        <span id="propSettingsNoResultText">Nothing matches your search.</span>
+    </div>
+
+@if (propSettingsShowForm)
+{
+    <form id="propSettingsForm" method="post" enctype="multipart/form-data"
+          action="@Url.Action("Save", "PropertySettings")" novalidate>
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="HotelId" value="@Model.Settings.HotelId" />
+        <input type="hidden" name="LogoPath" value="@Model.Settings.LogoPath" />
+        <input type="hidden" name="ImagePath" value="@Model.Settings.ImagePath" />
+
+        <div class="propsettings-grid">
+
+            @* ===================== LEFT ===================== *@
+            <div class="propsettings-col">
+
+                <section class="propsettings-card" data-card>
+                    <div class="propsettings-card-head">
+                        <div class="propsettings-card-ident">
+                            <span class="propsettings-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18" /><path d="M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16" /><path d="M16 9h3a2 2 0 0 1 2 2v10" /><path d="M9 7h3M9 11h3M9 15h3" /></svg></span>
+                            <h2 class="propsettings-card-title">Property information</h2>
+                        </div>
+                        <button type="button" class="propsettings-card-caret" aria-expanded="true" aria-controls="propSettingsSecInfo" aria-label="Collapse section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
+                        <p class="propsettings-card-note">Name, login, contact details and registered address. These appear on invoices and guest-facing documents.</p>
+                    </div>
+                    <div class="propsettings-card-body" id="propSettingsSecInfo">
+
+                        <div class="propsettings-group" data-sect>
+                            <div class="propsettings-group-label">Basic details</div>
+                            <div class="propsettings-fields">
+                                <div class="propsettings-field propsettings-full" data-field>
+                                    <label class="propsettings-label" for="propSettingsName">Property name <span class="propsettings-req">*</span></label>
+                                    <input type="text" class="propsettings-input" id="propSettingsName" name="Name" value="@Model.Settings.Name" maxlength="150" />
+                                    <span class="propsettings-err">Enter the property name.</span>
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsUsername">Username</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsUsername" name="Username" value="@Model.Settings.Username" maxlength="100" autocomplete="off" />
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsPassword">Password</label>
+                                    <div class="propsettings-pwd">
+                                        <input type="password" class="propsettings-input" id="propSettingsPassword" name="Password" placeholder="Leave blank to keep current" maxlength="100" autocomplete="new-password" />
+                                        <button type="button" class="propsettings-pwd-toggle" id="propSettingsPwdToggle" aria-pressed="false">Show</button>
+                                    </div>
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsEmail">Email</label>
+                                    <input type="email" class="propsettings-input" id="propSettingsEmail" name="Email" value="@Model.Settings.Email" maxlength="150" />
+                                    <span class="propsettings-err">Enter a valid email address.</span>
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsPhone">Phone number</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsPhone" name="Phone" value="@Model.Settings.Phone" maxlength="50" />
+                                </div>
+                                <div class="propsettings-field propsettings-full" data-field>
+                                    <label class="propsettings-label" for="propSettingsWebsite">Website</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsWebsite" name="Website" value="@Model.Settings.Website" maxlength="250" />
+                                    <span class="propsettings-err">Start the address with http:// or https://</span>
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsNTN">NTN/VAT</label>
+                                    <input type="text" class="propsettings-input propsettings-num" id="propSettingsNTN" name="Ntn" value="@Model.Settings.Ntn" maxlength="50" />
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsSTRN">STRN</label>
+                                    <input type="text" class="propsettings-input propsettings-num" id="propSettingsSTRN" name="Strn" value="@Model.Settings.Strn" maxlength="50" />
+                                </div>
+                                <div class="propsettings-field propsettings-full" data-field>
+                                    <label class="propsettings-label" for="propSettingsAddress">Address</label>
+                                    <textarea class="propsettings-textarea" id="propSettingsAddress" name="Address" maxlength="500">@Model.Settings.Address</textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="propsettings-group" data-sect>
+                            <div class="propsettings-group-label">Location</div>
+                            <div class="propsettings-fields propsettings-fields-3">
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsCountry">Country</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsCountry" name="Country" value="@Model.Settings.Country" maxlength="100" />
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsCountryCode">Country code</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsCountryCode" name="CountryShortCode" value="@Model.Settings.CountryShortCode" maxlength="10" />
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsState">State</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsState" name="State" value="@Model.Settings.State" maxlength="100" />
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsCity">City</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsCity" name="City" value="@Model.Settings.City" maxlength="100" />
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsPostcode">Postcode</label>
+                                    <input type="text" class="propsettings-input propsettings-num" id="propSettingsPostcode" name="Postcode" value="@Model.Settings.Postcode" maxlength="20" />
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsTimeZone">Time zone</label>
+                                    <select class="propsettings-select" id="propSettingsTimeZone" name="TimeZoneId">
+                                        @foreach (var zone in Model.Settings.TimeZones)
+                                        {
+                                            <option value="@zone.Value" selected="@(zone.Value == Model.Settings.TimeZoneId)">@zone.Text</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="propsettings-field" data-field hidden>
+                                    <label class="propsettings-label" for="propSettingsCouncilType">Council type</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsCouncilType" name="CouncilType" value="@Model.Settings.CouncilType" maxlength="100" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="propsettings-group" data-sect hidden>
+                            <div class="propsettings-group-label">Officer information</div>
+                            <div class="propsettings-fields">
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsOfficerName">Officer name</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsOfficerName" name="OfficerName" value="@Model.Settings.OfficerName" maxlength="150" />
+                                </div>
+                                <div class="propsettings-field" data-field>
+                                    <label class="propsettings-label" for="propSettingsPosition">Position</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsPosition" name="Position" value="@Model.Settings.Position" maxlength="100" />
+                                </div>
+                                <div class="propsettings-field propsettings-full" data-field>
+                                    <label class="propsettings-label" for="propSettingsContactEmail">Contact email</label>
+                                    <input type="text" class="propsettings-input" id="propSettingsContactEmail" name="ContactEmail" value="@Model.Settings.ContactEmail" maxlength="150" />
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </section>
+
+                <section class="propsettings-card" data-card>
+                    <div class="propsettings-card-head">
+                        <div class="propsettings-card-ident">
+                            <span class="propsettings-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19" /><path d="M6.5 15h3" /></svg></span>
+                            <h2 class="propsettings-card-title">Subscription and currency</h2>
+                        </div>
+                        <button type="button" class="propsettings-card-caret" aria-expanded="true" aria-controls="propSettingsSecSub" aria-label="Collapse section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
+                        <p class="propsettings-card-note">Billing period, plan and the currency used across rates, invoices and reports.</p>
+                    </div>
+                    <div class="propsettings-card-body" id="propSettingsSecSub">
+                        <div class="propsettings-fields propsettings-fields-3">
+
+                            <div class="propsettings-field propsettings-full" data-field data-keywords="registration date expiry date subscription period">
+                                <label class="propsettings-label" for="propSettingsDrBtn">Registration and expiry</label>
+                                <div class="propsettings-dr" id="propSettingsDr" data-from="@Model.Settings.RegistrationDateIso" data-to="@Model.Settings.ExpiryDateIso">
+                                    <svg class="propsettings-dr-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="17" rx="2.5" /><path d="M8 2.5v4M16 2.5v4M3 10h18" /></svg>
+                                    <button type="button" class="propsettings-dr-input" id="propSettingsDrBtn" aria-expanded="false" aria-haspopup="dialog">
+                                        <span id="propSettingsDrFrom">@Model.Settings.RegistrationDateText</span><span class="propsettings-dr-arrow">to</span><span id="propSettingsDrTo">@Model.Settings.ExpiryDateText</span>
+                                    </button>
+                                    <svg class="propsettings-dr-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+
+                                    <div class="propsettings-dr-pop" id="propSettingsDrPop" role="dialog" aria-label="Registration and expiry dates" hidden>
+                                        <div class="propsettings-dr-cals">
+                                            <div class="propsettings-cal" data-cal="from">
+                                                <div class="propsettings-cal-head">
+                                                    <div>
+                                                        <div class="propsettings-cal-tag">Registration</div>
+                                                        <div class="propsettings-cal-month" data-month></div>
+                                                    </div>
+                                                    <div class="propsettings-cal-nav">
+                                                        <button type="button" data-nav="-1" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg></button>
+                                                        <button type="button" data-nav="1" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6" /></svg></button>
+                                                    </div>
+                                                </div>
+                                                <table><thead><tr><th>Mo</th><th>Tu</th><th>We</th><th>Th</th><th>Fr</th><th>Sa</th><th>Su</th></tr></thead><tbody data-days></tbody></table>
+                                            </div>
+                                            <div class="propsettings-cal" data-cal="to">
+                                                <div class="propsettings-cal-head">
+                                                    <div>
+                                                        <div class="propsettings-cal-tag">Expiry</div>
+                                                        <div class="propsettings-cal-month" data-month></div>
+                                                    </div>
+                                                    <div class="propsettings-cal-nav">
+                                                        <button type="button" data-nav="-1" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg></button>
+                                                        <button type="button" data-nav="1" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6" /></svg></button>
+                                                    </div>
+                                                </div>
+                                                <table><thead><tr><th>Mo</th><th>Tu</th><th>We</th><th>Th</th><th>Fr</th><th>Sa</th><th>Su</th></tr></thead><tbody data-days></tbody></table>
+                                            </div>
+                                        </div>
+                                        <div class="propsettings-dr-foot">
+                                            <span class="propsettings-hint">Set by billing, so it cannot be edited here.</span>
+                                            <button type="button" class="propsettings-btn-ghost propsettings-btn-sm" id="propSettingsDrClose">Close</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="propsettings-field" data-field hidden>
+                                <label class="propsettings-label" for="propSettingsSubType">Subscription type</label>
+                                <input type="text" class="propsettings-input" id="propSettingsSubType" value="@Model.Settings.SubscriptionType" maxlength="50" readonly />
+                            </div>
+
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsPlans">Plan</label>
+                                <select class="propsettings-select" id="propSettingsPlans" name="PlanId">
+                                    @foreach (var plan in Model.Settings.Plans)
+                                    {
+                                        <option value="@plan.Value" selected="@(plan.Value == Model.Settings.PlanId)">@plan.Text</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsMonthlyCharges">Monthly charges</label>
+                                <div class="propsettings-unit">
+                                    <input type="text" class="propsettings-input propsettings-num" id="propSettingsMonthlyCharges" name="MonthlyCharges" value="@Model.Settings.MonthlyCharges" inputmode="decimal" maxlength="12" />
+                                    <span>@(string.IsNullOrWhiteSpace(Model.Settings.CurrencySign) ? "" : Model.Settings.CurrencySign)</span>
+                                </div>
+                                <span class="propsettings-err">Enter a valid amount.</span>
+                            </div>
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsStripeFee">Stripe fee</label>
+                                <div class="propsettings-unit">
+                                    <input type="text" class="propsettings-input propsettings-num" id="propSettingsStripeFee" name="StripeFee" value="@Model.Settings.StripeFee" inputmode="decimal" maxlength="6" />
+                                    <span>%</span>
+                                </div>
+                                <span class="propsettings-err">Enter a value between 0 and 100.</span>
+                            </div>
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsCurrency">Currency</label>
+                                <input type="text" class="propsettings-input" id="propSettingsCurrency" name="Currency" value="@Model.Settings.Currency" maxlength="10" />
+                            </div>
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsCurrencySign">Currency sign</label>
+                                <input type="text" class="propsettings-input" id="propSettingsCurrencySign" name="CurrencySign" value="@Model.Settings.CurrencySign" maxlength="5" />
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+
+            @* ===================== RIGHT ===================== *@
+            <div class="propsettings-col">
+
+                <section class="propsettings-card" data-card>
+                    <div class="propsettings-card-head">
+                        <div class="propsettings-card-ident">
+                            <span class="propsettings-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5 5 19" /><circle cx="7.5" cy="7.5" r="2.5" /><circle cx="16.5" cy="16.5" r="2.5" /></svg></span>
+                            <h2 class="propsettings-card-title">Tax</h2>
+                        </div>
+                        <button type="button" class="propsettings-card-caret" aria-expanded="true" aria-controls="propSettingsSecTax" aria-label="Collapse section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
+                        <p class="propsettings-card-note">Only one of GST, VAT or bed tax can run at a time. Online/Card tax is charged separately.</p>
+                    </div>
+                    <div class="propsettings-card-body" id="propSettingsSecTax">
+                        <div class="propsettings-tax" id="propSettingsTax">
+                            <div class="propsettings-taxrow" data-field data-keywords="gst tax rate">
+                                <label class="propsettings-tax-name" for="propSettingsCbGst">GST</label>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsCbGst" name="GstOn" value="true" data-tax="gst" checked="@Model.Settings.Tax.GstOn" /><i></i></span>
+                                <div class="propsettings-unit"><input type="text" class="propsettings-input propsettings-num" id="propSettingsTxtGst" name="Gst" data-taxbox="gst" value="@Model.Settings.Tax.Gst" inputmode="decimal" maxlength="6" readonly="@(!Model.Settings.Tax.GstOn)" aria-label="GST rate" /><span>%</span></div>
+                                <span class="propsettings-err">Enter a rate between 0 and 100.</span>
+                            </div>
+                            <div class="propsettings-taxrow" data-field data-keywords="bed tax rate">
+                                <label class="propsettings-tax-name" for="propSettingsCbBedtax">Bed tax</label>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsCbBedtax" name="BedTaxOn" value="true" data-tax="bedtax" checked="@Model.Settings.Tax.BedTaxOn" /><i></i></span>
+                                <div class="propsettings-unit"><input type="text" class="propsettings-input propsettings-num" id="propSettingsTxtBedtax" name="BedTax" data-taxbox="bedtax" value="@Model.Settings.Tax.BedTax" inputmode="decimal" maxlength="6" readonly="@(!Model.Settings.Tax.BedTaxOn)" aria-label="Bed tax rate" /><span>%</span></div>
+                                <span class="propsettings-err">Enter a rate between 0 and 100.</span>
+                            </div>
+                            <div class="propsettings-taxrow" data-field data-keywords="vat tax rate">
+                                <label class="propsettings-tax-name" for="propSettingsCbVat">VAT</label>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsCbVat" name="VatOn" value="true" data-tax="vat" checked="@Model.Settings.Tax.VatOn" /><i></i></span>
+                                <div class="propsettings-unit"><input type="text" class="propsettings-input propsettings-num" id="propSettingsTxtVat" name="Vat" data-taxbox="vat" value="@Model.Settings.Tax.Vat" inputmode="decimal" maxlength="6" readonly="@(!Model.Settings.Tax.VatOn)" aria-label="VAT rate" /><span>%</span></div>
+                                <span class="propsettings-err">Enter a rate between 0 and 100.</span>
+                            </div>
+                            <div class="propsettings-taxrow" data-field data-keywords="online card tax rate bank transfer">
+                                <label class="propsettings-tax-name" for="propSettingsCbBankTax">Online/Card tax</label>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsCbBankTax" name="BankTransferTaxOn" value="true" data-tax="banktransfertax" checked="@Model.Settings.Tax.BankTransferTaxOn" /><i></i></span>
+                                <div class="propsettings-unit"><input type="text" class="propsettings-input propsettings-num" id="propSettingsTxtBankTax" name="BankTransferTax" data-taxbox="banktransfertax" value="@Model.Settings.Tax.BankTransferTax" inputmode="decimal" maxlength="6" readonly="@(!Model.Settings.Tax.BankTransferTaxOn)" aria-label="Online/Card tax rate" /><span>%</span></div>
+                                <span class="propsettings-err">Enter a rate between 0 and 100.</span>
+                            </div>
+                        </div>
+
+                        <div class="propsettings-opts" style="margin-top:4px;">
+                            <label class="propsettings-opt" data-field data-keywords="include tax in rate">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">Tax included in the rate</span>
+                                    <span class="propsettings-opt-desc">Treat tax as already inside the room rate instead of adding it on top.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsIncludeVat" name="IncludeInRate" value="true" checked="@Model.Settings.Tax.IncludeInRate" /><i></i></span>
+                            </label>
+                            <label class="propsettings-opt" data-field data-keywords="show vat tax on invoice">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">Show tax on the invoice</span>
+                                    <span class="propsettings-opt-desc">Print net, tax and total separately. Off prints the gross total only.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsShowVatOnInvoice" name="ShowVatOnInvoice" value="true" checked="@Model.Settings.ShowVatOnInvoice" /><i></i></span>
+                            </label>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="propsettings-card propsettings-hide" data-card>
+                    <div class="propsettings-card-head">
+                        <div class="propsettings-card-ident">
+                            <span class="propsettings-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2.5H7a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5z" /><path d="M14 2.5v5h5" /><path d="m9 14.5 2 2 4-4.5" /></svg></span>
+                            <h2 class="propsettings-card-title">FBR integration</h2>
+                        </div>
+                        <button type="button" class="propsettings-card-caret" aria-expanded="true" aria-controls="propSettingsSecFbr" aria-label="Collapse section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
+                        <p class="propsettings-card-note">Rates come from the tax settings: GST or VAT for normal sales, bank transfer tax for transfers.</p>
+                    </div>
+                    <div class="propsettings-card-body" id="propSettingsSecFbr">
+                        <div class="propsettings-opts">
+                            <label class="propsettings-opt" data-field data-keywords="enable fbr posting">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">Post invoices to FBR</span>
+                                    <span class="propsettings-opt-desc">Send each invoice to the FBR endpoint as it is settled.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsFbrEnabled" name="FbrEnabled" value="true" checked="@Model.Settings.FbrEnabled" /><i></i></span>
+                            </label>
+                        </div>
+                        <div class="propsettings-fields" style="margin-top:12px;">
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsFbrPosId">POS ID <span class="propsettings-req">*</span></label>
+                                <input type="text" class="propsettings-input propsettings-num" id="propSettingsFbrPosId" name="FbrPosId" value="@Model.Settings.FbrPosId" inputmode="numeric" maxlength="20" />
+                                <span class="propsettings-err">Enter the POS ID issued by FBR.</span>
+                            </div>
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsFbrApiUrl">API URL <span class="propsettings-req">*</span></label>
+                                <input type="text" class="propsettings-input" id="propSettingsFbrApiUrl" name="FbrApiUrl" value="@Model.Settings.FbrApiUrl" maxlength="300" />
+                                <span class="propsettings-err">Enter the FBR endpoint, starting with https://</span>
+                            </div>
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsFbrItemCode">Default item code</label>
+                                <input type="text" class="propsettings-input" id="propSettingsFbrItemCode" name="FbrDefaultItemCode" value="@Model.Settings.FbrDefaultItemCode" maxlength="50" />
+                            </div>
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsFbrPctCode">Default PCT code</label>
+                                <input type="text" class="propsettings-input propsettings-num" id="propSettingsFbrPctCode" name="FbrDefaultPctCode" value="@Model.Settings.FbrDefaultPctCode" maxlength="50" />
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="propsettings-card" data-card>
+                    <div class="propsettings-card-head">
+                        <div class="propsettings-card-ident">
+                            <span class="propsettings-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4" /><circle cx="16" cy="6" r="2" /><circle cx="8" cy="12" r="2" /><circle cx="14" cy="18" r="2" /></svg></span>
+                            <h2 class="propsettings-card-title">Property options</h2>
+                        </div>
+                        <button type="button" class="propsettings-card-caret" aria-expanded="true" aria-controls="propSettingsSecOpts" aria-label="Collapse section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
+                        <p class="propsettings-card-note">Turn PMS modules and behaviour on or off for this property.</p>
+                    </div>
+                    <div class="propsettings-card-body" id="propSettingsSecOpts">
+                        <div class="propsettings-group" data-sect hidden>
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsCheckInPolicy">Check-in policy</label>
+                                <textarea class="propsettings-textarea" id="propSettingsCheckInPolicy" name="CheckInPolicy" maxlength="2000">@Model.Settings.CheckInPolicy</textarea>
+                            </div>
+                        </div>
+
+                        <div class="propsettings-opts" data-sect>
+                            <label class="propsettings-opt" data-field data-keywords="property active status">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">Property active</span>
+                                    <span class="propsettings-opt-desc">Staff can sign in and take bookings for this property.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsActive" name="ActiveStatus" value="true" checked="@Model.Settings.ActiveStatus" /><i></i></span>
+                            </label>
+                            <label class="propsettings-opt propsettings-hide" data-field data-keywords="is live channex">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">Live Channex</span>
+                                    <span class="propsettings-opt-desc">Use the live channel manager instead of staging.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsChannexStaging" name="ChannexStaging" value="true" checked="@Model.Settings.ChannexStaging" /><i></i></span>
+                            </label>
+                            <label class="propsettings-opt propsettings-hide" data-field data-keywords="channex customer chat">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">Channex guest chat</span>
+                                    <span class="propsettings-opt-desc">Show the guest chat option on the front desk calendar for Channex bookings.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsChannexChat" name="ChannexChat" value="true" checked="@Model.Settings.ChannexChat" /><i></i></span>
+                            </label>
+                            <label class="propsettings-opt propsettings-hide" data-field data-keywords="tv enabled">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">In-room TV module</span>
+                                    <span class="propsettings-opt-desc">Enable TV charges and controls on the room screen.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsIsTv" name="IsTv" value="true" checked="@Model.Settings.IsTv" /><i></i></span>
+                            </label>
+                            <label class="propsettings-opt" data-field data-keywords="month wise calendar">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">Month view calendar</span>
+                                    <span class="propsettings-opt-desc">Open the front desk calendar on the month view.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsMonthWise" name="MonthWise" value="true" checked="@Model.Settings.MonthWise" /><i></i></span>
+                            </label>
+                            <label class="propsettings-opt" data-field data-keywords="restaurant enabled">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">Restaurant module</span>
+                                    <span class="propsettings-opt-desc">Post restaurant orders to room folios.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsIsRestaurant" name="IsRestaurant" value="true" checked="@Model.Settings.IsRestaurant" /><i></i></span>
+                            </label>
+                            <label class="propsettings-opt" data-field data-keywords="closing enabled night audit">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">Day closing</span>
+                                    <span class="propsettings-opt-desc">Require a night audit before the next business day opens.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsClosingEnabled" name="IsClosing" value="true" checked="@Model.Settings.IsClosing" /><i></i></span>
+                            </label>
+                            <label class="propsettings-opt" data-field data-keywords="round total amount">
+                                <span class="propsettings-opt-text">
+                                    <span class="propsettings-opt-name">Round invoice totals</span>
+                                    <span class="propsettings-opt-desc">Round the final total to the nearest whole unit.</span>
+                                </span>
+                                <span class="propsettings-sw"><input type="checkbox" id="propSettingsRoundTotal" name="IsRoundTotal" value="true" checked="@Model.Settings.IsRoundTotal" /><i></i></span>
+                            </label>
+                        </div>
+
+                        <div class="propsettings-statusrow" data-sect>
+                            <span data-field data-keywords="current status">Current status</span>
+                            <span class="propsettings-badge @statusClass" id="propSettingsStatusText"><i></i>@statusText</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="propsettings-card" data-card>
+                    <div class="propsettings-card-head">
+                        <div class="propsettings-card-ident">
+                            <span class="propsettings-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5" /><circle cx="8.5" cy="8.5" r="1.8" /><path d="m21 15-4.5-4.5L7 20" /></svg></span>
+                            <h2 class="propsettings-card-title">Branding</h2>
+                        </div>
+                        <button type="button" class="propsettings-card-caret" aria-expanded="true" aria-controls="propSettingsSecBrand" aria-label="Collapse section"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
+                        <p class="propsettings-card-note">The logo prints on invoices, confirmations and the booking engine.</p>
+                    </div>
+                    <div class="propsettings-card-body" id="propSettingsSecBrand">
+                        <div class="propsettings-media" data-sect>
+                            <div data-field>
+                                <button type="button" class="propsettings-logo-btn" id="propSettingsLogoBtn" title="Change logo">
+                                    <img class="propsettings-logo" id="propSettingsLogo" src="@logoSrc" data-fallback="@fallbackSrc" alt="Property logo" />
+                                    <span class="propsettings-logo-ov">Change</span>
+                                </button>
+                            </div>
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label" for="propSettingsLogoFile">Logo file</label>
+                                <div class="propsettings-file">
+                                    <input type="file" id="propSettingsLogoFile" name="logoFile" accept=".jpg,.jpeg,.png,.webp" />
+                                    <label class="propsettings-btn-ghost propsettings-btn-sm" for="propSettingsLogoFile">Choose file</label>
+                                    <span class="propsettings-file-name" data-filename>No file chosen</span>
+                                </div>
+                                <span class="propsettings-hint">JPG, PNG or WEBP up to 2 MB. A square, transparent PNG works best. The new logo appears above before you save.</span>
+                                <span class="propsettings-err">Choose a JPG, PNG or WEBP under 2 MB.</span>
+                            </div>
+                        </div>
+
+                        <div class="propsettings-group" data-sect hidden>
+                            <div class="propsettings-field" data-field>
+                                <label class="propsettings-label">Property image</label>
+                                <img class="propsettings-imgwide" id="propSettingsImage" src="@imageSrc" data-fallback="@fallbackSrc" alt="Property image" />
+                            </div>
+                            <div class="propsettings-field" data-field style="margin-top:10px;">
+                                <label class="propsettings-label" for="propSettingsImageFile">Property image file</label>
+                                <div class="propsettings-file">
+                                    <input type="file" id="propSettingsImageFile" name="imageFile" accept=".jpg,.jpeg,.png,.webp" />
+                                    <label class="propsettings-btn-ghost propsettings-btn-sm" for="propSettingsImageFile">Choose file</label>
+                                    <span class="propsettings-file-name" data-filename>No file chosen</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+
+        <div class="propsettings-savebar">
+            <span class="propsettings-dirty" id="propSettingsDirty" hidden><i></i>Unsaved changes</span>
+            <span class="propsettings-hint">These settings affect reports, invoices, branding, FBR posting and the subscription.</span>
+            <div class="propsettings-savebar-actions">
+                <button type="button" class="propsettings-btn-ghost" id="propSettingsReloadBottom">Reload data</button>
+                <button type="button" class="propsettings-btn" id="propSettingsSaveBottom">Save changes</button>
+            </div>
+        </div>
+    </form>
+}
+else if (!propSettingsChosen)
+{
+    <div class="propsettings-card">
+        <div class="propsettings-card-body">
+            <div class="propsettings-noresult" style="display:block;">
+                <b>Select a property</b>
+                <span>Choose a property above to see and change its settings.</span>
+            </div>
+        </div>
+    </div>
+}
+else
+{
+    <div class="propsettings-card">
+        <div class="propsettings-card-body">
+            <div class="propsettings-noresult" style="display:block;">
+                <b>Property settings are not available</b>
+                <span>Pick another property above, or try again in a moment.</span>
+            </div>
+        </div>
+    </div>
+}
+
+</div>
+
+<div class="propsettings-toasts" id="propSettingsToasts" aria-live="polite"></div>
+        </div>
+
+        <div class="hotelws-panel hotelws-cq" role="tabpanel" id="hotelwsPanel-permissions" aria-labelledby="hotelwsTab-permissions" hidden="@(active == "permissions" ? null : "hidden")"></div>
+        <div class="hotelws-panel hotelws-cq" role="tabpanel" id="hotelwsPanel-subscription" aria-labelledby="hotelwsTab-subscription" hidden="@(active == "subscription" ? null : "hidden")"></div>
+        @* The existing Fiscal Integration screen is put here when the tab is first opened. *@
+        <div class="hotelws-panel is-fiscal" role="tabpanel" id="hotelwsPanel-fiscal" aria-labelledby="hotelwsTab-fiscal" hidden="@(active == "fiscal" ? null : "hidden")"></div>
+      </div>
+
+      @* 2b. register a new property (Property SignUp) *@
+      <div id="hotelwsNewView" class="hotelws-cq" hidden></div>
+
+      @* 2c. a trial request picked in the Requests list (was: Requests tab > Accept / Delete) *@
+      <div id="hotelwsReqView" class="hotelws-cq" hidden></div>
+
+      @* 2d. no property could be loaded *@
+      <div id="hotelwsNoneView" hidden="@(Model.Settings.HasProperty ? "hidden" : null)">
+        <div class="hotelws-card hotelws-none-view">
+          <p class="hotelws-empty" id="hotelwsNoneText">@(string.IsNullOrEmpty(Model.Settings.ErrorMessage) ? "Select a property from the list." : Model.Settings.ErrorMessage)</p>
+        </div>
+      </div>
+
+      <p class="hotelws-ver">Hotel Workspace <b>v@(Orapmshms.Models.PropertySettingsTabsViewModel.Version)</b>, build @(Orapmshms.Models.PropertySettingsTabsViewModel.BuildDate) (@hotelwsBuild)</p>
+    </section>
+  </div>
+
+  @* One dialog for every question the older screens asked in a popup. *@
+  <div class="hotelws-dialog" id="hotelwsDialog" role="dialog" aria-modal="true" aria-labelledby="hotelwsDialogTitle" hidden>
+    <div class="hotelws-dialog-box">
+      <div class="hotelws-dialog-head"><h2 class="hotelws-dialog-title" id="hotelwsDialogTitle"></h2></div>
+      <div class="hotelws-dialog-body">
+        <p class="hotelws-dialog-text" id="hotelwsDialogText"></p>
+        <p class="hotelws-dialog-sub" id="hotelwsDialogSub" hidden></p>
+        <div class="hotelws-field" id="hotelwsDialogPassWrap" hidden>
+          <label class="hotelws-label" for="hotelwsDialogPass">Enter your password to continue</label>
+          <div class="hotelws-pass">
+            <input class="hotelws-input" id="hotelwsDialogPass" type="password" maxlength="200" autocomplete="new-password" aria-describedby="hotelwsDialogErr">
+            <button type="button" class="hotelws-eye" id="hotelwsDialogEye" aria-label="Show password" aria-pressed="false"></button>
+          </div>
+        </div>
+        <p class="hotelws-err" id="hotelwsDialogErr" role="alert" hidden></p>
+      </div>
+      <div class="hotelws-dialog-btns" id="hotelwsDialogBtns"></div>
+    </div>
+  </div>
+
+  <div class="hotelws-busy" id="hotelwsBusy" role="status" aria-live="polite" hidden>
+    <div class="hotelws-busy-box"><span class="hotelws-busy-spin" aria-hidden="true"></span><span id="hotelwsBusyText">Working&hellip;</span></div>
+  </div>
+
+  <div class="hotelws-toast" id="hotelwsToast" role="status" aria-live="polite" hidden></div>
+
+  @* The anti-forgery token every POST carries in its RequestVerificationToken header.
+
+     Deliberately NOT wrapped in a <form>: Html.AntiForgeryToken writes the hidden input with or
+     without one, and if the shared layout already wraps its content area in a form a form here
+     would be a nested one.
+
+     The token is minted in the ACTION and only written out here. Html.AntiForgeryToken() mints
+     it during rendering, and minting writes a cookie - a response header - which throws if the
+     response has already started. *@
+  <div id="hotelwsToken" style="display:none" aria-hidden="true">
+    @{
+        var hotelwsToken = ViewData["PagesToHotelAntiforgeryToken"] as string;
+    }
+    @if (!string.IsNullOrEmpty(hotelwsToken))
+    {
+        <input name="__RequestVerificationToken" type="hidden" value="@hotelwsToken" />
+    }
+    else
+    {
+        @Html.AntiForgeryToken()
+    }
+  </div>
+
+  @* Html.Raw is safe ONLY because every value below came out of JsonSerializer, whose default
+     encoder escapes <, > and &. Never swap it for hand-built JSON. *@
+  <script type="application/json" id="hotelwsData">@Html.Raw(payload)</script>
+  <script type="application/json" id="hotelwsPagesData">@Html.Raw(hotelwsPagesJson)</script>
+  <script type="application/json" id="hotelwsPermHotels">@Html.Raw(hotelwsPermHotelsJson)</script>
+  <script type="application/json" id="hotelwsActionsData">@Html.Raw(hotelwsActionsJson)</script>
+  <script type="application/json" id="hotelwsKeysData">@Html.Raw(hotelwsKeysJson)</script>
+</div>
+
+@* The workspace's own stylesheet and script, plus the ones Property Settings and Fiscal
+   Integration always had. One section of each name per page; the shared layout renders them. *@
+@section Styles {
+    <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/PropertySettings.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/FiscalIntegrationSettings.css" asp-append-version="true" />
+    <link rel="stylesheet" href="@Url.Content("~/css/hotel-workspace.css")?v=@Orapmshms.Models.PropertySettingsTabsViewModel.Build" />
+}
+
+@section Scripts {
+    <script src="~/js/PropertySettings.js" asp-append-version="true"></script>
+    <script src="@Url.Content("~/js/hotel-workspace.js")?v=@Orapmshms.Models.PropertySettingsTabsViewModel.Build"></script>
+}

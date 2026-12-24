@@ -1,0 +1,548 @@
+/* ===================================================================================
+   CreateUser  -  wwwroot/css/create-user.css
+   Build 20261007a
+
+   Prefix: createuser-  on every class, every element id and every custom property.
+   Derived from the full page name, not initials: short initial prefixes have collided
+   with a sibling module in this project before.
+
+   No :root. The custom properties are declared on the page root AND on every element
+   that renders outside it - the toast stack, the confirm veil and dialog, and the user
+   sheet are all appended to body and would otherwise inherit nothing (the first build
+   of this page rendered the sheet completely unstyled for exactly that reason).
+
+   No font-family: the layout's font is inherited. No pms- names. No @import, no CDN,
+   no icon font - every icon is an inline SVG in the markup or the script.
+
+   Mobile breakpoints are "@media screen and (max-width: ...)". A bare max-width query
+   also fires when printing, because A4 is about 794 CSS px.
+   =================================================================================== */
+
+.createuser-root,
+.createuser-toasts,
+.createuser-veil,
+.createuser-modal,
+.createuser-sheetveil,
+.createuser-sheet{
+  --createuser-ink:#16233A;
+  --createuser-ink-2:#33425C;
+  --createuser-muted:#6B7A93;
+  --createuser-soft:#93A1B5;
+  --createuser-line:#E7ECF4;
+  --createuser-line-2:#F1F5FA;
+  --createuser-blue:#2F5078;
+  --createuser-blue-2:#24405F;
+  --createuser-blue-3:#3E6592;
+  --createuser-blue-soft:#EBF1F8;
+  --createuser-red:#D63B3B;
+  --createuser-red-soft:#FBEDED;
+  --createuser-green:#15803D;
+  --createuser-green-soft:#E7F4EC;
+  --createuser-amber:#B45309;
+  --createuser-amber-soft:#FDF2E3;
+  --createuser-edge:#DCE4EF;
+  --createuser-edge-2:#C7D3E3;
+}
+
+.createuser-root{ padding:14px 16px 28px; font-size:13px; color:var(--createuser-ink-2); line-height:1.45; }
+.createuser-root *{ box-sizing:border-box; }
+.createuser-root [hidden],
+.createuser-sheet [hidden],
+.createuser-modal [hidden],
+.createuser-sheet[hidden],
+.createuser-sheetveil[hidden],
+.createuser-toasts[hidden]{ display:none !important; }
+.createuser-sp{ flex:1 1 auto; }
+
+/* ---------------- head ---------------- */
+.createuser-head{ display:flex; align-items:center; gap:11px; margin:0 0 14px; }
+.createuser-head-icon{
+  width:36px; height:36px; flex:0 0 36px; border-radius:10px;
+  background:var(--createuser-blue); color:#fff;
+  display:flex; align-items:center; justify-content:center;
+  box-shadow:0 2px 6px rgba(47,80,120,.25);
+}
+.createuser-title{ font-size:19px; font-weight:700; color:var(--createuser-ink); margin:0; letter-spacing:-.25px; }
+.createuser-subtitle{ font-size:12.5px; color:var(--createuser-muted); margin:1px 0 0; }
+
+/* ---------------- notice strip ---------------- */
+.createuser-notice{
+  display:flex; align-items:flex-start; gap:9px;
+  padding:10px 13px; margin:0 0 12px; border-radius:10px; font-size:12px;
+  background:var(--createuser-amber-soft); color:#7A4208;
+  border:1px solid #F0DCB8;
+}
+.createuser-notice b{ color:#5F330A; }
+.createuser-notice svg{ flex:0 0 15px; margin-top:1px; }
+
+/* ---------------- cards ---------------- */
+.createuser-card{
+  background:#fff; border:1px solid var(--createuser-line); border-radius:12px;
+  box-shadow:0 1px 2px rgba(22,35,58,.05); margin:0 0 12px; overflow:hidden;
+}
+.createuser-cardhead{
+  display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+  min-height:44px; padding:9px 14px; border-bottom:1px solid var(--createuser-line);
+}
+.createuser-eyebrow{
+  font-size:10.5px; font-weight:700; letter-spacing:.9px; text-transform:uppercase;
+  color:var(--createuser-soft);
+}
+.createuser-cardhead h2{ font-size:13px; font-weight:700; color:var(--createuser-ink); margin:0; }
+
+/* ---------------- the form ----------------
+   A GRID, not a wrapping flex row. Flex items shrink below their content, which
+   is what squeezed the controls on the sibling modules; grid tracks do not.
+   Every cell has the same inner shape - label line, 5px gap, 36px control, error
+   line - so the controls share one baseline whatever the labels do. */
+.createuser-form{
+  display:grid;
+  grid-template-columns:repeat(2, minmax(0, 1fr));
+  gap:12px 14px;
+  align-items:start;
+  padding:14px 16px;
+}
+.createuser-f-wide{ grid-column:1 / -1; }
+.createuser-field{ display:flex; flex-direction:column; gap:5px; min-width:0; }
+.createuser-label{
+  font-size:11px; font-weight:700; color:var(--createuser-ink); letter-spacing:.2px;
+  line-height:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.createuser-label sup{ color:var(--createuser-red); font-size:10px; top:-2px; line-height:0; }
+
+.createuser-input, .createuser-select{
+  width:100%; height:36px; padding:0 11px; font:inherit; font-size:12.5px;
+  color:var(--createuser-ink); background:#fff;
+  border:1px solid var(--createuser-edge); border-radius:9px;
+  transition:border-color .15s, box-shadow .15s;
+}
+.createuser-select{ appearance:none; -webkit-appearance:none; padding-right:30px; cursor:pointer; }
+.createuser-input:hover, .createuser-select:hover{ border-color:var(--createuser-edge-2); }
+.createuser-input:focus, .createuser-select:focus{
+  outline:none; border-color:var(--createuser-blue-3); box-shadow:0 0 0 3px rgba(47,80,120,.13);
+}
+.createuser-input[readonly]{ background:var(--createuser-line-2); color:var(--createuser-muted); cursor:not-allowed; }
+.createuser-input.is-bad, .createuser-select.is-bad{
+  border-color:var(--createuser-red); box-shadow:0 0 0 3px rgba(214,59,59,.12);
+}
+.createuser-input.is-good{ border-color:#A8D8BC; }
+.createuser-caret{
+  position:absolute; right:10px; top:50%; transform:translateY(-50%);
+  color:var(--createuser-soft); pointer-events:none; display:flex;
+}
+.createuser-err{ font-size:10.5px; color:var(--createuser-red); font-weight:600; min-height:13px; }
+
+.createuser-wrap{ position:relative; min-width:0; }
+
+/* role cell - input plus two icon buttons that read as one control */
+.createuser-inline{ display:flex; gap:7px; min-width:0; }
+.createuser-inline .createuser-wrap{ flex:1 1 auto; }
+.createuser-iconbtn{
+  width:36px; height:36px; flex:0 0 36px; border-radius:9px; cursor:pointer;
+  border:1px solid var(--createuser-edge); background:#fff; color:var(--createuser-ink-2);
+  display:flex; align-items:center; justify-content:center;
+  transition:background .15s, border-color .15s, color .15s;
+}
+.createuser-iconbtn:hover{
+  background:var(--createuser-blue-soft); border-color:#C3D4E8; color:var(--createuser-blue);
+}
+.createuser-iconbtn:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:2px; }
+
+/* password eye */
+.createuser-eye{
+  position:absolute; right:6px; top:50%; transform:translateY(-50%);
+  width:26px; height:26px; border:none; background:transparent; cursor:pointer;
+  color:var(--createuser-soft); border-radius:7px;
+  display:flex; align-items:center; justify-content:center;
+}
+.createuser-eye:hover{ background:var(--createuser-line-2); color:var(--createuser-ink); }
+.createuser-eye:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:1px; }
+
+/* the four password rules - the legacy regex, shown instead of hidden */
+.createuser-rules{ display:flex; flex-wrap:wrap; gap:5px 9px; min-height:13px; }
+.createuser-rule{
+  display:inline-flex; align-items:center; gap:4px;
+  font-size:10.5px; font-weight:600; color:var(--createuser-soft); white-space:nowrap;
+}
+.createuser-rule.is-ok{ color:var(--createuser-green); }
+.createuser-rule i{
+  width:11px; height:11px; flex:0 0 11px; border-radius:50%;
+  border:1.5px solid currentColor; display:flex; align-items:center; justify-content:center;
+}
+.createuser-rule.is-ok i{ background:var(--createuser-green); border-color:var(--createuser-green); color:#fff; }
+.createuser-rule svg{ opacity:0; }
+.createuser-rule.is-ok svg{ opacity:1; }
+
+/* permission checkbox, styled as a 36px control so it sits on the baseline */
+.createuser-check{
+  display:flex; align-items:center; gap:9px; height:36px; padding:0 11px;
+  border:1px solid var(--createuser-edge); border-radius:9px; background:#fff;
+  font-size:12.5px; font-weight:600; color:var(--createuser-ink-2);
+  cursor:pointer; user-select:none; white-space:nowrap; overflow:hidden;
+  transition:background .15s, border-color .15s, color .15s;
+}
+.createuser-check:hover{ border-color:var(--createuser-edge-2); background:var(--createuser-line-2); }
+.createuser-check.is-on{
+  background:var(--createuser-blue-soft); border-color:var(--createuser-blue-3);
+  color:var(--createuser-blue);
+}
+.createuser-check:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:2px; }
+.createuser-cb{
+  width:16px; height:16px; flex:0 0 16px; border-radius:5px;
+  border:1.5px solid var(--createuser-edge-2); background:#fff;
+  display:flex; align-items:center; justify-content:center; color:#fff;
+  transition:background .12s, border-color .12s;
+}
+.createuser-cb svg{ opacity:0; }
+.createuser-check.is-on .createuser-cb{ background:var(--createuser-blue); border-color:var(--createuser-blue); }
+.createuser-check.is-on .createuser-cb svg{ opacity:1; }
+
+/* the action block is a field column like every other one - an empty label line,
+   then the 36px row - so the buttons keep the inputs' baseline at any font size */
+
+
+/* ---------------- buttons ---------------- */
+.createuser-btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  height:36px; padding:0 16px; font:inherit; font-size:12.5px; font-weight:600;
+  border-radius:9px; border:1px solid transparent; cursor:pointer; white-space:nowrap;
+  transition:background .15s, border-color .15s, color .15s;
+}
+.createuser-btn[disabled]{ opacity:.42; cursor:not-allowed; }
+.createuser-btn.is-primary{ background:var(--createuser-blue); color:#fff; box-shadow:0 1px 2px rgba(47,80,120,.25); }
+.createuser-btn.is-primary:hover:not([disabled]){ background:var(--createuser-blue-2); }
+.createuser-btn.is-ghost{ background:#fff; color:var(--createuser-ink-2); border-color:var(--createuser-edge); }
+.createuser-btn.is-ghost:hover:not([disabled]){
+  background:var(--createuser-line-2); border-color:var(--createuser-edge-2); color:var(--createuser-ink);
+}
+.createuser-btn.is-danger{ background:var(--createuser-red); color:#fff; }
+.createuser-btn.is-danger:hover:not([disabled]){ background:#BF3333; }
+.createuser-btn.is-sm{ height:30px; padding:0 11px; font-size:11.5px; border-radius:8px; }
+/* after every .is-* variant: a variant that sets its own box-shadow would
+   otherwise overwrite a shadow ring at the same specificity */
+.createuser-btn:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:2px; }
+
+/* ---------------- pills ---------------- */
+.createuser-pill{
+  display:inline-flex; align-items:center; height:21px; padding:0 9px;
+  font-size:11px; font-weight:700; border-radius:999px; white-space:nowrap;
+  background:var(--createuser-blue-soft); color:var(--createuser-blue);
+  font-variant-numeric:tabular-nums;
+}
+.createuser-pill.is-mute{ background:var(--createuser-line-2); color:var(--createuser-muted); }
+.createuser-pill.is-amber{ background:var(--createuser-amber-soft); color:var(--createuser-amber); }
+
+/* ---------------- search ---------------- */
+.createuser-search{ position:relative; display:flex; align-items:center; width:270px; max-width:100%; }
+.createuser-search input{
+  width:100%; height:32px; padding:0 30px 0 31px; font:inherit; font-size:12px;
+  color:var(--createuser-ink); background:#fff;
+  border:1px solid var(--createuser-edge); border-radius:8px;
+  transition:border-color .15s, box-shadow .15s;
+}
+.createuser-search input:hover{ border-color:var(--createuser-edge-2); }
+.createuser-search input:focus{ outline:none; border-color:var(--createuser-blue-3); box-shadow:0 0 0 3px rgba(47,80,120,.13); }
+.createuser-search input::-webkit-search-cancel-button{ display:none; }
+.createuser-mag{ position:absolute; left:9px; color:var(--createuser-soft); display:flex; pointer-events:none; }
+.createuser-x{
+  position:absolute; right:5px; width:22px; height:22px; border:none; background:transparent;
+  color:var(--createuser-soft); border-radius:6px; cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+}
+.createuser-x:hover{ background:var(--createuser-line-2); color:var(--createuser-ink); }
+.createuser-x:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:1px; }
+
+/* ---------------- count strip ---------------- */
+.createuser-counts{ display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+.createuser-dot{
+  display:inline-flex; align-items:center; gap:6px;
+  font-size:11px; font-weight:600; color:var(--createuser-muted); white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.createuser-dot i{ width:7px; height:7px; flex:0 0 7px; border-radius:50%; }
+.createuser-dot.is-allow i{ background:var(--createuser-green); }
+.createuser-dot.is-deny i{ background:var(--createuser-red); }
+.createuser-dot b{ color:var(--createuser-ink); font-weight:700; }
+
+/* ---------------- caps lock warning ---------------- */
+.createuser-caps{
+  display:inline-flex; align-items:center; gap:5px;
+  font-size:10.5px; font-weight:700; color:var(--createuser-amber); white-space:nowrap;
+}
+
+/* ---------------- loading skeleton ---------------- */
+.createuser-skel{ padding:10px 14px; display:flex; flex-direction:column; gap:9px; }
+.createuser-sk{
+  height:30px; border-radius:8px;
+  background:linear-gradient(90deg, var(--createuser-line-2) 25%, #E9EFF7 37%, var(--createuser-line-2) 63%);
+  background-size:400% 100%;
+  animation:createuser-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes createuser-shimmer{ from{ background-position:100% 50% } to{ background-position:0 50% } }
+
+/* ---------------- table ---------------- */
+.createuser-tablewrap{ max-height:520px; overflow:auto; }
+.createuser-table{ width:100%; border-collapse:separate; border-spacing:0; }
+.createuser-table thead th{
+  position:sticky; top:0; z-index:2;
+  background:var(--createuser-line-2); color:var(--createuser-ink);
+  font-size:10.5px; font-weight:700; letter-spacing:.5px; text-transform:uppercase;
+  text-align:left; padding:0; white-space:nowrap;
+  border-bottom:1px solid var(--createuser-line);
+}
+/* the whole header cell is the sort control, so the hit area matches what it looks like */
+.createuser-th{
+  display:flex; align-items:center; gap:5px; width:100%;
+  padding:9px 10px; font:inherit; font-size:inherit; font-weight:inherit;
+  letter-spacing:inherit; text-transform:inherit; color:inherit;
+  background:transparent; border:none; cursor:pointer; text-align:left;
+}
+.createuser-th:hover{ background:#E9EFF8; color:var(--createuser-blue); }
+.createuser-th:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:-2px; }
+.createuser-th.is-mid{ justify-content:center; }
+.createuser-th.is-plain{ cursor:default; }
+.createuser-th.is-plain:hover{ background:transparent; color:inherit; }
+.createuser-arrow{ opacity:0; color:var(--createuser-blue); display:flex; flex:0 0 9px; }
+.createuser-th.is-sorted{ color:var(--createuser-blue); }
+.createuser-th.is-sorted .createuser-arrow{ opacity:1; }
+.createuser-th:hover .createuser-arrow{ opacity:.45; }
+.createuser-table tbody td{
+  font-size:11.5px; color:var(--createuser-ink-2); padding:6px 10px;
+  border-bottom:1px solid var(--createuser-line-2); vertical-align:middle;
+}
+.createuser-table tbody tr:hover > td{ background:#EEF4FC; }
+.createuser-table tbody tr.createuser-row.is-editing > td{ background:var(--createuser-blue-soft); }
+
+/* Widths live on the header cells. There is no <colgroup>: hiding the email column at
+   phone width removes one RENDERED column while a <colgroup> would still declare seven,
+   so every later <col> width would land on the wrong column. */
+.createuser-table th.createuser-c-sr{ width:54px; }
+.createuser-table th.createuser-c-role{ width:170px; }
+.createuser-table th.createuser-c-allow{ width:132px; }
+.createuser-table th.createuser-c-opt{ width:92px; }
+.createuser-sr{ color:var(--createuser-soft); font-weight:600; font-variant-numeric:tabular-nums; }
+.createuser-who{ display:flex; align-items:center; gap:9px; min-width:0; }
+.createuser-av{
+  width:26px; height:26px; flex:0 0 26px; border-radius:8px;
+  background:var(--createuser-line-2); color:var(--createuser-ink-2);
+  display:flex; align-items:center; justify-content:center;
+  font-size:10px; font-weight:700; letter-spacing:.2px;
+}
+.createuser-row.is-editing .createuser-av{ background:var(--createuser-blue); color:#fff; }
+.createuser-name{ font-weight:600; color:var(--createuser-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.createuser-dim{ color:var(--createuser-muted); }
+
+.createuser-role{ font-weight:600; color:var(--createuser-ink-2); white-space:nowrap; }
+
+/* the Allowed / Disallowed toggle, kept as a pill exactly as the legacy page had it */
+.createuser-toggle{
+  display:inline-flex; align-items:center; justify-content:center; gap:6px;
+  min-width:104px; height:26px; padding:0 11px;
+  border-radius:999px; font:inherit; font-size:10.5px; font-weight:700;
+  cursor:pointer; white-space:nowrap; transition:background .15s, border-color .15s;
+}
+.createuser-toggle.is-on{ background:var(--createuser-green-soft); color:var(--createuser-green); border:1px solid #A8D8BC; }
+.createuser-toggle.is-on:hover{ background:#D9EEE1; }
+.createuser-toggle.is-off{ background:var(--createuser-red-soft); color:var(--createuser-red); border:1px solid #F0CFCF; }
+.createuser-toggle.is-off:hover{ background:#F6DEDE; }
+.createuser-toggle:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:2px; }
+.createuser-toggle[disabled]{ opacity:.5; cursor:progress; }
+
+.createuser-opts{ display:flex; gap:6px; justify-content:center; }
+.createuser-ico{
+  width:27px; height:27px; border-radius:7px; border:1px solid var(--createuser-line);
+  background:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center;
+  color:var(--createuser-muted); transition:.13s ease;
+}
+.createuser-ico.is-edit:hover{ background:var(--createuser-blue-soft); border-color:#C3D4E8; color:var(--createuser-blue); }
+.createuser-ico.is-del:hover{ background:var(--createuser-red-soft); border-color:#F3C9C9; color:var(--createuser-red); }
+.createuser-ico:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:1px; }
+
+/* ---------------- states ---------------- */
+.createuser-state{
+  display:flex; flex-direction:column; align-items:center; gap:6px;
+  padding:46px 20px; text-align:center; color:var(--createuser-muted);
+}
+.createuser-state-ic{
+  width:44px; height:44px; border-radius:12px; margin-bottom:5px;
+  background:var(--createuser-line-2); color:var(--createuser-soft);
+  display:flex; align-items:center; justify-content:center;
+}
+.createuser-state b{ font-size:13.5px; color:var(--createuser-ink); font-weight:700; }
+.createuser-state p{ font-size:12.5px; margin:0; max-width:340px; }
+
+
+.createuser-foot{
+  display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+  padding:9px 14px; border-top:1px solid var(--createuser-line);
+  background:var(--createuser-line-2); font-size:11.5px; color:var(--createuser-muted);
+}
+.createuser-foot b{ color:var(--createuser-ink); font-weight:700; font-variant-numeric:tabular-nums; }
+
+/* ---------------- toasts ---------------- */
+.createuser-toasts{
+  /* above the sheet veil (68) and the confirm dialog (71): a failure toast raised while
+     the sheet is open was painting UNDER the scrim */
+  position:fixed; right:18px; bottom:18px; z-index:80;
+  display:flex; flex-direction:column; gap:8px; max-width:330px;
+}
+.createuser-toast{
+  display:flex; align-items:flex-start; gap:9px; padding:10px 13px;
+  border-radius:10px; background:#fff; border:1px solid var(--createuser-line); border-left-width:3px;
+  box-shadow:0 8px 22px rgba(22,35,58,.14); font-size:12px; color:var(--createuser-muted);
+  animation:createuser-in .18s ease-out;
+}
+@keyframes createuser-in{ from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none} }
+.createuser-toast b{ display:block; color:var(--createuser-ink); font-size:12.5px; margin-bottom:1px; }
+.createuser-toast.is-ok{ border-left-color:var(--createuser-green); } .createuser-toast.is-ok .createuser-tic{ color:var(--createuser-green); }
+.createuser-toast.is-bad{ border-left-color:var(--createuser-red); } .createuser-toast.is-bad .createuser-tic{ color:var(--createuser-red); }
+.createuser-tic{ flex:0 0 16px; margin-top:1px; }
+
+/* ---------------- the user sheet ----------------
+   The form lives in a dialog now, so the page itself is just the grid. It sits
+   BELOW the small confirm dialogs (z 68/69 against 70/71) so Add Role, Edit Role
+   and the delete confirm can open on top of it without a second veil fight. */
+.createuser-sheetveil{
+  position:fixed; inset:0; background:rgba(22,35,58,.42); z-index:68;
+  animation:createuser-fade .15s ease-out;
+}
+.createuser-sheet{
+  position:fixed; z-index:69; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min(760px, calc(100vw - 32px));
+  background:#fff; border-radius:13px; border:1px solid var(--createuser-line);
+  box-shadow:0 20px 50px rgba(22,35,58,.26);
+  max-height:calc(100vh - 32px); overflow-y:auto;
+  animation:createuser-rise .16s ease-out;
+}
+@keyframes createuser-rise{ from{opacity:0; transform:translate(-50%,-48%)} to{opacity:1; transform:translate(-50%,-50%)} }
+.createuser-sheet *{ box-sizing:border-box; }
+.createuser-sheet-head{
+  display:flex; align-items:center; gap:10px; padding:14px 16px;
+  border-bottom:1px solid var(--createuser-line);
+}
+.createuser-sheet-head h3{ font-size:14px; font-weight:700; color:var(--createuser-ink); margin:0; }
+.createuser-sheet-head p{ font-size:11.5px; color:var(--createuser-muted); margin:1px 0 0; }
+.createuser-sheet-ic{
+  width:32px; height:32px; flex:0 0 32px; border-radius:9px;
+  background:var(--createuser-blue-soft); color:var(--createuser-blue);
+  display:flex; align-items:center; justify-content:center;
+}
+.createuser-sheet-foot{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+  padding:12px 16px; border-top:1px solid var(--createuser-line);
+  background:var(--createuser-line-2); border-radius:0 0 12px 12px;
+  font-size:11.5px; color:var(--createuser-muted);
+}
+
+/* ---------------- modals ---------------- */
+.createuser-veil{ position:fixed; inset:0; background:rgba(22,35,58,.42); z-index:70; animation:createuser-fade .15s ease-out; }
+@keyframes createuser-fade{ from{opacity:0} to{opacity:1} }
+.createuser-modal{
+  position:fixed; z-index:71; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min(420px, calc(100vw - 32px));
+  background:#fff; border-radius:13px; border:1px solid var(--createuser-line);
+  box-shadow:0 20px 50px rgba(22,35,58,.26);
+  font-size:13px; color:var(--createuser-ink-2);
+  max-height:calc(100vh - 32px); overflow-y:auto;
+}
+.createuser-modal *{ box-sizing:border-box; }
+.createuser-modal-head{ display:flex; align-items:center; gap:10px; padding:14px 16px; border-bottom:1px solid var(--createuser-line); }
+.createuser-modal-head h3{ font-size:14px; font-weight:700; color:var(--createuser-ink); margin:0; }
+.createuser-modal-head p{ font-size:11.5px; color:var(--createuser-muted); margin:1px 0 0; }
+.createuser-warn{
+  width:30px; height:30px; flex:0 0 30px; border-radius:9px;
+  background:var(--createuser-red-soft); color:var(--createuser-red);
+  display:flex; align-items:center; justify-content:center;
+}
+.createuser-warn.is-blue{ background:var(--createuser-blue-soft); color:var(--createuser-blue); }
+.createuser-modal-body{ padding:14px 16px; font-size:12.5px; color:var(--createuser-muted); display:flex; flex-direction:column; gap:12px; }
+.createuser-modal-body b{ color:var(--createuser-ink); }
+.createuser-modal-foot{ display:flex; justify-content:flex-end; gap:8px; padding:0 16px 15px; }
+.createuser-close{
+  width:28px; height:28px; border-radius:8px; border:1px solid var(--createuser-line); background:#fff;
+  color:var(--createuser-muted); cursor:pointer; display:flex; align-items:center; justify-content:center;
+}
+.createuser-close:hover{ background:var(--createuser-line-2); color:var(--createuser-ink); }
+.createuser-close:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:1px; }
+.createuser-modal-note{ font-size:11px; }
+.createuser-modal-note.is-bad{ color:var(--createuser-red); font-weight:600; }
+
+/* ---------------- responsive ---------------- */
+@media screen and (max-width:760px){
+  .createuser-form{ grid-template-columns:minmax(0, 1fr); }
+  .createuser-search{ width:100%; }
+  .createuser-tablewrap{ max-height:none; }
+  .createuser-c-email, .createuser-h-email{ display:none; }
+  .createuser-sheet{ width:calc(100vw - 20px); }
+  .createuser-sheet-foot .createuser-btn{ flex:1 1 auto; }
+  #createuserSheetHint{ flex:1 0 100%; order:-1; }
+  .createuser-c-email, .createuser-h-email{ display:none; }
+}
+@media print{
+  .createuser-form, .createuser-search, .createuser-opts, .createuser-toasts,
+  .createuser-veil, .createuser-modal,
+  .createuser-sheet, .createuser-sheetveil,
+  .createuser-skel{ display:none !important; }
+  /* otherwise the Allowed / Disallowed pills print as unreadable borderless text */
+  .createuser-toggle{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .createuser-tablewrap{ max-height:none; overflow:visible; }
+  .createuser-table thead{ display:table-header-group; }
+  .createuser-card{ box-shadow:none; }
+}
+@media (prefers-reduced-motion:reduce){
+  .createuser-root *,
+  .createuser-sheet, .createuser-sheet *,
+  .createuser-sheetveil,
+  .createuser-modal, .createuser-modal *,
+  .createuser-toast,
+  .createuser-veil{ animation:none !important; transition:none !important; }
+}
+
+
+/* =====================================================================
+   User and Permissions (build 20261126d)
+   - Assign Hotels in the user form (was the Hotels to User page)
+   - the Hotels column, and the name / username links to User Access
+   ===================================================================== */
+.createuser-hotels .createuser-wrap{ position:relative; }
+.createuser-hotels-trigger{ text-align:left; cursor:pointer; display:flex; align-items:center; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.createuser-hotels-trigger[aria-expanded="true"]{ border-color:var(--createuser-blue-3); box-shadow:0 0 0 3px rgba(62,101,146,.12); }
+.createuser-hotels-ph{ color:var(--createuser-soft); }
+.createuser-hotels.is-bad .createuser-hotels-trigger{ border-color:var(--createuser-red); }
+.createuser-hotels-panel{
+  position:absolute; z-index:5; left:0; right:0; top:calc(100% + 6px);
+  padding:10px 12px 10px; background:#fff; border:1px solid var(--createuser-line); border-radius:11px;
+  box-shadow:0 16px 36px rgba(22,35,58,.18);
+}
+.createuser-hotels-head{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+.createuser-hotels-count{ font-size:11px; font-weight:600; color:var(--createuser-muted); background:var(--createuser-line-2); border:1px solid var(--createuser-line); border-radius:999px; padding:1px 8px; }
+.createuser-hotels-search{ position:relative; display:flex; align-items:center; }
+.createuser-hotels-search svg{ position:absolute; left:9px; color:var(--createuser-soft); pointer-events:none; }
+.createuser-hotels-search input{ width:190px; height:28px; padding:0 9px 0 27px; border:1px solid var(--createuser-edge); border-radius:8px; font:inherit; font-size:12px; color:var(--createuser-ink); background:#fff; outline:none; }
+.createuser-hotels-search input:focus{ border-color:var(--createuser-blue-3); box-shadow:0 0 0 3px rgba(62,101,146,.12); }
+.createuser-hotels-link{ border:0; background:none; padding:0; font:inherit; font-size:12px; font-weight:600; color:var(--createuser-blue); cursor:pointer; }
+.createuser-hotels-link:hover{ text-decoration:underline; }
+.createuser-hotels-dot{ color:var(--createuser-soft); }
+.createuser-hotels-grid{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px; max-height:186px; overflow-y:auto; padding:1px 2px 1px 1px; }
+.createuser-hotels-grid .createuser-check{ height:32px; font-weight:500; font-size:12px; }
+.createuser-hotels-grid .createuser-check span:last-child{ overflow:hidden; text-overflow:ellipsis; }
+.createuser-hotels-none{ font-size:12px; color:var(--createuser-muted); padding:8px 2px; }
+.createuser-hotels-panel.is-up{ top:auto; bottom:calc(100% + 6px); box-shadow:0 -12px 32px rgba(22,35,58,.16); }
+.createuser-hotels-foot{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:9px; padding-top:8px; border-top:1px solid var(--createuser-line); font-size:11.5px; color:var(--createuser-muted); }
+.createuser-userlink{ border:0; background:none; padding:0; font:inherit; color:var(--createuser-blue); font-weight:600; cursor:pointer; text-align:left; }
+.createuser-userlink.is-name{ color:var(--createuser-ink); font-weight:600; }
+.createuser-userlink:hover{ text-decoration:underline; text-underline-offset:3px; }
+.createuser-userlink:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:2px; border-radius:3px; }
+.createuser-table th.createuser-c-hotels{ width:96px; }
+.createuser-hotelcount{ display:inline-block; font-size:11.5px; font-weight:600; color:var(--createuser-blue); background:var(--createuser-blue-soft); border-radius:999px; padding:2px 9px; white-space:nowrap; }
+.createuser-hotelcount.is-zero{ color:var(--createuser-muted); background:var(--createuser-line-2); }
+@media screen and (max-width: 720px){
+  .createuser-hotels-grid{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .createuser-hotels-search input{ width:140px; }
+}
+
+.createuser-userlink{ border:0; background:none; padding:0; font:inherit; color:var(--createuser-blue); font-weight:600; cursor:pointer; text-align:left; }
+.createuser-userlink.is-name{ color:var(--createuser-ink); }
+.createuser-userlink:hover{ text-decoration:underline; text-underline-offset:3px; }
+.createuser-userlink:focus-visible{ outline:2px solid var(--createuser-blue-3); outline-offset:2px; border-radius:3px; }
+.createuser-hotels-trigger:disabled{ cursor:not-allowed; background:var(--createuser-line-2); }

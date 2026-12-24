@@ -1,0 +1,399 @@
+/* =========================================================
+   Super Action Permissions - page styles.
+   Scoped under .superactionperms-root (and .superactionperms-toasts,
+   which sits on <body>). Every class carries the prefix, state
+   modifiers included. No :root, no pms- names.
+   Palette, font, radii and shadows are the approved ORAPMS theme.
+   ========================================================= */
+.superactionperms-root,
+.superactionperms-toasts {
+    --superactionperms-nav: #12233a;
+    --superactionperms-line: #e4e9f0;
+    --superactionperms-line-2: #eef1f5;
+    --superactionperms-soft: #f8fafc;
+    --superactionperms-text: #18202f;
+    --superactionperms-ink-2: #3c4a5e;
+    --superactionperms-muted: #6b778c;
+    --superactionperms-faint: #9aa5b4;
+    --superactionperms-blue: #2f5c8f;
+    --superactionperms-blue-soft: #eaf2fb;
+    --superactionperms-blue-line: #d8e6f5;
+    --superactionperms-navy: #102f5c;
+    --superactionperms-green: #127a63;
+    --superactionperms-green-soft: #e8f6f1;
+    --superactionperms-green-line: #cfe9e0;
+    --superactionperms-amber: #8f5c0f;
+    --superactionperms-red: #b43f3f;
+    --superactionperms-red-soft: #fdeeee;
+    --superactionperms-red-line: #f3d4d4;
+
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, system-ui, Arial, sans-serif;
+    font-size: 12.5px;
+    color: var(--superactionperms-text);
+    -webkit-font-smoothing: antialiased;
+}
+
+.superactionperms-root { --superactionperms-gutter: 26px; padding: 14px var(--superactionperms-gutter) 0; max-width: 1400px; margin: 0 auto; }
+.superactionperms-root *, .superactionperms-root *::before, .superactionperms-root *::after,
+.superactionperms-toasts * { box-sizing: border-box; }
+.superactionperms-root :where(input, button, label, select, textarea) { font-family: inherit; }
+.superactionperms-root :where(button) { cursor: pointer; }
+.superactionperms-root :focus-visible { outline: 2px solid var(--superactionperms-blue); outline-offset: 2px; }
+.superactionperms-root [hidden] { display: none !important; }
+
+/* ---------- heading ---------- */
+.superactionperms-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 10px; }
+.superactionperms-head-main { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.superactionperms-head-icon {
+    width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px;
+    background: var(--superactionperms-blue-soft); color: var(--superactionperms-blue);
+    display: inline-grid; place-items: center;
+}
+.superactionperms-head-icon svg { width: 18px; height: 18px; }
+.superactionperms-title { margin: 0; font-size: clamp(19px, 1.8vw, 24px); font-weight: 800; letter-spacing: -.5px; }
+.superactionperms-subtitle { margin: 2px 0 0; font-size: 12.5px; color: var(--superactionperms-muted); }
+.superactionperms-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- buttons ---------- */
+.superactionperms-btn, .superactionperms-btn-ghost {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 32px; padding: 0 16px; border: 1px solid transparent; border-radius: 6px;
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    transition: background-color .15s, box-shadow .15s, border-color .15s;
+}
+.superactionperms-btn svg, .superactionperms-btn-ghost svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.superactionperms-btn { background: var(--superactionperms-navy); color: #fff; }
+.superactionperms-btn:hover { background: #0d2649; box-shadow: 0 6px 16px rgba(16, 47, 92, .22); }
+.superactionperms-btn:active { transform: translateY(1px); }
+.superactionperms-btn[disabled], .superactionperms-btn-ghost[disabled] { opacity: .55; cursor: not-allowed; box-shadow: none; }
+.superactionperms-btn-ghost { background: #fff; border-color: #dfe5ec; color: var(--superactionperms-ink-2); }
+.superactionperms-btn-ghost:hover { background: var(--superactionperms-soft); border-color: #cfd7e2; }
+.superactionperms-btn-sm { height: 30px; padding: 0 11px; font-size: 11.5px; }
+.superactionperms-btn-ghost.superactionperms-pos:hover { border-color: var(--superactionperms-green-line); background: var(--superactionperms-green-soft); color: var(--superactionperms-green); }
+.superactionperms-btn-ghost.superactionperms-neg:hover { border-color: var(--superactionperms-red-line); background: var(--superactionperms-red-soft); color: var(--superactionperms-red); }
+
+/* ---------- search ---------- */
+.superactionperms-filterwrap { position: relative; }
+.superactionperms-filter-ico {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 13px; height: 13px; color: var(--superactionperms-faint); pointer-events: none;
+}
+.superactionperms-filter {
+    width: 250px; height: 32px; padding: 0 28px 0 29px;
+    border: 1px solid #dfe5ec; border-radius: 6px; background: #fff;
+    font-size: 12.5px; color: var(--superactionperms-text); outline: 0;
+    transition: border-color .15s, box-shadow .15s;
+}
+.superactionperms-filter:hover { border-color: #cfd7e2; }
+.superactionperms-filter:focus { border-color: var(--superactionperms-blue); box-shadow: 0 0 0 3px rgba(47, 92, 143, .13); }
+.superactionperms-root .superactionperms-filter:focus-visible { outline: none; }
+.superactionperms-filter::placeholder { color: var(--superactionperms-faint); }
+.superactionperms-filter:disabled { background: var(--superactionperms-soft); cursor: not-allowed; }
+.superactionperms-filter:disabled::placeholder { color: #c3cbd6; }
+.superactionperms-filter::-webkit-search-cancel-button,
+.superactionperms-filter::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.superactionperms-filter-clear {
+    position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; border: 0; border-radius: 6px;
+    background: none; color: var(--superactionperms-faint); font-size: 15px; line-height: 1; display: none;
+}
+.superactionperms-filterwrap.superactionperms-has-value .superactionperms-filter-clear { display: block; }
+.superactionperms-filter-clear:hover { background: var(--superactionperms-soft); color: var(--superactionperms-text); }
+.superactionperms-filter-count {
+    position: absolute; left: 2px; top: calc(100% + 5px);
+    font-size: 11px; color: var(--superactionperms-muted); white-space: nowrap;
+}
+
+/* ---------- hotels bar ---------- */
+.superactionperms-bar {
+    background: #fff; border: 1px solid var(--superactionperms-line); border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(24, 32, 47, .05);
+    padding: 10px 14px; margin-bottom: 10px; position: relative; overflow: visible;
+}
+.superactionperms-bar::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--superactionperms-navy); border-radius: 8px 0 0 8px;
+}
+.superactionperms-bar-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--superactionperms-muted); margin-bottom: 6px; }
+.superactionperms-bar-row { display: flex; align-items: flex-start; gap: 8px; }
+.superactionperms-bar-row > .superactionperms-ms { flex: 1; min-width: 0; }
+.superactionperms-bar-foot {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--superactionperms-line-2);
+    font-size: 12px; color: var(--superactionperms-muted);
+}
+.superactionperms-bar-foot b { color: var(--superactionperms-ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.superactionperms-bar-foot .superactionperms-badge { margin-left: auto; }
+
+/* ---------- multi select ---------- */
+.superactionperms-ms { position: relative; }
+.superactionperms-ms-field {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 5px;
+    min-height: 34px; padding: 4px 28px 4px 7px;
+    border: 1px solid #dfe5ec; border-radius: 6px; background: #fff; cursor: text;
+    transition: border-color .15s, box-shadow .15s;
+}
+.superactionperms-ms-field:hover { border-color: #cfd7e2; }
+.superactionperms-ms.superactionperms-is-open .superactionperms-ms-field { border-color: var(--superactionperms-blue); box-shadow: 0 0 0 3px rgba(47, 92, 143, .13); }
+.superactionperms-ms-caret { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; color: var(--superactionperms-faint); pointer-events: none; }
+.superactionperms-ms.superactionperms-is-open .superactionperms-ms-caret { transform: translateY(-50%) rotate(180deg); }
+.superactionperms-chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 9px;
+    border-radius: 5px; background: var(--superactionperms-blue-soft); border: 1px solid var(--superactionperms-blue-line);
+    color: var(--superactionperms-blue); font-size: 11.5px; font-weight: 600; max-width: 100%;
+}
+.superactionperms-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.superactionperms-chip button { border: 0; background: none; color: inherit; width: 16px; height: 16px; border-radius: 4px; font-size: 13px; line-height: 1; opacity: .7; }
+.superactionperms-chip button:hover { opacity: 1; background: #fff; }
+.superactionperms-ms-input {
+    flex: 1; min-width: 110px; height: 24px; border: 0; outline: 0; background: none;
+    font-size: 12.5px; color: var(--superactionperms-text);
+}
+.superactionperms-ms-input::placeholder { color: var(--superactionperms-faint); }
+
+.superactionperms-ms-pop {
+    position: absolute; z-index: 60; top: calc(100% + 5px); left: 0; right: 0;
+    background: #fff; border: 1px solid var(--superactionperms-line); border-radius: 8px;
+    box-shadow: 0 16px 36px -14px rgba(16, 27, 46, .38);
+    max-height: 272px; overflow: auto; padding: 5px;
+}
+.superactionperms-ms-pop[hidden] { display: none; }
+.superactionperms-ms-opt {
+    display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 6px;
+    font-size: 12.5px; cursor: pointer;
+}
+.superactionperms-ms-opt:hover, .superactionperms-ms-opt.superactionperms-is-active { background: var(--superactionperms-soft); }
+.superactionperms-ms-opt.superactionperms-is-on { color: var(--superactionperms-blue); font-weight: 600; }
+.superactionperms-ms-none { padding: 14px 10px; text-align: center; font-size: 12px; color: var(--superactionperms-muted); }
+
+/* ---------- tick ---------- */
+.superactionperms-tick {
+    width: 15px; height: 15px; flex: 0 0 auto; border: 1px solid #cfd7e2; border-radius: 4px;
+    background: #fff; display: inline-grid; place-items: center;
+    transition: background-color .13s, border-color .13s;
+}
+.superactionperms-tick svg { width: 10px; height: 10px; color: #fff; opacity: 0; }
+.superactionperms-tick.superactionperms-is-on,
+input:checked ~ .superactionperms-tick { background: var(--superactionperms-navy); border-color: var(--superactionperms-navy); }
+.superactionperms-tick.superactionperms-is-on svg,
+input:checked ~ .superactionperms-tick svg { opacity: 1; }
+.superactionperms-tick.superactionperms-is-some { background: var(--superactionperms-blue); border-color: var(--superactionperms-blue); }
+.superactionperms-tick.superactionperms-is-some::after { content: ""; width: 7px; height: 2px; border-radius: 1px; background: #fff; position: absolute; }
+.superactionperms-tick.superactionperms-is-some svg { opacity: 0; }
+.superactionperms-tick { position: relative; }
+
+/* a "select all" control */
+.superactionperms-all {
+    display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px;
+    border: 1px solid #dfe5ec; border-radius: 6px; background: #fff;
+    font-size: 11.5px; font-weight: 600; color: var(--superactionperms-ink-2);
+    cursor: pointer; user-select: none; transition: background-color .13s, border-color .13s, color .13s;
+}
+.superactionperms-all:hover { background: var(--superactionperms-soft); border-color: #cfd7e2; }
+.superactionperms-all input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.superactionperms-all:has(input:focus-visible) { outline: 2px solid var(--superactionperms-blue); outline-offset: 2px; }
+
+/* ---------- category card ---------- */
+.superactionperms-cat {
+    background: #fff; border: 1px solid var(--superactionperms-line); border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(24, 32, 47, .05); margin-bottom: 10px;
+}
+.superactionperms-cat-head {
+    display: flex; align-items: center; gap: 11px; flex-wrap: wrap;
+    padding: 11px 14px; border-bottom: 1px solid var(--superactionperms-line);
+    background: linear-gradient(180deg, #fcfdfe 0%, var(--superactionperms-soft) 100%);
+    border-radius: 8px 8px 0 0; cursor: pointer; user-select: none; transition: background-color .13s;
+}
+.superactionperms-cat-head:hover { background: var(--superactionperms-soft); }
+.superactionperms-cat.superactionperms-is-closed .superactionperms-cat-head { border-bottom-color: transparent; border-radius: 8px; }
+.superactionperms-cat.superactionperms-is-closed .superactionperms-cat-body { display: none; }
+.superactionperms-cat-icon {
+    width: 26px; height: 26px; flex: 0 0 auto; border-radius: 7px;
+    background: var(--superactionperms-blue-soft); color: var(--superactionperms-blue);
+    display: inline-grid; place-items: center;
+}
+.superactionperms-cat-icon svg { width: 14px; height: 14px; }
+.superactionperms-cat-title { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -.1px; }
+.superactionperms-count {
+    display: inline-flex; align-items: center; height: 21px; padding: 0 9px; border-radius: 999px;
+    background: #fff; border: 1px solid var(--superactionperms-line);
+    font-size: 11px; font-weight: 600; color: var(--superactionperms-muted);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.superactionperms-cat-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.superactionperms-cat-caret { width: 24px; height: 24px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--superactionperms-muted); display: grid; place-items: center; }
+.superactionperms-cat-caret svg { width: 14px; height: 14px; transition: transform .18s ease; }
+.superactionperms-cat-caret:hover { background: #fff; border-color: var(--superactionperms-line); color: var(--superactionperms-ink-2); }
+.superactionperms-cat.superactionperms-is-closed .superactionperms-cat-caret svg { transform: rotate(-90deg); }
+.superactionperms-cat-body { padding: 0; }
+
+/* ---------- page block ---------- */
+.superactionperms-page { padding: 9px 14px 11px; }
+.superactionperms-page + .superactionperms-page { border-top: 1px solid var(--superactionperms-line-2); }
+.superactionperms-page-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 8px; }
+.superactionperms-page-title { font-size: 12.5px; font-weight: 600; color: var(--superactionperms-text); }
+/* the menu id sits beside the page name instead of on its own line */
+.superactionperms-menuid {
+    display: inline-flex; align-items: center; height: 19px; padding: 0 8px; border-radius: 999px;
+    background: var(--superactionperms-soft); border: 1px solid var(--superactionperms-line);
+    font-size: 10.5px; font-weight: 600; color: var(--superactionperms-faint);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.superactionperms-page-sub { font-size: 11px; color: var(--superactionperms-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.superactionperms-page-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.superactionperms-on-count { font-size: 11px; color: var(--superactionperms-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- permission grid ---------- */
+.superactionperms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; }
+.superactionperms-perm {
+    display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 5px 9px;
+    border: 1px solid var(--superactionperms-line); border-radius: 6px; background: #fff;
+    font-size: 12px; color: var(--superactionperms-ink-2); line-height: 1.35;
+    cursor: pointer; user-select: none; transition: background-color .13s, border-color .13s, color .13s;
+}
+.superactionperms-perm:hover { background: var(--superactionperms-soft); border-color: #cfd7e2; }
+.superactionperms-perm input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.superactionperms-perm:has(input:checked) { background: var(--superactionperms-blue-soft); border-color: var(--superactionperms-blue-line); color: var(--superactionperms-blue); font-weight: 600; }
+.superactionperms-perm:has(input:focus-visible) { outline: 2px solid var(--superactionperms-blue); outline-offset: 2px; }
+.superactionperms-perm.superactionperms-is-changed { box-shadow: inset 3px 0 0 var(--superactionperms-amber); }
+
+/* ---------- empty / states ---------- */
+.superactionperms-empty {
+    background: #fff; border: 1px solid var(--superactionperms-line); border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(24, 32, 47, .05);
+    padding: 44px 24px; text-align: center; color: var(--superactionperms-muted);
+    font-size: 12px; line-height: 1.75;
+}
+.superactionperms-empty svg {
+    display: block; width: 20px; height: 20px; margin: 0 auto 12px; padding: 9px;
+    box-sizing: content-box; border-radius: 12px;
+    background: var(--superactionperms-blue-soft); color: var(--superactionperms-blue);
+}
+.superactionperms-empty b { display: block; font-size: 13.5px; font-weight: 600; color: var(--superactionperms-text); margin-bottom: 5px; }
+.superactionperms-root.superactionperms-is-noresult .superactionperms-cat,
+.superactionperms-root.superactionperms-is-noresult .superactionperms-savebar { display: none; }
+.superactionperms-noresult { display: none; }
+.superactionperms-root.superactionperms-is-noresult .superactionperms-noresult { display: block; }
+
+.superactionperms-alert {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 10px 12px; border-radius: 8px;
+    background: var(--superactionperms-red-soft); border: 1px solid var(--superactionperms-red-line); color: var(--superactionperms-red);
+    font-size: 12.5px; line-height: 1.55; margin-bottom: 12px;
+}
+.superactionperms-alert svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; }
+.superactionperms-alert span { flex: 1; min-width: 0; }
+.superactionperms-alert button { border: 0; background: none; width: 22px; height: 22px; border-radius: 6px; color: inherit; opacity: .6; font-size: 15px; line-height: 1; }
+.superactionperms-alert button:hover { opacity: 1; background: #fff; }
+
+/* ---------- status badge ---------- */
+.superactionperms-badge {
+    display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px;
+    border: 1px solid var(--superactionperms-line); border-radius: 999px; background: #fff;
+    font-size: 11.5px; font-weight: 600;
+}
+.superactionperms-badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--superactionperms-faint); }
+.superactionperms-badge.superactionperms-ok { background: var(--superactionperms-green-soft); border-color: var(--superactionperms-green-line); color: var(--superactionperms-green); }
+.superactionperms-badge.superactionperms-ok i { background: var(--superactionperms-green); }
+.superactionperms-badge.superactionperms-off { background: var(--superactionperms-red-soft); border-color: var(--superactionperms-red-line); color: var(--superactionperms-red); }
+.superactionperms-badge.superactionperms-off i { background: var(--superactionperms-red); }
+
+/* ---------- save bar ---------- */
+.superactionperms-savebar {
+    position: sticky; bottom: 12px; z-index: 30; margin: 14px 0 14px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    background: rgba(255, 255, 255, .97); backdrop-filter: blur(6px);
+    border: 1px solid var(--superactionperms-line); border-radius: 8px;
+    box-shadow: 0 6px 20px -6px rgba(24, 32, 47, .16);
+    padding: 11px 14px;
+}
+.superactionperms-hint { font-size: 11.5px; color: var(--superactionperms-muted); line-height: 1.55; flex: 1; min-width: 180px; }
+.superactionperms-dirty { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--superactionperms-amber); }
+.superactionperms-dirty i { width: 6px; height: 6px; border-radius: 50%; background: var(--superactionperms-amber); }
+.superactionperms-savebar-actions { display: flex; gap: 8px; }
+
+/* ---------- skeleton ---------- */
+.superactionperms-sk { display: none; }
+.superactionperms-root.superactionperms-is-loading .superactionperms-sk { display: block; }
+.superactionperms-root.superactionperms-is-loading .superactionperms-cat,
+.superactionperms-root.superactionperms-is-loading .superactionperms-empty,
+.superactionperms-root.superactionperms-is-loading .superactionperms-savebar { display: none !important; }
+.superactionperms-sk-card {
+    background: #fff; border: 1px solid var(--superactionperms-line); border-radius: 8px;
+    padding: 14px; margin-bottom: 14px;
+}
+.superactionperms-sk-line {
+    height: 12px; border-radius: 4px; margin-bottom: 9px;
+    background: linear-gradient(90deg, #eef1f5 25%, #f6f8fa 37%, #eef1f5 63%);
+    background-size: 400% 100%; animation: superactionperms-shimmer 1.3s linear infinite;
+}
+.superactionperms-sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; margin-top: 12px; }
+.superactionperms-sk-box {
+    height: 32px; border-radius: 6px;
+    background: linear-gradient(90deg, #eef1f5 25%, #f6f8fa 37%, #eef1f5 63%);
+    background-size: 400% 100%; animation: superactionperms-shimmer 1.3s linear infinite;
+}
+@keyframes superactionperms-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+
+/* ---------- toasts ---------- */
+.superactionperms-toasts {
+    position: fixed; right: 18px; bottom: 66px; z-index: 2147483010;
+    display: flex; flex-direction: column; gap: 10px; max-width: min(380px, calc(100vw - 36px));
+}
+.superactionperms-toast {
+    display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px;
+    background: #fff; border: 1px solid var(--superactionperms-line); border-left: 3px solid var(--superactionperms-green);
+    border-radius: 9px; box-shadow: 0 14px 34px -14px rgba(16, 27, 46, .4);
+    font-size: 12.5px; line-height: 1.5;
+}
+.superactionperms-toast.superactionperms-bad { border-left-color: var(--superactionperms-red); }
+.superactionperms-toast svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; color: var(--superactionperms-green); }
+.superactionperms-toast.superactionperms-bad svg { color: var(--superactionperms-red); }
+.superactionperms-toast span { flex: 1; min-width: 0; color: var(--superactionperms-ink-2); }
+.superactionperms-toast b { font-weight: 600; color: var(--superactionperms-text); }
+.superactionperms-toast button { border: 0; background: none; color: var(--superactionperms-faint); width: 22px; height: 22px; border-radius: 5px; font-size: 15px; line-height: 1; cursor: pointer; }
+.superactionperms-toast button:hover { background: var(--superactionperms-soft); color: var(--superactionperms-text); }
+
+/* ---------- responsive ---------- */
+@media screen and (max-width: 1100px) {
+    .superactionperms-root { --superactionperms-gutter: 20px; }
+}
+@media screen and (max-width: 900px) {
+    .superactionperms-grid, .superactionperms-sk-grid { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+}
+@media screen and (max-width: 720px) {
+    .superactionperms-root { --superactionperms-gutter: 14px; padding: 14px var(--superactionperms-gutter) 0; }
+    .superactionperms-head-actions { width: 100%; }
+    .superactionperms-filterwrap, .superactionperms-filter { width: 100%; }
+    .superactionperms-head-actions > .superactionperms-filterwrap { flex: 1 1 100%; }
+    .superactionperms-bar-row { flex-direction: column; align-items: stretch; }
+    .superactionperms-bar-row > div:last-child { display: flex; gap: 8px; }
+    .superactionperms-bar-row > div:last-child > * { flex: 1; }
+    .superactionperms-grid, .superactionperms-sk-grid { grid-template-columns: 1fr; }
+    .superactionperms-savebar { flex-direction: column; align-items: stretch; }
+    .superactionperms-savebar-actions .superactionperms-btn,
+    .superactionperms-savebar-actions .superactionperms-btn-ghost { flex: 1; }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+    .superactionperms-root *, .superactionperms-toasts * { transition: none !important; animation: none !important; }
+}
+
+/* ---------- second selector row (Hotels, then Users) ---------- */
+.superactionperms-bar-row + .superactionperms-bar-label { margin-top: 10px; display: block; }
+.superactionperms-ms.superactionperms-is-off { opacity: .55; pointer-events: none; }
+.superactionperms-ms.superactionperms-is-off .superactionperms-ms-input { cursor: not-allowed; }
+.superactionperms-btn-ghost:disabled { opacity: .45; cursor: not-allowed; }
+/* the "Main Users" entry is a system row, not a real hotel */
+.superactionperms-ms-opt.superactionperms-is-system { border-bottom: 1px solid var(--superactionperms-line-2); }
+.superactionperms-ms-opt.superactionperms-is-system > span:last-child { color: var(--superactionperms-muted); font-style: italic; }
+.superactionperms-chip.superactionperms-is-system { background: #eef1f5; border-color: #dfe4ec; color: var(--superactionperms-ink-2); }
+
+/* ---------- added for the MVC module ---------- */
+/* the wrapper the Cards action fills; the cards keep their own spacing */
+.superactionperms-cards { display: block; }
+/* a common page that has no active action set up for it */
+.superactionperms-page-none {
+    padding: 9px 11px; border: 1px dashed var(--superactionperms-line); border-radius: 6px;
+    background: var(--superactionperms-soft); color: var(--superactionperms-muted); font-size: 11.5px;
+}
+/* holds the antiforgery field; never shown */
+.superactionperms-token { display: none; }

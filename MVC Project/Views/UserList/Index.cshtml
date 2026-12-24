@@ -1,0 +1,7 @@
+@model Orapmshms.Models.UserListViewModel
+@{
+    ViewData["Title"] = "User List";
+}
+@* /UserList now opens the All Users tab of /createuser. This view is kept so anything
+   that still renders it shows the same page. *@
+@await Html.PartialAsync("~/Views/UserList/_UserListBody.cshtml", Model)

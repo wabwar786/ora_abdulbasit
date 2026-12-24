@@ -1,0 +1,246 @@
+@model Orapmshms.Models.PagesToGeneralUserPageViewModel
+@{
+    ViewData["Title"] = "Pages to General User";
+
+    // ONE place to bump when the browser is serving a cached stylesheet or script. The
+    // same number lands on the page root as data-pagestogeneraluser-build, so F12 ->
+    // Elements tells you in two seconds whether the new files are live. HANDOVER point 8.
+    const string pagestogeneraluserAssetVersion = "20261006b";
+}
+
+@*
+    PagesToGeneralUser - was PagesToGeneralUser.aspx.
+
+    Every control of the old page is here:
+
+      ddl_users        -> Step 1, the preview dropdown, with its --Select general user--
+                          caption. Changing it no longer posts the whole page back; it
+                          fetches the allocated page names only.
+      rptCategories    -> Step 2, the category blocks. The rows travel with the page as
+                          JSON and are rendered and filtered in the browser.
+      cb_pages         -> the tick on each page row.
+      cb_support       -> kept, hidden, exactly as the legacy display:none block had it.
+      chkAllPages      -> "Select all pages" in the Step 2 toolbar.
+      txtSearch        -> the search box: instant, 250ms debounce, whole record,
+                          case-insensitive, clear (x), and a "no pages found" state.
+      lbUsers          -> Step 3, the same multi-select, drawn as chips: click to pick,
+                          no Ctrl needed, and Select all users / Clear beside it.
+      chkReplaceAll    -> kept, hidden, exactly as the legacy display:none block had it.
+      btnAllocateSelected / btnAllocateAll / btnDeleteSingle -> the three actions.
+
+    Font Awesome is NOT loaded. The legacy page pulled 6.5.0 off cdnjs, which the
+    developer guide does not allow and which cost a round trip on every single load.
+    Every icon here is an inline SVG element.
+
+    The stylesheet and the script are linked with Url.Content rather than a bare "~/":
+    the tilde is expanded by UrlResolutionTagHelper, which only exists when the host
+    _ViewImports.cshtml adds the MVC tag helpers, and this module must not depend on that
+    file or edit it. HANDOVER point 9.
+*@
+
+<link rel="stylesheet" href="@Url.Content("~/css/pages-to-general-user.css?v=" + pagestogeneraluserAssetVersion)" />
+
+<div class="pagestogeneraluser-root"
+     id="pagestogeneraluserRoot"
+     data-pagestogeneraluser-build="@pagestogeneraluserAssetVersion"
+     data-can-edit="@(Model.CanEdit ? "1" : "0")"
+     data-token-header="@Model.AntiforgeryHeaderName"
+     data-token-field="@Model.AntiforgeryFieldName"
+     data-token="@Model.AntiforgeryToken"
+     data-url-allocated="@Url.Content("~/pagestogeneraluser/allocated")"
+     data-url-allocate="@Url.Content("~/pagestogeneraluser/allocate")"
+     data-url-remove="@Url.Content("~/pagestogeneraluser/remove")">
+
+    <div class="pagestogeneraluser-head">
+        <span class="pagestogeneraluser-head-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M9 15l2 2 4-4" /></svg>
+        </span>
+        <div>
+            <h1 class="pagestogeneraluser-title">Pages to General User</h1>
+            <p class="pagestogeneraluser-subtitle">Assign pages to general users from Hms_accounts where hotel_id = @Orapmshms.Models.PagesToGeneralUserOptions.GeneralUserHotelId.</p>
+        </div>
+    </div>
+
+    @if (Model.ConfigError.Length > 0)
+    {
+        <div class="pagestogeneraluser-notice" role="alert">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" /><path d="M12 9v5M12 17.2v.01" /></svg>
+            <span>@Model.ConfigError</span>
+        </div>
+    }
+    else if (Model.Permission != Orapmshms.Models.PagesToGeneralUserPermission.Allowed)
+    {
+        <div class="pagestogeneraluser-notice" role="alert">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" /><path d="M12 9v5M12 17.2v.01" /></svg>
+            <span>
+                @if (Model.Permission == Orapmshms.Models.PagesToGeneralUserPermission.Unknown)
+                {
+                    <text>Your account role could not be confirmed, so this page is read-only.</text>
+                }
+                else
+                {
+                    <text>Allocating pages is switched off for your account. Your role is <b>@(Model.RoleRead.Length > 0 ? Model.RoleRead : "(empty)")</b>, which is not allowed to change page permissions.</text>
+                }
+            </span>
+        </div>
+    }
+    else if (Model.Notice.Length > 0)
+    {
+        <div class="pagestogeneraluser-notice">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" /><path d="M12 9v5M12 17.2v.01" /></svg>
+            <span>@Model.Notice</span>
+        </div>
+    }
+
+    @* ===================== step 1 : preview user ===================== *@
+    <section class="pagestogeneraluser-card">
+        <div class="pagestogeneraluser-bar">
+            <span class="pagestogeneraluser-eyebrow">Step 1</span>
+            <h2>Preview user</h2>
+            <span class="pagestogeneraluser-div"></span>
+
+            <div class="pagestogeneraluser-selectwrap pagestogeneraluser-f-user">
+                <select class="pagestogeneraluser-select" id="pagestogeneraluserPreview" name="ddl_users" aria-label="General user">
+                    <option value="0">--Select general user--</option>
+                    @foreach (var user in Model.Users)
+                    {
+                        <option value="@user.Id">@user.Display</option>
+                    }
+                </select>
+                <span class="pagestogeneraluser-caret" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+                </span>
+            </div>
+
+            <div class="pagestogeneraluser-who" id="pagestogeneraluserWho" hidden>
+                <span class="pagestogeneraluser-avatar" id="pagestogeneraluserInitials" aria-hidden="true">--</span>
+                <div>
+                    <div class="pagestogeneraluser-who-name" id="pagestogeneraluserWhoName"></div>
+                    <div class="pagestogeneraluser-who-sub" id="pagestogeneraluserWhoSub"></div>
+                </div>
+            </div>
+            <span class="pagestogeneraluser-pill is-ok" id="pagestogeneraluserHasPill" hidden>0 allocated</span>
+
+            <span class="pagestogeneraluser-help" id="pagestogeneraluserHint">Picking a user auto-ticks the pages they already have.</span>
+
+            <span class="pagestogeneraluser-sp"></span>
+
+            <button type="button" class="pagestogeneraluser-btn is-danger" id="pagestogeneraluserDel" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M19 6l-1 14H6L5 6" /><path d="M10 11v6M14 11v6" /></svg>
+                Remove selected pages
+            </button>
+        </div>
+    </section>
+
+    @* ===================== step 2 : pages ===================== *@
+    <section class="pagestogeneraluser-card">
+        <div class="pagestogeneraluser-cardhead">
+            <span class="pagestogeneraluser-eyebrow">Step 2</span>
+            <h2>Pages</h2>
+            <span class="pagestogeneraluser-pill is-mute" id="pagestogeneraluserPagePill">0 selected</span>
+            <span class="pagestogeneraluser-sp"></span>
+            <div class="pagestogeneraluser-legend">
+                <span class="pagestogeneraluser-leg"><i class="pagestogeneraluser-dot is-restricted"></i>Restricted</span>
+                <span class="pagestogeneraluser-leg"><i class="pagestogeneraluser-dot is-council"></i>Council</span>
+                <span class="pagestogeneraluser-leg pagestogeneraluser-leg-plain">No dot = Normal</span>
+            </div>
+        </div>
+
+        <div class="pagestogeneraluser-tools">
+            <span class="pagestogeneraluser-help" id="pagestogeneraluserShown">@Model.DistinctPageCount pages</span>
+            <span class="pagestogeneraluser-sp"></span>
+            <div class="pagestogeneraluser-search">
+                <span class="pagestogeneraluser-mag" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.2-3.2" /></svg>
+                </span>
+                <input type="search" id="pagestogeneraluserSearch" name="txtSearch" placeholder="Search pages, categories&hellip;" autocomplete="off" aria-label="Search pages" />
+                <button type="button" class="pagestogeneraluser-x" id="pagestogeneraluserClear" hidden aria-label="Clear search">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+            </div>
+            <span class="pagestogeneraluser-seg">
+                <button type="button" class="pagestogeneraluser-btn is-ghost is-sm" id="pagestogeneraluserAllPages">Select all pages</button>
+                <button type="button" class="pagestogeneraluser-btn is-ghost is-sm" id="pagestogeneraluserNonePages">Clear</button>
+            </span>
+        </div>
+
+        <noscript>
+            <div class="pagestogeneraluser-notice">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" /><path d="M12 9v5M12 17.2v.01" /></svg>
+                <span>This page needs JavaScript. The page list and the allocate actions do not work with it switched off.</span>
+            </div>
+        </noscript>
+
+        <div class="pagestogeneraluser-scroll" id="pagestogeneraluserScroll">
+            <div id="pagestogeneraluserHost"></div>
+
+            <div class="pagestogeneraluser-state" id="pagestogeneraluserNoPages" hidden>
+                <span class="pagestogeneraluser-state-ic" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.2-3.2" /></svg>
+                </span>
+                <b>No pages found</b>
+                <p>Nothing matches &ldquo;<span id="pagestogeneraluserTerm"></span>&rdquo;. Try a shorter word, or clear the search.</p>
+                <button type="button" class="pagestogeneraluser-btn is-ghost is-sm" id="pagestogeneraluserNoClear">Clear search</button>
+            </div>
+        </div>
+
+        <div class="pagestogeneraluser-foot">
+            <span id="pagestogeneraluserPageFoot"><b>0</b> of <b>@Model.DistinctPageCount</b> pages selected</span>
+            <span class="pagestogeneraluser-sp"></span>
+            <span>Tick the pages, then choose who gets them in Step 3.</span>
+        </div>
+    </section>
+
+    @* ===================== step 3 : allocate to ===================== *@
+    <section class="pagestogeneraluser-card">
+        <div class="pagestogeneraluser-cardhead">
+            <span class="pagestogeneraluser-eyebrow">Step 3</span>
+            <h2>Allocate to</h2>
+            <span class="pagestogeneraluser-pill is-mute" id="pagestogeneraluserUserPill">0 selected</span>
+            <span class="pagestogeneraluser-sp"></span>
+            <span class="pagestogeneraluser-seg">
+                <button type="button" class="pagestogeneraluser-btn is-ghost is-sm" id="pagestogeneraluserAllUsers">Select all users</button>
+                <button type="button" class="pagestogeneraluser-btn is-ghost is-sm" id="pagestogeneraluserNoneUsers">Clear</button>
+            </span>
+        </div>
+
+        <div class="pagestogeneraluser-chips" id="pagestogeneraluserUsers"></div>
+
+        <div class="pagestogeneraluser-foot">
+            <span id="pagestogeneraluserSummary"><b>0</b> pages <span class="pagestogeneraluser-arrow">&rarr;</span> <b>0</b> users</span>
+            <span class="pagestogeneraluser-sp"></span>
+            <button type="button" class="pagestogeneraluser-btn is-ghost" id="pagestogeneraluserAllocAll" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5-9 5-9-5 9-5z" /><path d="M3 12l9 5 9-5" /><path d="M3 17l9 5 9-5" /></svg>
+                Allocate to all users
+            </button>
+            <button type="button" class="pagestogeneraluser-btn is-primary" id="pagestogeneraluserAllocSel" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 7" /></svg>
+                Allocate
+            </button>
+        </div>
+    </section>
+
+    @*
+        The two legacy controls that lived inside display:none blocks on the old page.
+        There is no <form> element here - every action is a JSON XHR - so these are
+        markers rather than live fields: they are kept so a diff against the .aspx shows
+        nothing was dropped, and so switching either back on is a one-line change in this
+        view plus the matching flag in PagesToGeneralUserOptions. HANDOVER points 4, 5.
+
+        lbUsers is deliberately NOT duplicated here: the Step 3 chips ARE lbUsers, drawn
+        differently. A second hidden copy would double the markup for every account.
+    *@
+    <div hidden aria-hidden="true">
+        <label><input type="checkbox" id="pagestogeneraluserReplaceAll" name="chkReplaceAll" /> Replace all existing pages</label>
+        <label><input type="checkbox" id="pagestogeneraluserSupport" name="cb_support" /> Support</label>
+    </div>
+</div>
+
+@* data islands - JsonSerializer escapes < as <, so a page name cannot close this tag *@
+<script type="application/json" id="pagestogeneraluserPagesData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Pages))</script>
+<script type="application/json" id="pagestogeneraluserUsersData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Users))</script>
+
+@* outside the page root so a card can never clip them *@
+<div class="pagestogeneraluser-toasts" id="pagestogeneraluserToasts" aria-live="polite" aria-atomic="false"></div>
+
+<script src="@Url.Content("~/js/pages-to-general-user.js?v=" + pagestogeneraluserAssetVersion)" defer></script>

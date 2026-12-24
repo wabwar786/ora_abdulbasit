@@ -1,0 +1,502 @@
+/* ===========================================================================
+   hotel-workspace.css                               route: /PropertySettings
+
+   Property Control as a Hotel Workspace: the list of properties on the left,
+   the selected property's tabs on the right. Every rule lives under
+   .hotelws-root and every class starts with hotelws-, so nothing here can
+   reach another page and no other page's class is reused. State is a chained
+   modifier (.hotelws-btn.is-primary), never a class on its own.
+   =========================================================================== */
+.hotelws-root {
+  --hotelws-navy: #1d3766;
+  --hotelws-navy-dark: #152a50;
+  --hotelws-navy-tint: #eef2f9;
+  --hotelws-ink: #182233;
+  --hotelws-muted: #5f6b82;
+  --hotelws-faint: #8b95a8;
+  --hotelws-line: #dfe5ee;
+  --hotelws-line-soft: #edf0f5;
+  --hotelws-card: #ffffff;
+  --hotelws-green: #15803d;
+  --hotelws-green-tint: #e7f6ec;
+  --hotelws-red: #d92d20;
+  --hotelws-red-tint: #fdecea;
+  --hotelws-amber: #b45309;
+  --hotelws-amber-tint: #fef3c7;
+  --hotelws-blue: #3d5a98;
+  --hotelws-grey: #8f98ab;
+  /* the app's fixed top bar: everything that sticks, sticks below it */
+  --hotelws-top: calc(var(--pms-master-header, 64px) + 12px);
+  --hotelws-rail-offset: calc(var(--pms-master-header, 64px) + 96px);
+  padding: 16px 20px 28px;
+  font-family: "Titillium Web", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--hotelws-ink);
+}
+.hotelws-root *, .hotelws-root *::before, .hotelws-root *::after { box-sizing: border-box; }
+.hotelws-root [hidden] { display: none !important; }
+.hotelws-root :is(button, input, select, textarea):where(:not(.propsettings-root *, .fiscalint-root *)) { font: inherit; color: inherit; }
+.hotelws-root :focus-visible:where(:not(.propsettings-root *, .fiscalint-root *)) { outline: 2px solid #6f9be6; outline-offset: 2px; }
+.hotelws-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hotelws-ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.hotelws-ic.is-right { transform: rotate(-90deg); }
+.hotelws-ic.is-left { transform: rotate(90deg); }
+.hotelws-spacer { flex: 1; }
+.hotelws-none { font-weight: 400; color: var(--hotelws-faint); }
+
+/* Buttons and fields */
+.hotelws-btn { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border: 1px solid var(--hotelws-line); border-radius: 7px; background: #fff; font-weight: 600; font-size: 13.5px; white-space: nowrap; cursor: pointer; }
+.hotelws-btn:hover { background: #f6f8fb; }
+.hotelws-btn.is-primary { background: var(--hotelws-navy); border-color: var(--hotelws-navy); color: #fff; }
+.hotelws-btn.is-primary:hover { background: var(--hotelws-navy-dark); }
+.hotelws-btn.is-danger { color: var(--hotelws-red); }
+.hotelws-btn.is-caps { text-transform: uppercase; letter-spacing: .03em; font-size: 12.5px; font-weight: 700; }
+.hotelws-btn.is-icon { width: 36px; padding: 0; justify-content: center; }
+.hotelws-btn.is-small { height: 30px; padding: 0 10px; font-size: 13px; }
+.hotelws-btn.is-icon.is-small { width: 30px; padding: 0; }
+.hotelws-btn.is-wide { width: 100%; justify-content: center; }
+.hotelws-btn.is-large { height: 42px; padding: 0 20px; font-size: 14.5px; }
+.hotelws-btn:disabled { opacity: .5; cursor: not-allowed; }
+.hotelws-link { border: 0; background: none; padding: 4px; color: var(--hotelws-navy); font-weight: 600; font-size: 12.5px; cursor: pointer; }
+.hotelws-input, .hotelws-select { width: 100%; height: 36px; padding: 0 11px; border: 1px solid var(--hotelws-line); border-radius: 7px; background: #fff; }
+.hotelws-select.is-auto { width: auto; min-width: 216px; }
+.hotelws-input::placeholder { color: var(--hotelws-faint); }
+.hotelws-input:disabled { background: #f6f8fb; color: var(--hotelws-faint); }
+.hotelws-input[aria-invalid="true"], .hotelws-select[aria-invalid="true"] { border-color: var(--hotelws-red); }
+.hotelws-label { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.hotelws-help { margin: 4px 0 0; font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-err { margin: 4px 0 0; font-size: 12.5px; font-weight: 600; color: var(--hotelws-red); }
+.hotelws-search { position: relative; display: block; }
+.hotelws-search .hotelws-ic { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--hotelws-faint); }
+.hotelws-search .hotelws-input { padding-left: 33px; }
+.hotelws-search.is-fixed { width: 230px; }
+.hotelws-check { width: 15px; height: 15px; margin: 0; accent-color: var(--hotelws-navy); cursor: pointer; }
+.hotelws-sw { position: relative; display: inline-block; width: 36px; height: 20px; flex: none; }
+.hotelws-sw input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.hotelws-sw span { position: absolute; inset: 0; border-radius: 20px; background: #d5dbe6; transition: background .15s; pointer-events: none; }
+.hotelws-sw span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
+.hotelws-sw input:checked + span { background: var(--hotelws-navy); }
+.hotelws-sw input:checked + span::after { transform: translateX(16px); }
+.hotelws-sw input:focus-visible + span { outline: 2px solid #6f9be6; outline-offset: 2px; }
+.hotelws-tag { display: inline-block; padding: 1px 8px; border-radius: 20px; background: #eef1f6; color: var(--hotelws-muted); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.hotelws-tag.is-added { background: var(--hotelws-green-tint); color: var(--hotelws-green); }
+.hotelws-tag.is-removed { background: var(--hotelws-red-tint); color: var(--hotelws-red); }
+.hotelws-tag.is-setup { background: var(--hotelws-amber-tint); color: var(--hotelws-amber); }
+
+/* Cards */
+.hotelws-card { background: var(--hotelws-card); border: 1px solid var(--hotelws-line); border-radius: 10px; }
+.hotelws-card-head { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--hotelws-line-soft); }
+.hotelws-card-ic { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 7px; background: var(--hotelws-navy-tint); color: var(--hotelws-navy); }
+.hotelws-card-title { margin: 0; font-size: 15px; font-weight: 700; }
+.hotelws-card-desc { margin: 2px 0 0; font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-card-body { padding: 14px 16px; }
+.hotelws-empty { margin: 0; padding: 26px 16px; text-align: center; color: var(--hotelws-muted); }
+.hotelws-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.hotelws-actions.is-center { justify-content: center; margin-top: 20px; }
+
+/* Page title */
+.hotelws-page { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+.hotelws-page-ic { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border: 1px solid var(--hotelws-line); border-radius: 8px; background: #fff; color: var(--hotelws-navy); }
+.hotelws-page h1 { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.2; }
+.hotelws-page p { margin: 1px 0 0; font-size: 13px; color: var(--hotelws-muted); }
+
+/* Layout: hotel list + workspace */
+.hotelws-layout { display: grid; grid-template-columns: 288px minmax(0, 1fr); gap: 16px; align-items: start; }
+.hotelws-main { min-width: 0; }
+/* The parts of the workspace that adapt to their own width. NOT .hotelws-main itself: a size
+   container is also the containing block of every position:fixed element inside it, and the
+   Property Settings toasts and the Fiscal Integration popup, which live inside their tabs, must
+   stay fixed to the window. Those two tabs are therefore outside any .hotelws-cq. */
+.hotelws-cq { container-type: inline-size; container-name: hotelwsmain; }
+
+/* Hotel list */
+.hotelws-rail { position: sticky; top: var(--hotelws-top); display: flex; flex-direction: column; max-height: calc(100vh - var(--hotelws-rail-offset)); overflow: hidden; }
+.hotelws-rail-top { display: grid; gap: 10px; padding: 12px; border-bottom: 1px solid var(--hotelws-line-soft); }
+.hotelws-rail-title { display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 700; }
+.hotelws-count { display: inline-block; min-width: 22px; padding: 1px 7px; border-radius: 20px; background: var(--hotelws-navy-tint); color: var(--hotelws-navy); font-size: 12px; font-weight: 700; text-align: center; }
+.hotelws-buckets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.hotelws-bucket { display: flex; justify-content: space-between; align-items: center; height: 32px; padding: 0 10px; border: 1px solid var(--hotelws-line); border-radius: 7px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.hotelws-bucket b { font-size: 12px; font-weight: 700; color: var(--hotelws-muted); }
+.hotelws-bucket.is-active { background: var(--hotelws-navy); border-color: var(--hotelws-navy); color: #fff; }
+.hotelws-bucket.is-active b { color: #fff; }
+.hotelws-rail-list { flex: 1; min-height: 120px; overflow: auto; padding: 6px; }
+.hotelws-hotel { position: relative; display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-left: 3px solid transparent; border-radius: 7px; background: none; text-align: left; cursor: pointer; }
+.hotelws-hotel:hover { background: #f6f8fb; }
+.hotelws-hotel.is-active { background: var(--hotelws-navy-tint); border-left-color: var(--hotelws-navy); }
+.hotelws-hotel-text { flex: 1; min-width: 0; }
+.hotelws-hotel-name { display: block; font-size: 14px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.hotelws-hotel-meta { display: block; font-size: 12px; color: var(--hotelws-muted); }
+.hotelws-hotel .hotelws-tag { margin-top: 2px; }
+.hotelws-dot { width: 8px; height: 8px; margin-top: 6px; flex: none; border-radius: 50%; background: var(--hotelws-grey); }
+.hotelws-dot.is-ta { background: var(--hotelws-blue); }
+.hotelws-dot.is-ti { background: var(--hotelws-grey); }
+.hotelws-dot.is-sa { background: var(--hotelws-green); }
+.hotelws-dot.is-si { background: var(--hotelws-red); }
+.hotelws-dot.is-request { border: 2px solid var(--hotelws-amber); background: #fff; }
+.hotelws-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; padding: 10px 12px; border-top: 1px solid var(--hotelws-line-soft); font-size: 11.5px; color: var(--hotelws-muted); }
+.hotelws-legend span { display: flex; align-items: center; gap: 6px; }
+.hotelws-legend .hotelws-dot { margin: 0; }
+
+/* Unsaved-changes guard */
+.hotelws-guard { position: sticky; top: var(--hotelws-top); z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; padding: 10px 14px; border: 1px solid #f3d38a; border-radius: 10px; background: var(--hotelws-amber-tint); color: #7a4a05; font-weight: 600; }
+
+/* Selected hotel header + setup strip + tabs */
+.hotelws-hcard { border-bottom: 0; border-radius: 10px 10px 0 0; box-shadow: inset 4px 0 0 var(--hotelws-navy); overflow: hidden; }
+.hotelws-hhead { display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 20px; }
+.hotelws-avatar { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 10px; background: var(--hotelws-navy); color: #fff; font-size: 16px; font-weight: 700; }
+.hotelws-hname { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-size: 20px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.hotelws-pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 20px; background: #eef1f6; color: var(--hotelws-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.hotelws-pill .hotelws-dot { margin: 0; }
+.hotelws-pill.is-sa { background: var(--hotelws-green-tint); color: var(--hotelws-green); }
+.hotelws-pill.is-si { background: var(--hotelws-red-tint); color: var(--hotelws-red); }
+.hotelws-pill.is-ta { background: var(--hotelws-navy-tint); color: var(--hotelws-blue); }
+.hotelws-htitle { min-width: 0; }
+.hotelws-hnote { margin: 3px 0 0; font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-hside { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 26px; margin-left: auto; }
+.hotelws-setup { display: flex; align-items: center; gap: 10px; padding: 5px 6px 5px 14px; border: 1px solid var(--hotelws-line); border-radius: 22px; background: #fbfcfe; }
+.hotelws-setup.is-bare { padding-right: 14px; }
+.hotelws-setup-label { font-size: 13px; font-weight: 700; }
+.hotelws-setup .hotelws-meter { width: 96px; }
+.hotelws-setup .hotelws-meter i { background: var(--hotelws-green); }
+.hotelws-setup-count { font-size: 12.5px; color: var(--hotelws-muted); white-space: nowrap; }
+.hotelws-setup .hotelws-btn { border-radius: 20px; }
+.hotelws-hfacts { display: flex; gap: 26px; margin: 0; }
+.hotelws-hfacts dt { font-size: 11.5px; color: var(--hotelws-faint); }
+.hotelws-hfacts dd { margin: 0; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.hotelws-tabs { display: flex; gap: 2px; padding: 0 12px 0 16px; border-top: 1px solid var(--hotelws-line-soft); border-bottom: 2px solid var(--hotelws-navy); overflow-x: auto; }
+.hotelws-tab { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 40px; margin-top: 6px; padding: 0 14px; border: 0; border-radius: 7px 7px 0 0; background: none; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.hotelws-tab:hover { background: #f3f5f9; }
+.hotelws-tab.is-active { background: var(--hotelws-navy); color: #fff; }
+.hotelws-tab-dot { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; }
+/* setup state shown inside the tab itself (replaces the old second row of step buttons) */
+.hotelws-tabstep { display: grid; place-items: center; width: 18px; height: 18px; flex: none; border-radius: 50%; font-size: 11px; font-weight: 700; line-height: 1; }
+.hotelws-tabstep .hotelws-ic { width: 11px; height: 11px; stroke-width: 3; }
+.hotelws-tabstep.is-done { background: var(--hotelws-green); color: #fff; }
+.hotelws-tabstep.is-next { background: var(--hotelws-navy); color: #fff; }
+.hotelws-tabstep.is-todo { background: #e3e8f0; color: var(--hotelws-muted); }
+.hotelws-tab.is-active .hotelws-tabstep.is-next, .hotelws-tab.is-active .hotelws-tabstep.is-todo { background: #fff; color: var(--hotelws-navy); }
+.hotelws-tab.is-active .hotelws-tabstep.is-done { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .9); }
+
+/* Panels */
+.hotelws-panel { margin-top: 14px; }
+.hotelws-panel-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 12px; }
+.hotelws-panel-heading { flex: 1 1 280px; min-width: 0; }
+.hotelws-panel-title { margin: 0; font-size: 17px; font-weight: 700; }
+.hotelws-panel-sub { margin: 1px 0 0; font-size: 13px; color: var(--hotelws-muted); }
+
+/* Shared form pieces */
+.hotelws-sub { margin: 0 0 10px; padding-left: 8px; border-left: 3px solid var(--hotelws-navy); font-size: 13px; font-weight: 700; }
+.hotelws-sub.is-next { margin-top: 18px; }
+.hotelws-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hotelws-fields.is-three { grid-template-columns: 1fr 1fr 1fr; }
+.hotelws-field { min-width: 0; }
+.hotelws-field.is-wide { grid-column: 1 / -1; }
+.hotelws-pass { position: relative; }
+.hotelws-pass .hotelws-input { padding-right: 58px; }
+.hotelws-pass button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
+.hotelws-row { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--hotelws-line-soft); }
+.hotelws-row:first-child { padding-top: 0; border-top: 0; }
+.hotelws-row:last-child { padding-bottom: 0; }
+.hotelws-row-text { flex: 1; min-width: 0; }
+.hotelws-row-title { font-weight: 600; }
+.hotelws-row-desc { font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-savebar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 14px; border: 1px solid var(--hotelws-line); border-radius: 10px; background: #fff; box-shadow: 0 -4px 14px rgba(24, 34, 51, .06); }
+.hotelws-savebar p { flex: 1; min-width: 200px; margin: 0; font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-savebar p.is-pending { font-size: 13.5px; font-weight: 600; color: var(--hotelws-ink); }
+
+/* New property wizard: the existing 3-step Property SignUp, inside the workspace */
+.hotelws-reg { display: grid; grid-template-columns: 320px minmax(0, 1fr); max-width: 1120px; margin: 0 auto; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 32px rgba(24, 34, 51, .07); }
+.hotelws-reg-side { display: flex; flex-direction: column; padding: 28px 24px 22px; border-right: 1px solid var(--hotelws-line-soft); background: linear-gradient(165deg, #ffffff 0%, #f1f6fb 48%, #e2eef5 100%); }
+.hotelws-reg-eyebrow { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--hotelws-navy); }
+.hotelws-reg-title { margin: 10px 0 8px; font-size: 21px; font-weight: 700; line-height: 1.25; }
+.hotelws-reg-lead { margin: 0 0 22px; font-size: 13.5px; color: var(--hotelws-muted); }
+.hotelws-reg-steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.hotelws-reg-step { position: relative; padding-bottom: 22px; }
+.hotelws-reg-stepbtn { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; }
+.hotelws-reg-stepbtn:disabled { cursor: default; }
+.hotelws-reg-stepbtn:not(:disabled):hover .hotelws-reg-step-name { text-decoration: underline; }
+.hotelws-reg-step::before { content: ""; position: absolute; left: 13px; top: 31px; bottom: 3px; width: 2px; border-radius: 2px; background: var(--hotelws-line); }
+.hotelws-reg-step:last-child { padding-bottom: 0; }
+.hotelws-reg-step:last-child::before { display: none; }
+.hotelws-reg-step.is-done::before { background: #bfe3cb; }
+.hotelws-reg-num { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--hotelws-line); border-radius: 50%; background: #fff; font-size: 12.5px; font-weight: 700; color: var(--hotelws-muted); }
+.hotelws-reg-num .hotelws-ic { width: 13px; height: 13px; stroke-width: 2.6; }
+.hotelws-reg-step.is-current .hotelws-reg-num { border-color: var(--hotelws-navy); background: var(--hotelws-navy); color: #fff; box-shadow: 0 0 0 4px rgba(29, 55, 102, .13); }
+.hotelws-reg-step.is-done .hotelws-reg-num { border-color: #bfe3cb; color: var(--hotelws-green); }
+.hotelws-reg-step-name { display: block; font-size: 14px; font-weight: 700; color: var(--hotelws-muted); }
+.hotelws-reg-step.is-current .hotelws-reg-step-name, .hotelws-reg-step.is-done .hotelws-reg-step-name { color: var(--hotelws-ink); }
+.hotelws-reg-step-desc { display: block; font-size: 12.5px; color: var(--hotelws-faint); white-space: pre-line; overflow-wrap: anywhere; }
+.hotelws-reg-listhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 0 0 12px; font-size: 12.5px; font-weight: 700; color: var(--hotelws-ink); }
+.hotelws-reg-listhead span + span { font-weight: 600; color: var(--hotelws-muted); }
+.hotelws-reg-listhead.is-after { margin: 18px 0 8px; padding-top: 14px; border-top: 1px dashed #c9d4e3; }
+.hotelws-reg-checks { display: grid; gap: 5px; margin: 8px 0 0 40px; padding: 0; list-style: none; font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-reg-checks.is-after { margin: 0; }
+.hotelws-reg-checks .hotelws-rule { display: flex; align-items: flex-start; min-width: 0; }
+.hotelws-reg-checks .hotelws-rule-dot { flex: none; margin-top: 2px; }
+.hotelws-reg-from { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid #cfdcf0; border-radius: 8px; background: var(--hotelws-navy-tint); font-size: 13px; }
+.hotelws-reg-from .hotelws-ic { margin-top: 2px; color: var(--hotelws-navy); }
+.hotelws-reg-after { margin: 8px 0 0; font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-reg-safe { display: flex; align-items: flex-start; gap: 8px; margin: auto 0 0; padding-top: 22px; font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-reg-safe .hotelws-ic { margin-top: 2px; color: var(--hotelws-navy); }
+.hotelws-reg-main { display: flex; flex-direction: column; min-width: 0; }
+.hotelws-reg-head { display: flex; align-items: flex-start; gap: 12px; padding: 26px 28px 4px; }
+.hotelws-reg-h { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.2; }
+.hotelws-reg-h:focus { outline: none; }
+.hotelws-reg-sub { margin: 3px 0 0; font-size: 13.5px; color: var(--hotelws-muted); }
+.hotelws-reg-progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 14px 28px 0; }
+.hotelws-reg-seg { height: 4px; border-radius: 4px; background: #e3e8f0; }
+.hotelws-reg-seg.is-done { background: var(--hotelws-green); }
+.hotelws-reg-seg.is-now { background: var(--hotelws-navy); }
+.hotelws-reg-body { display: grid; gap: 16px; padding: 18px 28px 24px; }
+.hotelws-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.hotelws-group-title { margin: 0 0 10px; padding: 0 0 0 8px; border-left: 3px solid var(--hotelws-navy); font-size: 13px; font-weight: 700; }
+.hotelws-help.is-ok { color: var(--hotelws-green); font-weight: 600; }
+.hotelws-help.is-note { color: var(--hotelws-amber); }
+.hotelws-rules { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-rule { display: inline-flex; align-items: center; gap: 7px; }
+.hotelws-rule.is-ok { color: var(--hotelws-green); font-weight: 600; }
+.hotelws-rule-dot { display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1.5px solid #c3cbd9; border-radius: 50%; }
+.hotelws-rule.is-ok .hotelws-rule-dot { border-color: var(--hotelws-green); background: var(--hotelws-green); }
+.hotelws-rule.is-ok .hotelws-rule-dot::after { content: ""; width: 6px; height: 3px; border-left: 1.5px solid #fff; border-bottom: 1.5px solid #fff; transform: translateY(-1px) rotate(-45deg); }
+.hotelws-passtools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.hotelws-passtools .hotelws-help { margin: 0; }
+.hotelws-reg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: auto; padding: 14px 28px; border-top: 1px solid var(--hotelws-line-soft); background: #fbfcfe; }
+.hotelws-reg-foot-note { font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-reg .hotelws-input, .hotelws-reg .hotelws-select { height: 40px; background: #f8fafc; }
+.hotelws-reg .hotelws-input:focus, .hotelws-reg .hotelws-select:focus { background: #fff; }
+.hotelws-reg .hotelws-input[aria-invalid="true"], .hotelws-reg .hotelws-select[aria-invalid="true"] { background: #fff5f4; }
+.hotelws-req { color: var(--hotelws-red); }
+.hotelws-optional { font-weight: 400; color: var(--hotelws-faint); }
+.hotelws-eye { position: absolute; right: 4px; top: 50%; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: none; color: var(--hotelws-muted); transform: translateY(-50%); cursor: pointer; }
+.hotelws-pass .hotelws-eye { right: 4px; }
+.hotelws-strength { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.hotelws-strength i { height: 3px; border-radius: 3px; background: #e3e8f0; }
+.hotelws-strength.is-s1 i:nth-child(1) { background: var(--hotelws-red); }
+.hotelws-strength.is-s2 i:nth-child(-n+2) { background: #f59e0b; }
+.hotelws-strength.is-s3 i { background: var(--hotelws-green); }
+.hotelws-hint { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 12.5px; color: var(--hotelws-faint); }
+.hotelws-hint .hotelws-ic { width: 14px; height: 14px; margin-top: 2px; }
+.hotelws-file { position: relative; display: flex; align-items: center; gap: 8px; }
+.hotelws-file-pick { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1px dashed #b9c6dc; border-radius: 7px; background: #f8fafc; color: var(--hotelws-muted); font-size: 13.5px; cursor: pointer; }
+.hotelws-file-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hotelws-file:focus-within .hotelws-file-pick { outline: 2px solid #6f9be6; outline-offset: 2px; }
+.hotelws-file.is-chosen .hotelws-file-pick { border-style: solid; background: #fff; color: var(--hotelws-ink); }
+.hotelws-file-thumb { flex: none; width: 26px; height: 26px; border-radius: 5px; object-fit: cover; }
+.hotelws-file-thumb:not([hidden]) + .hotelws-ic { display: none; }
+.hotelws-divider { display: flex; align-items: center; gap: 12px; margin: 4px 0 0; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--hotelws-muted); }
+.hotelws-divider::after { content: ""; flex: 1; height: 1px; background: var(--hotelws-line); }
+.hotelws-taxgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.hotelws-taxbox { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border: 1px solid var(--hotelws-line); border-radius: 8px; background: #fff; }
+.hotelws-taxbox-name { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; font-weight: 600; cursor: pointer; }
+.hotelws-taxbox-rate { display: flex; align-items: center; gap: 6px; color: var(--hotelws-faint); }
+.hotelws-reg .hotelws-taxbox-rate .hotelws-input { width: 64px; height: 32px; padding: 0 8px; text-align: center; color: var(--hotelws-ink); font-weight: 600; }
+.hotelws-reg .hotelws-taxbox-rate .hotelws-input:disabled { color: var(--hotelws-faint); font-weight: 400; }
+.hotelws-checkline { display: flex; align-items: center; gap: 10px; width: fit-content; font-weight: 600; cursor: pointer; }
+
+/* Details tab */
+.hotelws-detgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.hotelws-facts { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px 12px; margin: 0; }
+.hotelws-facts dt { font-size: 13px; color: var(--hotelws-muted); }
+.hotelws-facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* Settings tab */
+
+/* Permissions tab */
+.hotelws-permbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; }
+.hotelws-permbar .hotelws-search { flex: 1; min-width: 200px; }
+.hotelws-permsum { display: flex; align-items: center; gap: 10px; margin-right: 6px; font-size: 13px; color: var(--hotelws-muted); white-space: nowrap; }
+.hotelws-permsum b { font-size: 16px; color: var(--hotelws-ink); }
+.hotelws-meter { display: block; width: 120px; height: 6px; border-radius: 6px; background: #e3e8f0; overflow: hidden; }
+.hotelws-meter i { display: block; height: 100%; border-radius: 6px; background: var(--hotelws-navy); transition: width .2s; }
+.hotelws-seg { display: inline-flex; border: 1px solid var(--hotelws-line); border-radius: 7px; overflow: hidden; }
+.hotelws-seg button { height: 34px; padding: 0 12px; border: 0; border-left: 1px solid var(--hotelws-line); background: #fff; font-size: 13px; font-weight: 600; color: var(--hotelws-muted); cursor: pointer; }
+.hotelws-seg button:first-child { border-left: 0; }
+.hotelws-seg button.is-active { background: var(--hotelws-navy-tint); color: var(--hotelws-navy); }
+.hotelws-permgrid { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 14px; align-items: start; margin-top: 14px; }
+.hotelws-modnav { position: sticky; top: var(--hotelws-top); display: grid; gap: 2px; padding: 6px; }
+.hotelws-mod { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; align-items: center; width: 100%; padding: 8px 10px; border: 0; border-left: 3px solid transparent; border-radius: 7px; background: none; text-align: left; cursor: pointer; }
+.hotelws-mod:hover { background: #f6f8fb; }
+.hotelws-mod.is-active { background: var(--hotelws-navy-tint); border-left-color: var(--hotelws-navy); }
+.hotelws-mod-name { display: flex; align-items: center; gap: 7px; font-weight: 600; }
+.hotelws-mod-count { font-size: 12px; color: var(--hotelws-muted); font-variant-numeric: tabular-nums; }
+.hotelws-mod .hotelws-meter { grid-column: 1 / -1; width: 100%; height: 4px; }
+.hotelws-mod-dot { width: 7px; height: 7px; border-radius: 50%; background: #f59e0b; }
+.hotelws-pages-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 14px; border-bottom: 1px solid var(--hotelws-line-soft); }
+.hotelws-pages-title { margin: 0; font-size: 15px; font-weight: 700; }
+.hotelws-pgroup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 14px; border-top: 1px solid var(--hotelws-line-soft); background: #f8fafc; }
+.hotelws-pgroup:first-child .hotelws-pgroup-head { border-top: 0; }
+.hotelws-pgroup-name { margin: 0; font-size: 13.5px; font-weight: 700; }
+.hotelws-pgroup-count { font-size: 12.5px; color: var(--hotelws-muted); }
+.hotelws-pageline { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 6px 14px 6px 11px; border-top: 1px solid var(--hotelws-line-soft); border-left: 3px solid #b5c0d6; }
+.hotelws-pageline.is-added { background: #f4fbf6; }
+.hotelws-pageline.is-removed { background: #fef7f6; }
+.hotelws-page-name { font-weight: 600; cursor: pointer; }
+.hotelws-pageline.is-off .hotelws-page-name { font-weight: 400; color: var(--hotelws-muted); }
+.hotelws-page-file { font-size: 12.5px; color: var(--hotelws-faint); overflow-wrap: anywhere; }
+.hotelws-page-acts { font-size: 12.5px; color: var(--hotelws-muted); white-space: nowrap; }
+.hotelws-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 14px 10px 62px; border-left: 3px solid #b5c0d6; }
+.hotelws-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--hotelws-line); border-radius: 6px; background: #fff; font-size: 12.5px; cursor: pointer; }
+.hotelws-popwrap { position: relative; }
+.hotelws-pop { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 20; width: 272px; max-height: 300px; overflow: auto; padding: 8px; border: 1px solid var(--hotelws-line); border-radius: 10px; background: #fff; box-shadow: 0 10px 30px rgba(24, 34, 51, .14); }
+.hotelws-pop p { margin: 2px 6px 6px; font-size: 12px; color: var(--hotelws-muted); }
+.hotelws-pop label { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 6px; font-size: 13.5px; cursor: pointer; }
+.hotelws-pop label:hover { background: #f6f8fb; }
+.hotelws-pop .hotelws-popall { margin-bottom: 4px; border-bottom: 1px solid var(--hotelws-line-soft); border-radius: 6px 6px 0 0; font-weight: 600; }
+
+/* Subscription tab */
+.hotelws-subgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 14px; align-items: start; }
+
+/* Fiscal tab */
+
+/* Demo feedback + version */
+.hotelws-toast { position: fixed; right: 20px; top: calc(var(--pms-master-header, 64px) + 14px); z-index: 3100; max-width: min(520px, calc(100vw - 40px)); padding: 10px 16px; border-radius: 8px; background: #182233; color: #fff; font-size: 13.5px; box-shadow: 0 10px 30px rgba(24, 34, 51, .25); }
+/* a trial request, and the confirmation after Create Account */
+.hotelws-request { max-width: 760px; }
+.hotelws-request-head { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-bottom: 1px solid var(--hotelws-line-soft); }
+.hotelws-request-body { display: grid; gap: 16px; padding: 18px 20px 20px; }
+.hotelws-request-body .hotelws-actions { margin: 0; }
+.hotelws-done { max-width: 720px; margin: 0 auto; padding: 34px 32px 26px; border-radius: 14px; text-align: center; box-shadow: 0 12px 32px rgba(24, 34, 51, .07); }
+.hotelws-done-mark { display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--hotelws-green-tint); color: var(--hotelws-green); }
+.hotelws-done-mark .hotelws-ic { width: 24px; height: 24px; stroke-width: 2.6; }
+.hotelws-done-h { margin: 14px 0 6px; font-size: 22px; font-weight: 700; line-height: 1.2; }
+.hotelws-done-h:focus { outline: none; }
+.hotelws-done-p { max-width: 540px; margin: 0 auto; color: var(--hotelws-muted); }
+.hotelws-done-p b { color: var(--hotelws-ink); }
+.hotelws-done-box { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 20px 0 0; border: 1px solid var(--hotelws-line); border-radius: 10px; overflow: hidden; background: var(--hotelws-line); text-align: left; }
+.hotelws-done-box > div { padding: 10px 14px; background: #fff; }
+.hotelws-done-box dt { font-size: 12px; color: var(--hotelws-muted); }
+.hotelws-done-box dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.hotelws-done .hotelws-help { min-height: 18px; margin-top: 10px; }
+.hotelws-done-foot { max-width: 580px; margin: 6px auto 0; font-size: 12.5px; color: var(--hotelws-faint); }
+.hotelws-ver { margin: 18px 0 0; text-align: right; font-size: 11.5px; color: var(--hotelws-faint); }
+
+/* Narrow workspace (small laptop with the app sidebar open) */
+@container hotelwsmain (max-width: 980px) {
+  .hotelws-taxgrid { grid-template-columns: 1fr; gap: 8px; }
+}
+@container hotelwsmain (max-width: 900px) {
+  .hotelws-tab > .hotelws-tab-ic { display: none; }
+  .hotelws-tab { gap: 6px; padding: 0 10px; font-size: 13.5px; }
+  .hotelws-tabs { padding: 0 8px 0 12px; }
+  .hotelws-tabstep { width: 16px; height: 16px; font-size: 10.5px; }
+}
+@container hotelwsmain (max-width: 860px) {
+  .hotelws-detgrid, .hotelws-subgrid { grid-template-columns: 1fr; }
+  .hotelws-hhead { flex-wrap: wrap; }
+  .hotelws-hside { margin-left: 0; flex-basis: 100%; justify-content: flex-start; }
+  .hotelws-permgrid { grid-template-columns: 1fr; }
+  .hotelws-modnav { position: static; display: flex; flex-wrap: wrap; gap: 4px; }
+  .hotelws-mod { width: auto; border-left: 0; border: 1px solid var(--hotelws-line); }
+  .hotelws-mod.is-active { border-color: var(--hotelws-navy); }
+  .hotelws-mod .hotelws-meter { display: none; }
+  .hotelws-search.is-fixed { width: 200px; }
+}
+@container hotelwsmain (max-width: 780px) {
+  .hotelws-reg { grid-template-columns: 1fr; }
+  .hotelws-reg-side { padding: 18px 20px; border-right: 0; border-bottom: 1px solid var(--hotelws-line-soft); }
+  .hotelws-reg-lead, .hotelws-reg-after, .hotelws-reg-safe, .hotelws-reg-step-desc, .hotelws-reg-checks, .hotelws-reg-listhead.is-after { display: none; }
+  .hotelws-reg-title { margin-bottom: 14px; font-size: 18px; }
+  .hotelws-reg-steps { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+  .hotelws-reg-step { padding-bottom: 0; }
+  .hotelws-reg-stepbtn { gap: 8px; align-items: center; }
+  .hotelws-reg-progress { margin-left: 20px; margin-right: 20px; }
+  .hotelws-reg-step::before { display: none; }
+  .hotelws-reg-head, .hotelws-reg-body, .hotelws-reg-foot { padding-left: 20px; padding-right: 20px; }
+}
+@container hotelwsmain (max-width: 520px) {
+  .hotelws-done { padding: 26px 18px 20px; }
+  .hotelws-done-box { grid-template-columns: 1fr; }
+  .hotelws-fields, .hotelws-fields.is-three { grid-template-columns: 1fr; }
+  .hotelws-facts { grid-template-columns: 104px minmax(0, 1fr); }
+  .hotelws-page-file { display: none; }
+  .hotelws-acts { padding-left: 14px; }
+}
+@media screen and (max-width: 1180px) {
+  .hotelws-layout { grid-template-columns: 248px minmax(0, 1fr); }
+}
+@media screen and (max-width: 900px) {
+  .hotelws-layout { grid-template-columns: 1fr; }
+  .hotelws-rail { position: static; max-height: none; }
+  .hotelws-rail-list { max-height: 216px; }
+}
+@media print {
+  .hotelws-rail, .hotelws-tabs, .hotelws-setup, .hotelws-savebar, .hotelws-toast, .hotelws-guard, .hotelws-ver { display: none !important; }
+  .hotelws-layout { display: block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hotelws-root * { transition: none !important; }
+}
+
+/* ===========================================================================
+   Added for the live page (not in the design draft): the question dialog, the
+   busy cover, and the small pieces the real data needs.
+   =========================================================================== */
+.hotelws-toast.is-error { background: #8f1d14; }
+.hotelws-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.hotelws-input.is-short { width: 110px; height: 32px; }
+.hotelws-anchor { color: var(--hotelws-navy); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.hotelws-secret { padding: 2px 8px; border: 1px solid var(--hotelws-line); border-radius: 6px; background: #f6f8fb; font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 13px; overflow-wrap: anywhere; user-select: all; }
+.hotelws-alert { margin: 0 28px 14px; padding: 10px 14px; border: 1px solid #f1b3ad; border-radius: 8px; background: var(--hotelws-red-tint); color: #8f1d14; font-size: 13.5px; font-weight: 600; }
+.hotelws-alert.is-page { margin: 0 0 12px; }
+.hotelws-range { width: 100%; height: 28px; margin: 4px 0 0; accent-color: var(--hotelws-navy); cursor: pointer; }
+.hotelws-rangeticks { display: flex; justify-content: space-between; margin: 0 2px 6px; font-size: 11.5px; color: var(--hotelws-faint); }
+.hotelws-rail.is-plain .hotelws-rail-list { max-height: none; }
+.hotelws-none-view { max-width: 760px; }
+.hotelws-ver b { font-weight: 600; color: var(--hotelws-muted); }
+
+/* one dialog for every "are you sure / enter your password" the older screens asked */
+.hotelws-dialog { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: 20px; background: rgba(24, 34, 51, .46); }
+.hotelws-dialog-box { width: min(440px, 100%); max-height: calc(100vh - 40px); overflow: auto; border-radius: 12px; background: #fff; box-shadow: 0 24px 60px rgba(24, 34, 51, .32); }
+.hotelws-dialog-head { padding: 16px 20px 0; }
+.hotelws-dialog-title { margin: 0; font-size: 16.5px; font-weight: 700; line-height: 1.3; }
+.hotelws-dialog-body { display: grid; gap: 12px; padding: 10px 20px 4px; }
+.hotelws-dialog-text { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.hotelws-dialog-sub { margin: 0; font-size: 13px; color: var(--hotelws-muted); }
+.hotelws-dialog-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 14px 20px 18px; }
+.hotelws-dialog .hotelws-err { margin: 0; }
+
+.hotelws-busy { position: fixed; inset: 0; z-index: 3050; display: grid; place-items: center; background: rgba(255, 255, 255, .62); }
+.hotelws-busy-box { display: inline-flex; align-items: center; gap: 12px; padding: 12px 18px; border: 1px solid var(--hotelws-line); border-radius: 10px; background: #fff; box-shadow: 0 12px 32px rgba(24, 34, 51, .16); font-weight: 600; }
+.hotelws-busy-spin { width: 18px; height: 18px; border: 2.5px solid var(--hotelws-line); border-top-color: var(--hotelws-navy); border-radius: 50%; animation: hotelws-spin .8s linear infinite; }
+@keyframes hotelws-spin { to { transform: rotate(360deg); } }
+
+/* ---- the existing screens, sitting inside their tabs --------------------------------------
+   Property Settings and Fiscal Integration keep their own markup, stylesheet and script. Only
+   what repeats the workspace is taken off: their page padding, and their own property picker
+   (the property is chosen once, in the list on the left). */
+.hotelws-root .propsettings-root { max-width: none; margin: 0; padding: 0; font-family: inherit; }
+.hotelws-root .propsettings-savebar { margin-left: 0; margin-right: 0; }
+.hotelws-root .propsettings-bar { display: none; }
+.hotelws-root .propsettings-head-actions { flex-wrap: wrap; justify-content: flex-end; }
+.hotelws-root .fiscalint-root { font-family: inherit; }
+.hotelws-root .fiscalint-page { padding: 0; }
+.hotelws-root .fiscalint-scope { display: none; }
+/* That screen lays itself out by the width of the WINDOW; in here it has a column. When the column
+   is narrower than its table, the tab scrolls sideways instead of the whole page. (Not done for
+   Property Settings: its save bar sticks to the bottom of the window and must keep doing so.) */
+.hotelws-panel.is-fiscal { min-width: 0; overflow-x: auto; }
+.hotelws-select.is-copy { width: auto; max-width: 240px; height: 36px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hotelws-busy-spin { animation: none; }
+}
+@media print {
+  .hotelws-dialog, .hotelws-busy { display: none !important; }
+}
+
+/* v1.2: the module list scrolls inside its own box; the script keeps that box inside the window */
+.hotelws-modnav { max-height: calc(100vh - var(--hotelws-top) - 84px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; align-content: start; }
+@container hotelwsmain (max-width: 860px) {
+  .hotelws-modnav { max-height: none; overflow: visible; }
+}
+/* v1.3: no accent line on the left of the property header; links may carry an icon */
+.hotelws-hcard { box-shadow: none; }
+.hotelws-link { display: inline-flex; align-items: center; gap: 5px; }
+.hotelws-link .hotelws-ic { width: 14px; height: 14px; }
+/* v1.2: New property sits at the right end of the page heading */
+.hotelws-page-act { flex: none; margin-left: auto; }
+@media screen and (max-width: 640px) {
+  .hotelws-page { flex-wrap: wrap; }
+  .hotelws-page-act { width: 100%; margin-left: 0; }
+}

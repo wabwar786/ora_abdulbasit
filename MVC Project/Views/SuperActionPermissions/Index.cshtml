@@ -1,0 +1,142 @@
+@model Orapmshms.Models.SuperActionPermissionsViewModel
+@{
+    ViewData["Title"] = "Super Action Permissions";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/SuperActionPermissions.css" asp-append-version="true" />
+}
+
+<div class="superactionperms-root" id="superActionPermsRoot"
+     data-users-url="@Url.Action("Users", "SuperActionPermissions")"
+     data-cards-url="@Url.Action("Cards", "SuperActionPermissions")"
+     data-save-url="@Url.Action("Save", "SuperActionPermissions")"
+     data-max-hotels="@Model.MaxHotels"
+     data-max-users="@Model.MaxUsers">
+    <header class="superactionperms-head">
+        <div class="superactionperms-head-main">
+            <span class="superactionperms-head-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="8" r="3.5"/><path d="M2.5 20a7 7 0 0 1 12-4.9"/><circle cx="18" cy="17.5" r="2.6"/><path d="M18 13.4v1.5M18 20.1v1.5M14.5 15.5l1.3.75M20.2 18.75l1.3.75M21.5 15.5l-1.3.75M15.8 18.75l-1.3.75"/></svg>
+            </span>
+            <div>
+                <h1 class="superactionperms-title">Super Action Permissions</h1>
+                <p class="superactionperms-subtitle">Pick hotels, then the users of those hotels. Only the pages and actions all of them share are shown.</p>
+            </div>
+        </div>
+        <div class="superactionperms-head-actions">
+            <div class="superactionperms-filterwrap" id="superActionPermsFilterWrap">
+                <svg class="superactionperms-filter-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input type="search" class="superactionperms-filter" id="superActionPermsSearch" name="superActionPermsSearch" placeholder="Search permissions" autocomplete="off" aria-label="Search permissions" disabled />
+                <button type="button" class="superactionperms-filter-clear" id="superActionPermsSearchClear" aria-label="Clear search">&times;</button>
+                <span class="superactionperms-filter-count" id="superActionPermsSearchCount" hidden></span>
+            </div>
+            <button type="button" class="superactionperms-btn" id="superActionPermsSaveTop" disabled>Save permissions</button>
+        </div>
+    </header>
+
+    <div class="superactionperms-bar">
+        <label class="superactionperms-bar-label" for="superActionPermsHotelsMsInput">Hotels</label>
+        <div class="superactionperms-bar-row">
+            <div class="superactionperms-ms" id="superActionPermsHotelsMs" data-kind="hotels">
+                <div class="superactionperms-ms-field" id="superActionPermsHotelsMsField">
+                    <input type="text" class="superactionperms-ms-input" id="superActionPermsHotelsMsInput" name="superActionPermsHotelsMsInput" placeholder="Select hotel(s)" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="superActionPermsHotelsMsPop" />
+                </div>
+                <svg class="superactionperms-ms-caret" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                <div class="superactionperms-ms-pop" id="superActionPermsHotelsMsPop" role="listbox" aria-multiselectable="true" hidden>
+                    @foreach (var hotel in Model.Hotels)
+                    {
+                        <div class="superactionperms-ms-opt@(hotel.IsMainUsers ? " superactionperms-is-system" : "")" data-value="@hotel.Value" role="option" aria-selected="false"><span class="superactionperms-tick"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg></span><span>@hotel.Text</span></div>
+                    }
+                    <div class="superactionperms-ms-none" id="superActionPermsHotelsMsNone" hidden>No hotel matches that name.</div>
+                </div>
+            </div>
+            <div>
+                <button type="button" class="superactionperms-btn-ghost superactionperms-pos" id="superActionPermsHotelsSelectAll" title="Select all hotels">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Select all
+                </button>
+                <button type="button" class="superactionperms-btn-ghost superactionperms-neg" id="superActionPermsHotelsClear" title="Clear hotels">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    Clear
+                </button>
+            </div>
+        </div>
+        <label class="superactionperms-bar-label" for="superActionPermsUsersMsInput">Users</label>
+        <div class="superactionperms-bar-row">
+            <div class="superactionperms-ms superactionperms-is-off" id="superActionPermsUsersMs" data-kind="users">
+                <div class="superactionperms-ms-field" id="superActionPermsUsersMsField">
+                    <input type="text" class="superactionperms-ms-input" id="superActionPermsUsersMsInput" name="superActionPermsUsersMsInput" placeholder="Select user(s)" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="superActionPermsUsersMsPop" />
+                </div>
+                <svg class="superactionperms-ms-caret" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                <div class="superactionperms-ms-pop" id="superActionPermsUsersMsPop" role="listbox" aria-multiselectable="true" hidden>
+                    <div class="superactionperms-ms-none" id="superActionPermsUsersMsNone" hidden>No user matches that name.</div>
+                </div>
+            </div>
+            <div>
+                <button type="button" class="superactionperms-btn-ghost superactionperms-pos" id="superActionPermsUsersSelectAll" title="Select all users" disabled>
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Select all
+                </button>
+                <button type="button" class="superactionperms-btn-ghost superactionperms-neg" id="superActionPermsUsersClear" title="Clear users" disabled>
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    Clear
+                </button>
+            </div>
+        </div>
+        <div class="superactionperms-bar-foot" id="superActionPermsBarFoot" hidden>
+            <span><b id="superActionPermsHotelCount">0</b> <span id="superActionPermsHotelWord">hotels</span></span>
+            <span><b id="superActionPermsUserCount">0</b> <span id="superActionPermsUserWord">users</span></span>
+            <span><b id="superActionPermsPageCount">0</b> common pages</span>
+            <span><b id="superActionPermsPermCount">0</b> permissions &middot; <b id="superActionPermsOnCount">0</b> on</span>
+            <span class="superactionperms-badge superactionperms-ok" id="superActionPermsStatus"><i></i>Permissions loaded successfully</span>
+        </div>
+    </div>
+
+    <div class="superactionperms-alert" id="superActionPermsErr" role="alert" hidden="@(string.IsNullOrEmpty(Model.ErrorMessage) ? "hidden" : null)">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v5M12 16.5v.01"/></svg>
+        <span id="superActionPermsErrText">@(string.IsNullOrEmpty(Model.ErrorMessage) ? "Something went wrong." : Model.ErrorMessage)</span>
+        <button type="button" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <div class="superactionperms-sk" aria-hidden="true">
+        <div class="superactionperms-sk-card">
+            <div class="superactionperms-sk-line" style="width:180px"></div>
+            <div class="superactionperms-sk-grid"><div class="superactionperms-sk-box"></div><div class="superactionperms-sk-box"></div><div class="superactionperms-sk-box"></div><div class="superactionperms-sk-box"></div><div class="superactionperms-sk-box"></div><div class="superactionperms-sk-box"></div></div>
+        </div>
+        <div class="superactionperms-sk-card">
+            <div class="superactionperms-sk-line" style="width:140px"></div>
+            <div class="superactionperms-sk-grid"><div class="superactionperms-sk-box"></div><div class="superactionperms-sk-box"></div><div class="superactionperms-sk-box"></div><div class="superactionperms-sk-box"></div></div>
+        </div>
+    </div>
+
+    <div class="superactionperms-empty superactionperms-noresult" id="superActionPermsNoResult">
+        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <b>No records found</b>
+        <span id="superActionPermsNoResultText">Nothing matches your search.</span>
+    </div>
+
+    <div class="superactionperms-empty" id="superActionPermsEmpty"></div>
+
+    @* The category cards are written in here by the Cards action when the selection changes. *@
+    <div id="superActionPermsCards"></div>
+
+
+
+    <div class="superactionperms-savebar" id="superActionPermsSaveBar" hidden>
+        <span class="superactionperms-dirty" id="superActionPermsDirty" hidden><i></i><span id="superActionPermsDirtyText">0 changed</span></span>
+        <span class="superactionperms-hint">Saving writes these permissions to every selected user.</span>
+        <div class="superactionperms-savebar-actions">
+            <button type="button" class="superactionperms-btn-ghost" id="superActionPermsReset">Reset changes</button>
+            <button type="button" class="superactionperms-btn" id="superActionPermsSaveBottom">Save permissions</button>
+        </div>
+    </div>
+    <div class="superactionperms-token" id="superActionPermsToken" hidden>
+        @Html.AntiForgeryToken()
+    </div>
+</div>
+
+<div class="superactionperms-toasts" id="superActionPermsToasts" aria-live="polite"></div>
+
+@section Scripts {
+    <script src="~/js/SuperActionPermissions.js" asp-append-version="true"></script>
+}

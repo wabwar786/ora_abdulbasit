@@ -1,0 +1,236 @@
+@model Orapmshms.Models.HotelsToUserPageViewModel
+@{
+    ViewData["Title"] = "Hotels to User";
+
+    // ONE place to bump when the browser is serving a cached stylesheet or script.
+    // The same number is stamped on the page root as data-hotelstouser-build, so
+    // F12 -> Elements tells you in two seconds whether the new files are live.
+    // HANDOVER point 6.
+    const string hotelstouserAssetVersion = "20261005b";
+}
+
+@*
+    Hotels to User - was HotelsToUser.aspx.
+
+    Every control of the old page is here: the Users dropdown (ddl_hotels), the
+    Restricted / Council legend, the Allocate button (Button1) and the Delete button
+    (btnShow), which stays hidden exactly as Visible="false" had it. The hotel cards are
+    the RoomsRepeater.
+
+    The hotels travel with the page as JSON instead of as a postback per selection, so
+    changing the user in the dropdown costs nothing at all - the old page went to the
+    server and re-rendered the whole form every time.
+
+    The stylesheet and the script are linked here rather than through a layout section:
+    this module must not depend on a section name that may not exist in _PmsLayout.cshtml,
+    and it must not edit that file either.
+*@
+
+@* Url.Content, not a bare "~/": the tilde is expanded by UrlResolutionTagHelper, which
+   only exists when the host _ViewImports.cshtml adds the MVC tag helpers - and this
+   module must not depend on that file. HANDOVER point 7. *@
+<link rel="stylesheet" href="@Url.Content("~/css/hotels-to-user.css?v=" + hotelstouserAssetVersion)" />
+
+<div class="hotelstouser-root"
+     id="hotelstouserRoot"
+     data-hotelstouser-build="@hotelstouserAssetVersion"
+     data-allocate-url="@Url.Action("Allocate", "HotelsToUser")"
+     data-can-allocate="@(Model.CanAllocate ? "1" : "0")"
+     data-token-header="@Model.AntiforgeryHeaderName"
+     data-token-field="@Model.AntiforgeryFieldName">
+
+    @Html.AntiForgeryToken()
+
+    <div class="hotelstouser-head">
+        <span class="hotelstouser-head-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 10h1m4 0h1M9 14h1m4 0h1M10 21v-4h4v4" /></svg>
+        </span>
+        <div>
+            <h1 class="hotelstouser-title">Hotels to User</h1>
+            <p class="hotelstouser-subtitle">Select a user, tick the hotels they may access, then allocate.</p>
+        </div>
+    </div>
+
+    @if (Model.LoadError.Length > 0)
+    {
+        <section class="hotelstouser-card">
+            <div class="hotelstouser-state is-error">
+                <span class="hotelstouser-state-ic">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 8v5M12 16h.01" /></svg>
+                </span>
+                <b>@Model.LoadError</b>
+                <p>If it keeps happening, tell your administrator.</p>
+            </div>
+        </section>
+    }
+    else
+    {
+        @if (!Model.CanAllocate)
+        {
+            <div class="hotelstouser-notice" role="status">
+                <span class="hotelstouser-notice-ic" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg>
+                </span>
+                @if (Model.ConfigError.Length > 0)
+                {
+                    <span><b>Allocate is switched off.</b> @Model.ConfigError</span>
+                }
+                else if (Model.Permission == Orapmshms.Models.HotelsToUserAllocatePermission.Unknown)
+                {
+                    <span>
+                        <b>Allocate is switched off.</b>
+                        Your account role could not be confirmed, so this page is read-only for now.
+                        Reload the page, and tell your administrator if it stays this way.
+                    </span>
+                }
+                else
+                {
+                    <span>
+                        <b>Allocate is switched off.</b>
+                        Your account role is
+                        <code class="hotelstouser-code">@(Model.CurrentRole.Length > 0 ? Model.CurrentRole : "(none)")</code>,
+                        which is not allowed to change hotel access. See HANDOVER point 2.
+                    </span>
+                }
+            </div>
+        }
+
+        <!-- ============================ step 1 : the user ============================ -->
+        <section class="hotelstouser-card">
+            <div class="hotelstouser-cardhead">
+                <span class="hotelstouser-eyebrow">Step 1</span>
+                <h2>Select user</h2>
+                <span class="hotelstouser-spacer"></span>
+                <div class="hotelstouser-legend">
+                    <span class="hotelstouser-leg"><span class="hotelstouser-dot is-restricted"></span>Restricted</span>
+                    <span class="hotelstouser-leg"><span class="hotelstouser-dot is-council"></span>Council</span>
+                </div>
+            </div>
+
+            <div class="hotelstouser-bar">
+                <div class="hotelstouser-field">
+                    <label class="hotelstouser-label" for="hotelstouserUser">Users <sup>*</sup></label>
+                    <div class="hotelstouser-selectwrap">
+                        @* aria-required, not the native required attribute: this page has no form
+                           element, the script reads the value itself, and a native required could
+                           block the submit of a form a future layout might wrap around it. *@
+                        <select class="hotelstouser-select"
+                                id="hotelstouserUser"
+                                name="UserId"
+                                aria-required="true">
+                            <option value="@Orapmshms.Models.HotelsToUserRules.UsersSelectValue">@Orapmshms.Models.HotelsToUserRules.UsersSelectCaption</option>
+                            @foreach (var user in Model.Users)
+                            {
+                                <option value="@user.UserId"
+                                        data-email="@user.Email"
+                                        data-have="@user.CurrentHotelCount"
+                                        data-hotel="@user.HotelName">@user.UserName</option>
+                            }
+                        </select>
+                        <span class="hotelstouser-caret" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+                        </span>
+                    </div>
+                </div>
+
+                <span class="hotelstouser-div" id="hotelstouserDiv" hidden></span>
+
+                <div class="hotelstouser-who" id="hotelstouserWho" hidden>
+                    <span class="hotelstouser-avatar" id="hotelstouserInitials" aria-hidden="true"></span>
+                    <div class="hotelstouser-who-txt">
+                        <div class="hotelstouser-who-name" id="hotelstouserWhoName"></div>
+                        <div class="hotelstouser-who-sub" id="hotelstouserWhoSub"></div>
+                    </div>
+                </div>
+
+                <span class="hotelstouser-spacer"></span>
+
+                <div class="hotelstouser-acts">
+                    @* btnShow in the old page carried Visible="false", so it never rendered and
+                       its handler never ran. It is kept here, hidden, with no endpoint behind
+                       it - btn_DeleteClick operated on PagesToHotelsTB, a different table left
+                       over from the PagesToHotel page. HANDOVER point 4. *@
+                    <button type="button" class="hotelstouser-btn is-danger" id="hotelstouserDelete" hidden>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" /></svg>
+                        Delete
+                    </button>
+                    <button type="button" class="hotelstouser-btn is-primary" id="hotelstouserAllocate" disabled="@(Model.CanAllocate ? null : "disabled")">
+                        <span id="hotelstouserAllocIc" class="hotelstouser-btn-ic">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+                        </span>
+                        <span id="hotelstouserAllocTx">Allocate</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================ step 2 : the hotels =========================== -->
+        <section class="hotelstouser-card">
+            <div class="hotelstouser-cardhead">
+                <span class="hotelstouser-eyebrow">Step 2</span>
+                <h2>Hotels</h2>
+                <span class="hotelstouser-pill is-mute" id="hotelstouserCount">0 selected</span>
+                <span class="hotelstouser-pill is-warn" id="hotelstouserDirty" hidden>Unsaved</span>
+                <span class="hotelstouser-spacer"></span>
+                <button type="button" class="hotelstouser-btn is-ghost is-sm" id="hotelstouserAll" disabled>Select all</button>
+                <button type="button" class="hotelstouser-btn is-ghost is-sm" id="hotelstouserNone" disabled>Clear</button>
+            </div>
+
+            <div class="hotelstouser-gridwrap">
+
+                <div class="hotelstouser-state" id="hotelstouserIdle">
+                    <span class="hotelstouser-state-ic">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6" /><path d="M4.5 20.5c0-3.8 3.4-6 7.5-6s7.5 2.2 7.5 6" /></svg>
+                    </span>
+                    <b>No user selected</b>
+                    <p>Choose a user above to start allocating hotels.</p>
+                </div>
+
+                <div class="hotelstouser-grid" id="hotelstouserGrid" hidden></div>
+
+                <div class="hotelstouser-state" id="hotelstouserEmpty" hidden>
+                    <span class="hotelstouser-state-ic">
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V8l7-4 7 4v13" /><path d="m4 4 16 16" /></svg>
+                    </span>
+                    <b>No hotels found</b>
+                    <p>There are no hotels in HotelsSignUpTB to allocate.</p>
+                </div>
+
+            </div>
+
+            <div class="hotelstouser-foot" id="hotelstouserFoot" hidden>
+                <span id="hotelstouserFootNote"></span>
+                <span class="hotelstouser-spacer"></span>
+                <span>Allocate replaces this user&rsquo;s whole hotel list.</span>
+            </div>
+        </section>
+
+        @* The hotels travel as JSON, not as markup the script has to read back.
+           The DEFAULT encoder is used on purpose: it turns "<" into <, so a hotel
+           named "</script>" is written as text and can never close this element.
+           (JavaScriptEncoder.UnsafeRelaxedJsonEscaping would leave "<" alone - never use
+           it here.) *@
+        <script type="application/json" id="hotelstouserData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(
+            Model.Hotels,
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)))</script>
+    }
+</div>
+
+@* the overlay and the toasts live outside the page root so a card can never clip them *@
+<div class="hotelstouser-toasts" id="hotelstouserToasts" role="status" aria-live="polite" aria-atomic="false"></div>
+<div class="hotelstouser-veil" id="hotelstouserVeil" hidden></div>
+<div class="hotelstouser-modal" id="hotelstouserModal" hidden role="dialog" aria-modal="true" aria-labelledby="hotelstouserModalTitle">
+    <div class="hotelstouser-modal-head">
+        <span class="hotelstouser-warn" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" /></svg>
+        </span>
+        <h3 id="hotelstouserModalTitle">Unsaved changes</h3>
+    </div>
+    <div class="hotelstouser-modal-body" id="hotelstouserModalBody"></div>
+    <div class="hotelstouser-modal-foot">
+        <button type="button" class="hotelstouser-btn is-ghost" id="hotelstouserNo">Stay here</button>
+        <button type="button" class="hotelstouser-btn is-danger" id="hotelstouserYes">Discard &amp; switch</button>
+    </div>
+</div>
+
+<script src="@Url.Content("~/js/hotels-to-user.js?v=" + hotelstouserAssetVersion)" defer></script>

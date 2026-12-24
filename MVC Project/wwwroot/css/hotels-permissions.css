@@ -1,0 +1,1575 @@
+/* =============================================================
+   Hotels Permissions (build 20261125c)
+   Part 1 is the Assign Module (pages-to-hotel) stylesheet, unchanged.
+   Part 2, at the end, styles each page's actions (prefix hotelsperms-).
+   ============================================================= */
+.pagestohotel-root {
+    --pagestohotel-ink: #16233A;
+    --pagestohotel-ink-2: #33425C;
+    --pagestohotel-muted: #6B7A93;
+    --pagestohotel-soft: #93A1B5;
+    --pagestohotel-line: #E7ECF4;
+    --pagestohotel-line-2: #F1F5FA;
+    --pagestohotel-navy: #102F5C;
+    --pagestohotel-navy-hover: #0B2347;
+    --pagestohotel-blue-soft: #EBF1F8;
+    --pagestohotel-band: #F8FAFC;
+    --pagestohotel-red: #D63B3B;
+    --pagestohotel-red-soft: #FCE9E9;
+    --pagestohotel-green: #15803D;
+
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    width: 100%;
+    max-width: none;
+    margin: 0 auto;
+
+    /* The gutter is the module's own, so the page never touches the sidebar
+       or the right edge whatever the layout around it does. box-sizing is
+       border-box below, so it does not widen the page. */
+    padding: 6px 18px 0;
+
+    color: var(--pagestohotel-ink);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+/* The root itself is included: it carries the page gutter, and with the
+   default content-box that padding would be ADDED to width:100% and push the
+   page 36px wider than its container. */
+.pagestohotel-root,
+.pagestohotel-root *,
+.pagestohotel-root *::before,
+.pagestohotel-root *::after { box-sizing: border-box; }
+
+/* The stacking rules below set display on the table, which would otherwise
+   beat the browser's own [hidden] rule and show every state at once. */
+.pagestohotel-root [hidden] { display: none !important; }
+
+.pagestohotel-label {
+    display: block;
+    font-size: 10px; font-weight: 700; letter-spacing: .4px;
+    text-transform: uppercase; color: var(--pagestohotel-muted);
+}
+
+/* ---------- cards ---------- */
+.pagestohotel-card {
+    border: 1px solid var(--pagestohotel-line); border-radius: 12px; background: #fff;
+    box-shadow: 0 1px 2px rgba(22, 35, 58, .04);
+    overflow: hidden;
+}
+
+/* ---------- search ---------- */
+.pagestohotel-search { position: relative; width: 340px; }
+
+.pagestohotel-search .pagestohotel-input {
+    padding-left: 32px; padding-right: 30px;
+}
+
+.pagestohotel-search-icon {
+    position: absolute; left: 10px; bottom: 9px;
+    width: 15px; height: 15px; pointer-events: none;
+    color: var(--pagestohotel-soft);
+}
+
+.pagestohotel-search-clear {
+    position: absolute; right: 6px; bottom: 6px;
+    width: 22px; height: 22px;
+    display: none; align-items: center; justify-content: center;
+    border: 0; border-radius: 5px; background: transparent;
+    color: var(--pagestohotel-soft);
+    font: inherit; font-size: 15px; line-height: 1; cursor: pointer;
+}
+.pagestohotel-search-clear:hover {
+    background: var(--pagestohotel-line-2); color: var(--pagestohotel-ink-2);
+}
+.pagestohotel-search.pagestohotel-has-value .pagestohotel-search-clear { display: inline-flex; }
+
+/* ---------- inputs ---------- */
+.pagestohotel-input {
+    width: 100%; height: 34px; margin-top: 5px; padding: 0 11px;
+    border: 1px solid var(--pagestohotel-line); border-radius: 8px;
+    background: var(--pagestohotel-band);
+    font: inherit; font-size: 12.5px; color: var(--pagestohotel-ink);
+}
+.pagestohotel-input:focus {
+    outline: none; background: #fff;
+    border-color: #3E6592; box-shadow: 0 0 0 3px rgba(16, 47, 92, .10);
+}
+.pagestohotel-input::placeholder { color: var(--pagestohotel-soft); }
+
+.pagestohotel-select {
+    height: 30px; padding: 0 26px 0 9px;
+    border: 1px solid var(--pagestohotel-line); border-radius: 7px;
+    background: #fff url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%236B7A93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center;
+    background-size: 11px;
+    font: inherit; font-size: 12px; color: var(--pagestohotel-ink-2);
+    -webkit-appearance: none; -moz-appearance: none; appearance: none;
+    cursor: pointer;
+}
+.pagestohotel-select:focus {
+    outline: none; border-color: #3E6592; box-shadow: 0 0 0 3px rgba(16, 47, 92, .10);
+}
+
+/* ---------- buttons ---------- */
+.pagestohotel-btn {
+    height: 34px; padding: 0 18px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border: 1px solid transparent; border-radius: 8px;
+    font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    cursor: pointer; text-decoration: none;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+.pagestohotel-btn svg { width: 14px; height: 14px; flex: none; }
+
+.pagestohotel-btn-primary { background: var(--pagestohotel-navy); color: #fff; }
+.pagestohotel-btn-primary:hover { background: var(--pagestohotel-navy-hover); color: #fff; }
+
+.pagestohotel-btn-ghost {
+    background: #fff; border-color: var(--pagestohotel-line); color: var(--pagestohotel-ink-2);
+}
+.pagestohotel-btn-ghost:hover {
+    background: var(--pagestohotel-line-2); border-color: #C9D6E6; color: var(--pagestohotel-navy);
+}
+
+.pagestohotel-btn:focus-visible { outline: 2px solid var(--pagestohotel-navy); outline-offset: 2px; }
+
+.pagestohotel-table {
+    width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pagestohotel-table thead th {
+    position: sticky; top: 0; z-index: 2;
+    height: 36px; padding: 0 14px;
+    background: var(--pagestohotel-band);
+    box-shadow: inset 0 -1px 0 var(--pagestohotel-line);
+    font-size: 10px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+    color: var(--pagestohotel-muted); text-align: left; white-space: nowrap;
+}
+
+.pagestohotel-table tbody td {
+    height: 42px; padding: 0 14px;
+    border-bottom: 1px solid var(--pagestohotel-line-2);
+    color: var(--pagestohotel-ink-2); vertical-align: middle; white-space: nowrap;
+}
+.pagestohotel-table tbody tr:last-child td { border-bottom: 0; }
+.pagestohotel-table tbody tr { transition: background-color .12s; }
+.pagestohotel-table tbody tr:hover td { background: #F6F9FD; }
+
+/* Rate Plan and Room Type are the two columns the eye scans for, so both
+   carry the same quiet blue chip. */
+.pagestohotel-chip {
+    display: inline-block; max-width: 180px; padding: 3px 9px;
+    border: 1px solid transparent; border-radius: 6px;
+    font-size: 12px; font-weight: 600;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    vertical-align: middle;
+}
+
+/* ---------- states ---------- */
+.pagestohotel-state {
+    padding: 34px 16px; text-align: center;
+    font-size: 12.5px; color: var(--pagestohotel-muted);
+}
+
+@keyframes pagestohotel-shimmer {
+    from { background-position: 100% 50%; }
+    to { background-position: 0 50%; }}
+
+@media screen and (max-width: 640px) {
+    .pagestohotel-root { padding: 6px 12px 0; }
+    .pagestohotel-search { width: 100%; }
+
+    /* the table stacks: no horizontal scrolling on a phone */
+    .pagestohotel-table,
+.pagestohotel-table tbody,
+.pagestohotel-table tr,
+.pagestohotel-table td { display: block; width: 100%; }
+    .pagestohotel-table thead { display: none; }
+    .pagestohotel-table tbody tr {
+        padding: 11px 14px; border-bottom: 1px solid var(--pagestohotel-line-2);
+    }
+    .pagestohotel-table tbody tr:last-child { border-bottom: 0; }
+    .pagestohotel-table tbody td {
+        height: auto; padding: 3px 0; border: 0; white-space: normal;
+    }
+    .pagestohotel-table tbody td::before {
+        content: attr(data-label);
+        display: block; margin-bottom: 2px;
+        font-size: 10px; font-weight: 700; letter-spacing: .4px;
+        text-transform: uppercase; color: var(--pagestohotel-muted);
+    }
+    .pagestohotel-chip { max-width: none; white-space: normal; }
+
+    /* Method and Receipt are centred in the grid; stacked, they have to read
+       as plain left-aligned fields like every other one. */
+    .pagestohotel-table tbody td[data-label="Method"],
+.pagestohotel-table tbody td[data-label="Receipt"] { text-align: left !important; }}
+/* =============================================================
+   AddPages - the parts this page adds on top of the shared theme
+   foundation. Every class is prefixed pagestohotel-; the custom
+   properties live on .pagestohotel-root, never on :root.
+   ============================================================= */
+
+/* ---------- cards ---------- */
+
+.pagestohotel-card {
+    padding: 0;
+    margin-bottom: 18px;
+    overflow: visible;
+    border: 1px solid var(--pagestohotel-line);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(16, 47, 92, .05), 0 8px 24px -14px rgba(16, 47, 92, .22);
+}
+
+.pagestohotel-card:last-of-type { margin-bottom: 0; }
+
+/* ---------- page header ---------- */
+
+.pagestohotel-pagehead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 18px;
+}
+
+.pagestohotel-pagetitle { display: flex; align-items: center; gap: 12px; }
+
+.pagestohotel-pagemark {
+    width: 34px; height: 34px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+    background: var(--pagestohotel-blue-soft);
+    border: 1px solid #D9E4F1;
+    color: var(--pagestohotel-navy);
+}
+
+.pagestohotel-pagemark svg { width: 17px; height: 17px; }
+
+.pagestohotel-pagetext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.pagestohotel-pageh1 {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--pagestohotel-ink);
+    line-height: 1.2;
+}
+
+.pagestohotel-pagesub {
+    font-size: 12px;
+    color: var(--pagestohotel-muted);
+    line-height: 1.3;
+}
+
+/* ---------- card head ---------- */
+
+/* a defined head bar - the table underneath then starts on a clean edge
+   instead of floating under loose controls */
+.pagestohotel-cardhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 16px;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--pagestohotel-line);
+    border-radius: 12px 12px 0 0;
+    background: linear-gradient(180deg, #FDFEFF 0%, var(--pagestohotel-band) 100%);
+}
+
+.pagestohotel-cardtitle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: -.005em;
+    text-transform: none;
+    color: var(--pagestohotel-ink);
+}
+
+/* a plain hairline icon reads as a section marker; the filled tile read as
+   decoration and made the head look busier than the data below it */
+.pagestohotel-cardtitle svg {
+    width: 15px; height: 15px;
+    flex: none;
+    color: var(--pagestohotel-navy);
+}
+
+.pagestohotel-headtools { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+
+.pagestohotel-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 2px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--pagestohotel-blue-soft);
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--pagestohotel-navy);
+    white-space: nowrap;
+}
+
+.pagestohotel-badge b {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the search strip ---------- */
+
+/* the page's own pair of buttons sits beside the box; the box itself filters
+   as you type, so Search is a confirmation rather than the only way */
+.pagestohotel-searchbar { display: flex; align-items: center; gap: 7px; }
+
+.pagestohotel-searchbar .pagestohotel-search { width: 240px; }
+.pagestohotel-searchbar .pagestohotel-input { margin-top: 0; }
+.pagestohotel-searchbar .pagestohotel-search-clear { bottom: 6px; }
+
+/* dates and ids are read, not clicked - a chip around each one was pure
+   decoration and made twelve rows look like a hundred controls */
+
+/* ---------- modals ---------- */
+
+.pagestohotel-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(16, 35, 58, .45);
+    backdrop-filter: blur(2px);
+}
+
+/* display:flex above beats the browser's own [hidden] { display:none }, so
+   without this the overlay stays laid over the page while invisible and
+   swallows every click on it. */
+.pagestohotel-overlay[hidden] { display: none; }
+
+.pagestohotel-modal {
+    width: 420px;
+    max-width: 100%;
+    max-height: calc(100vh - 40px);
+    overflow: auto;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(16, 47, 92, .3);
+    animation: pagestohotel-pop .18s ease-out;
+}
+
+@keyframes pagestohotel-pop {
+    from { opacity: 0; transform: translateY(-8px) scale(.99); }
+    to { opacity: 1; transform: none; }}
+
+.pagestohotel-modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--pagestohotel-line);
+}
+
+.pagestohotel-modal-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--pagestohotel-navy);
+}
+
+.pagestohotel-modal-x {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--pagestohotel-muted);
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.pagestohotel-modal-x:hover { background: var(--pagestohotel-line-2); color: var(--pagestohotel-ink); }
+
+.pagestohotel-modal-body { padding: 16px; }
+
+.pagestohotel-modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    padding: 13px 16px;
+    border-top: 1px solid var(--pagestohotel-line);
+    background: var(--pagestohotel-band);
+    border-radius: 0 0 12px 12px;
+}
+
+/* ---------- the toast ---------- */
+
+.pagestohotel-toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 1060;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    min-width: 260px;
+    max-width: min(400px, calc(100vw - 36px));
+    padding: 11px 12px;
+    border-left: 3px solid var(--pagestohotel-navy);
+    border-radius: 0 8px 8px 0;
+    background: var(--pagestohotel-blue-soft);
+    color: var(--pagestohotel-navy);
+    box-shadow: 0 16px 38px rgba(16, 47, 92, .18);
+    font-size: 12px;
+    animation: pagestohotel-toast-in .22s ease-out;
+}
+
+.pagestohotel-toast[hidden] { display: none; }
+.pagestohotel-toast-icon { flex: none; width: 15px; height: 15px; margin-top: 1px; }
+.pagestohotel-toast-text { flex: 1; }
+.pagestohotel-toast-success .pagestohotel-toast-icon { color: var(--pagestohotel-green); }
+.pagestohotel-toast-error { border-left-color: var(--pagestohotel-red); }
+.pagestohotel-toast-error .pagestohotel-toast-icon { color: var(--pagestohotel-red); }
+
+.pagestohotel-toast-x {
+    flex: none;
+    width: 18px; height: 18px;
+    padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 4px;
+    background: transparent; color: inherit;
+    font-size: 16px; line-height: 1; cursor: pointer; opacity: .55;
+}
+
+.pagestohotel-toast-x:hover { opacity: 1; background: rgba(16, 47, 92, .1); }
+
+@keyframes pagestohotel-toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }}
+
+/* ---------- the loading overlay ---------- */
+
+.pagestohotel-loading {
+    position: fixed;
+    inset: 0;
+    z-index: 1070;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(16, 35, 58, .35);
+}
+
+.pagestohotel-loading[hidden] { display: none; }
+
+.pagestohotel-spinner {
+    width: 34px;
+    height: 34px;
+    border: 3px solid rgba(255, 255, 255, .45);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: pagestohotel-spin .7s linear infinite;
+}
+
+@keyframes pagestohotel-spin { to { transform: rotate(360deg); }}
+
+/* ---------- responsive ---------- */
+
+@media screen and (max-width: 860px) {
+    .pagestohotel-cardhead { align-items: flex-start; }
+    .pagestohotel-searchbar { width: 100%; }
+    .pagestohotel-searchbar .pagestohotel-search { flex: 1; width: auto; }}
+
+@media screen and (max-width: 560px) {
+    .pagestohotel-searchbar { flex-wrap: wrap; }
+    .pagestohotel-searchbar .pagestohotel-search { width: 100%; flex: none; }
+    .pagestohotel-searchbar .pagestohotel-btn { flex: 1; }
+    .pagestohotel-modal-foot { flex-direction: column-reverse; }
+    .pagestohotel-modal-foot .pagestohotel-btn { width: 100%; }}
+
+/* ---------- print ----------
+
+   The page has no print button and none was added. This only keeps a browser's
+   own Ctrl+P sane. */
+@media print {
+    @page { size: A4 landscape; margin: 10mm; }
+
+    .pagestohotel-card { border: 0; box-shadow: none; padding: 0; }}
+
+/* =============================================================
+   VIEW TABS
+   Requests | Trial | Approved | Expired. Requests shows the trial
+   request grid; the other three are the same properties grid with
+   its own slice of the rows, so the three never overlap.
+   ============================================================= */
+/* no container strip - the tabs sit straight on the page background */
+
+.pagestohotel-card[hidden] { display: none; }
+
+
+/* =============================================================
+   THE PAGE ITSELF
+   A form card over a grid card. The form is the page's own five
+   fields in one row; the grid is its GridView.
+   ============================================================= */
+
+/* ---------- the status pill (lblStatus) ---------- */
+
+.pagestohotel-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.pagestohotel-status svg { width: 12px; height: 12px; flex: none; }
+
+/* display:inline-flex above out-ranks the browser's own [hidden] rule, so
+   the pill needs this to actually disappear when it has nothing to say. */
+.pagestohotel-status[hidden] { display: none; }
+
+/* a plain message, neither success nor failure */
+.pagestohotel-status-idle {
+    background: var(--pagestohotel-band);
+    border-color: var(--pagestohotel-line);
+    color: var(--pagestohotel-muted);
+}
+
+.pagestohotel-status-ok {
+    background: #E6F4EA;
+    border-color: #BFE2CB;
+    color: var(--pagestohotel-green);
+}
+
+.pagestohotel-status-err {
+    background: var(--pagestohotel-red-soft);
+    border-color: #E3B6B6;
+    color: var(--pagestohotel-red);
+}
+
+@keyframes pagestohotel-landed {
+    from { background: #E9F3EC; }
+    to { background: transparent; }}
+
+/* ---------- the empty state ---------- */
+
+.pagestohotel-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    padding: 34px 20px;
+    text-align: center;
+}
+
+.pagestohotel-empty-mark {
+    width: 40px; height: 40px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 11px;
+    background: var(--pagestohotel-band);
+    border: 1px solid var(--pagestohotel-line);
+    color: var(--pagestohotel-soft);
+}
+
+.pagestohotel-empty-mark svg { width: 18px; height: 18px; }
+
+.pagestohotel-empty b {
+    font-size: 13px; font-weight: 650; color: var(--pagestohotel-ink-2);
+}
+
+.pagestohotel-empty span {
+    font-size: 12px; color: var(--pagestohotel-muted);
+}
+
+/* ---------- the confirm dialog ---------- */
+
+.pagestohotel-warn { display: flex; align-items: flex-start; gap: 12px; }
+
+.pagestohotel-warn-mark {
+    width: 34px; height: 34px; flex: none;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 9px;
+    background: var(--pagestohotel-red-soft);
+    color: var(--pagestohotel-red);
+}
+
+.pagestohotel-warn-mark svg { width: 16px; height: 16px; }
+.pagestohotel-warn-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+
+.pagestohotel-warn-text b {
+    font-size: 13.5px; font-weight: 700; letter-spacing: -.01em;
+    color: var(--pagestohotel-ink);
+}
+
+.pagestohotel-warn-text span {
+    font-size: 12.5px; line-height: 1.45; color: var(--pagestohotel-ink-2);
+}
+
+.pagestohotel-target {
+    display: block;
+    margin: 10px 0 0;
+    padding: 9px 12px;
+    border: 1px solid var(--pagestohotel-line);
+    border-radius: 7px;
+    background: var(--pagestohotel-band);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--pagestohotel-ink);
+    word-break: break-word;
+}
+
+.pagestohotel-btn-danger {
+    background: var(--pagestohotel-red);
+    border-color: var(--pagestohotel-red);
+    color: #fff;
+}
+
+.pagestohotel-btn-danger:hover { background: #BE2F2F; border-color: #BE2F2F; color: #fff; }
+
+/* ---------- the page-load error banner ---------- */
+
+.pagestohotel-banner {
+    display: flex; align-items: center; gap: 9px;
+    margin: 0 0 14px;
+    padding: 11px 14px;
+    border: 1px solid #E3B6B6;
+    border-left: 3px solid var(--pagestohotel-red);
+    border-radius: 8px;
+    background: var(--pagestohotel-red-soft);
+    font-size: 12.5px; font-weight: 600; color: #8E2727;
+}
+
+/* ---------- the quiet "of N total" ---------- */
+
+.pagestohotel-filtered {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--pagestohotel-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.pagestohotel-filtered[hidden] { display: none; }
+
+/* ---------- grid head band + row hover ----------
+   The head carries the soft blue already used elsewhere in the theme
+   (the editing row, the record badge) instead of the near-white band, so
+   the column names read as a header and not as a first row.
+
+   Hover is deliberately a touch stronger than the default: the rows here
+   are tall and the eye needs to hold its line across seven columns. It
+   stays BELOW the editing tint, which is the same blue at full strength. */
+
+.pagestohotel-table thead th {
+    background: var(--pagestohotel-blue-soft);
+    color: var(--pagestohotel-ink-2);
+    box-shadow: inset 0 -1px 0 var(--pagestohotel-line);
+}
+
+.pagestohotel-table tbody tr:hover td { background: #F0F5FB; }
+/* =========================================================================
+   PagesToHotel - the blocks this page has and no other page does.
+
+   Everything above this file is the shared chrome already approved on the
+   earlier modules. Nothing here introduces a new colour, font or radius;
+   it only arranges the parts this page needs.
+   ========================================================================= */
+
+/* ---------- the legend, in the page header ----------
+   The original put three coloured dots in the header to say what a page
+   card's left strip means. Same information, same place, in theme colours. */
+
+.pagestohotel-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.pagestohotel-key {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--pagestohotel-muted);
+    white-space: nowrap;
+}
+
+.pagestohotel-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex: none;
+}
+
+/* Restricted is the page's show=0 state, so it borrows the theme's red.
+   Council is its own group - the theme's green. Normal is the quiet one. */
+.pagestohotel-dot-restricted { background: var(--pagestohotel-red); }
+.pagestohotel-dot-council { background: var(--pagestohotel-green); }
+.pagestohotel-dot-normal { background: var(--pagestohotel-soft); }
+
+/* ---------- the one Select all ----------
+   ONE master checkbox, at the top, for every page on the screen. There is
+   deliberately no second one inside each category block. */
+
+.pagestohotel-selectall {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--pagestohotel-line);
+    border-radius: 8px;
+    background: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--pagestohotel-ink-2);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+
+.pagestohotel-selectall:hover { border-color: var(--pagestohotel-soft); }
+
+/* ---------- the two-column layout ----------
+   Pages on the left, the hotel controls on the right, exactly as the page
+   had it. The right column is fixed so the page cards keep a steady width. */
+
+.pagestohotel-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 14px;
+    align-items: start;
+}
+
+/* ---------- the toolbar above the pages ---------- */
+
+.pagestohotel-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+}
+
+/* The shared component pins its search to 240px, which is right beside a
+   grid header but too narrow here - this toolbar has the whole width and the
+   placeholder was being cut. It takes the room the buttons do not. */
+.pagestohotel-toolbar .pagestohotel-searchbar { flex: 1; min-width: 260px; }
+.pagestohotel-toolbar .pagestohotel-searchbar .pagestohotel-search { width: auto; flex: 1; }
+
+/* The three icon buttons. The original drew them as 44px white squares with
+   a coloured glyph; these are the theme's own 34px icon buttons, with the
+   action's colour on the glyph only - the same reading, a quieter frame. */
+.pagestohotel-tools {
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.pagestohotel-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--pagestohotel-line);
+    background: #fff;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--pagestohotel-ink-2);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color .12s, background-color .12s, color .12s;
+}
+
+.pagestohotel-tool svg { width: 15px; height: 15px; flex: none; }
+
+.pagestohotel-tool:hover:not(:disabled) {
+    border-color: var(--pagestohotel-soft);
+    background: var(--pagestohotel-band);
+}
+
+.pagestohotel-tool:disabled { opacity: .5; cursor: not-allowed; }
+
+/* allocate to selected - the primary action, so it is the navy button */
+.pagestohotel-tool-go {
+    background: var(--pagestohotel-navy);
+    border-color: var(--pagestohotel-navy);
+    color: #fff;
+}
+.pagestohotel-tool-go:hover:not(:disabled) {
+    background: var(--pagestohotel-navy-hover);
+    border-color: var(--pagestohotel-navy-hover);
+    color: #fff;
+}
+
+/* allocate to ALL hotels - reaches every property, so it is marked */
+.pagestohotel-tool-all { color: var(--pagestohotel-navy); }
+.pagestohotel-tool-all svg { color: var(--pagestohotel-navy); }
+
+.pagestohotel-tool-del { color: var(--pagestohotel-red); }
+.pagestohotel-tool-del:hover:not(:disabled) {
+    border-color: #E3B6B6;
+    background: var(--pagestohotel-red-soft);
+    color: var(--pagestohotel-red);
+}
+
+/* how many are ticked right now - the original never said */
+.pagestohotel-picked {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--pagestohotel-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pagestohotel-catname {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--pagestohotel-ink);
+    min-width: 0;
+}
+
+.pagestohotel-catname svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    color: var(--pagestohotel-soft);
+}
+
+.pagestohotel-catcount {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--pagestohotel-muted);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the Support chip ----------
+   Disabled until its page is ticked, exactly as the page behaved. */
+
+.pagestohotel-support {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    padding: 3px 8px 3px 6px;
+    border: 1px dashed var(--pagestohotel-line);
+    border-radius: 999px;
+    background: var(--pagestohotel-band);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--pagestohotel-muted);
+    cursor: pointer;
+    user-select: none;
+    transition: opacity .12s, border-color .12s, color .12s;
+}
+
+.pagestohotel-support-off {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.pagestohotel-support-on {
+    border-style: solid;
+    border-color: #BFE2CB;
+    background: #E6F4EA;
+    color: var(--pagestohotel-green);
+}
+
+/* ---------- the checkboxes ----------
+   One size, one accent, everywhere on the page. */
+
+.pagestohotel-root .pagestohotel-check {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    margin: 0;
+    -webkit-appearance: none;
+    appearance: none;
+    color-scheme: light;
+    border: 1px solid #9AA5B4;
+    border-radius: 3px;
+    background: #fff;
+    box-shadow: none;
+    cursor: pointer;
+}
+.pagestohotel-root .pagestohotel-check:checked {
+    background: #102F5C url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8l3 3 7-7' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    border-color: #102F5C;
+}
+.pagestohotel-root .pagestohotel-check:indeterminate {
+    background: #102F5C url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8h10' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    border-color: #102F5C;
+}
+.pagestohotel-root .pagestohotel-check:focus-visible { outline: 2px solid #102F5C; outline-offset: 2px; }
+.pagestohotel-root .pagestohotel-check:disabled { opacity: .55; cursor: not-allowed; }
+
+.pagestohotel-root .pagestohotel-support .pagestohotel-check { width: 13px; height: 13px; }
+.pagestohotel-root .pagestohotel-selectall .pagestohotel-check { width: 14px; height: 14px; }
+
+/* ---------- the right-hand controls ---------- */
+
+.pagestohotel-side { position: sticky; top: 14px; }
+
+.pagestohotel-tool-box { padding: 12px 14px; }
+.pagestohotel-tool-box + .pagestohotel-tool-box {
+    border-top: 1px solid var(--pagestohotel-line-2);
+}
+
+.pagestohotel-help {
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--pagestohotel-muted);
+    line-height: 1.45;
+}
+
+/* lbHotels - the multi-select list. Kept as a real <select multiple>, which
+   is what the page used, so Ctrl-click still behaves the way the staff
+   already know. */
+.pagestohotel-listbox {
+    width: 100%;
+    height: 300px;
+    padding: 4px;
+    border: 1px solid var(--pagestohotel-line);
+    border-radius: 8px;
+    background: #fff;
+    font-family: inherit;
+    font-size: 12.5px;
+    color: var(--pagestohotel-ink-2);
+    outline: none;
+}
+
+.pagestohotel-listbox:focus {
+    border-color: var(--pagestohotel-navy);
+    box-shadow: 0 0 0 3px rgba(16, 47, 92, .10);
+}
+
+.pagestohotel-listbox option {
+    padding: 5px 8px;
+    border-radius: 5px;
+}
+
+.pagestohotel-listbox option:checked {
+    background: var(--pagestohotel-navy) linear-gradient(0deg, var(--pagestohotel-navy), var(--pagestohotel-navy));
+    color: #fff;
+}
+
+/* how many hotels are selected */
+.pagestohotel-chosen {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 7px;
+    font-size: 11px;
+    color: var(--pagestohotel-muted);
+}
+
+.pagestohotel-link {
+    border: 0;
+    background: none;
+    padding: 0;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--pagestohotel-navy);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.pagestohotel-link:disabled { color: var(--pagestohotel-soft); cursor: not-allowed; text-decoration: none; }
+
+/* the preview hotel, named once so the Delete button's scope is never a
+   guess - the original's tooltip was the only clue */
+.pagestohotel-previewing {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid #C3D4E8;
+    border-radius: 7px;
+    background: var(--pagestohotel-blue-soft);
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--pagestohotel-ink-2);
+}
+
+.pagestohotel-previewing svg {
+    width: 13px;
+    height: 13px;
+    flex: none;
+    margin-top: 1px;
+    color: var(--pagestohotel-navy);
+}
+
+.pagestohotel-previewing[hidden] { display: none; }
+
+/* ---------- the pages pane ---------- */
+
+.pagestohotel-pages {
+    max-height: 620px;
+    overflow: auto;
+}
+
+@media screen and (max-width: 1040px) {
+    .pagestohotel-layout { grid-template-columns: minmax(0, 1fr); }
+    .pagestohotel-side { position: static; }
+    .pagestohotel-listbox { height: 200px; }
+    .pagestohotel-pages { max-height: none; }}
+
+@media screen and (max-width: 680px) {
+    .pagestohotel-toolbar .pagestohotel-searchbar { min-width: 100%; }
+
+    /* A three-column grid, not a flex row: flex keeps the buttons on one
+       line at their natural width and the last one runs off the screen.
+       minmax(0, 1fr) lets them shrink to what is actually there. */
+    .pagestohotel-tools {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+        width: 100%;
+    }
+
+    .pagestohotel-tool {
+        justify-content: center;
+        padding: 0 6px;
+        gap: 5px;
+        font-size: 10px;
+        letter-spacing: .02em;
+        min-width: 0;
+        overflow: hidden;
+    }
+
+    .pagestohotel-tool svg { width: 13px; height: 13px; }
+
+    /* the head tools wrap rather than squeeze the count out of the row */
+    .pagestohotel-headtools { flex-wrap: wrap; }}
+
+/* ---------- a confirmation that is NOT destructive ----------
+   Allocate adds and updates; it removes nothing, so it does not get the red
+   mark that Remove and Allocate-to-all carry. Same dialog, calmer. */
+
+.pagestohotel-warn-plain .pagestohotel-warn-mark {
+    background: var(--pagestohotel-blue-soft);
+    color: var(--pagestohotel-navy);
+}
+
+.pagestohotel-caret {
+    width: 13px;
+    height: 13px;
+    flex: none;
+    color: var(--pagestohotel-soft);
+    transition: transform .15s ease;
+}
+
+.pagestohotel-catright {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+/* how many of this category are ticked - only when some are */
+.pagestohotel-catpicked {
+    display: inline-flex;
+    align-items: center;
+    height: 18px;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--pagestohotel-navy);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pagestohotel-catpicked[hidden] { display: none; }
+
+/* ---------- the legend sits in the head row now ----------
+   It used to take a strip of its own under the head, which pushed the first
+   row of cards down for information you read once. */
+
+.pagestohotel-headleft {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+/* ---------- Show: all / selected ----------
+   Across 73 pages, "what have I actually ticked" is the question the page
+   could not answer. Two words, no new panel. */
+
+.pagestohotel-seg {
+    display: inline-flex;
+    height: 28px;
+    padding: 2px;
+    border: 1px solid var(--pagestohotel-line);
+    border-radius: 8px;
+    background: var(--pagestohotel-band);
+}
+
+.pagestohotel-seg button {
+    border: 0;
+    background: none;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--pagestohotel-muted);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.pagestohotel-seg button:hover { color: var(--pagestohotel-ink-2); }
+
+.pagestohotel-seg button[aria-pressed="true"] {
+    background: #fff;
+    color: var(--pagestohotel-navy);
+    box-shadow: 0 1px 2px rgba(16, 47, 92, .10);
+}
+
+/* ---------- the chosen hotels, as chips ----------
+   A list box 12 rows tall hides what you picked the moment you scroll it.
+   The chips say it outright, and each one can be taken off. */
+
+.pagestohotel-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 8px;
+}
+
+.pagestohotel-chips[hidden] { display: none; }
+
+.pagestohotel-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 3px 5px 3px 9px;
+    border: 1px solid #C3D4E8;
+    border-radius: 999px;
+    background: var(--pagestohotel-blue-soft);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--pagestohotel-navy);
+}
+
+.pagestohotel-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pagestohotel-chip button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex: none;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--pagestohotel-navy);
+    cursor: pointer;
+}
+
+.pagestohotel-chip button:hover { background: #fff; }
+
+/* ---------- the sticky action bar ----------
+   Once pages are ticked, the buttons are far up the page. This slides in at
+   the foot of the pages pane carrying the count and the same three actions,
+   so nobody scrolls back to act. */
+
+.pagestohotel-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-top: 1px solid var(--pagestohotel-line);
+    background: #fff;
+    box-shadow: 0 -6px 14px -10px rgba(16, 47, 92, .35);
+}
+
+.pagestohotel-bar[hidden] { display: none; }
+
+.pagestohotel-barcount {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--pagestohotel-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.pagestohotel-barcount b { color: var(--pagestohotel-navy); }
+
+.pagestohotel-barnote {
+    display: block;
+    margin-top: 1px;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--pagestohotel-muted);
+}
+
+@media screen and (max-width: 680px) {
+    .pagestohotel-bar { gap: 8px; }
+    .pagestohotel-bar .pagestohotel-tools { width: 100%; }
+    .pagestohotel-headleft { gap: 8px; }
+    .pagestohotel-seg button { padding: 0 8px; }}
+
+/* =========================================================================
+   ENHANCEMENTS
+   ========================================================================= */
+
+/* ---------- the legend filters ----------
+   The three keys were decoration. They are buttons now: press one and the
+   list shows only that kind. No new control was added for it. */
+
+.pagestohotel-key {
+    border: 1px solid transparent;
+    border-radius: 999px;
+    padding: 2px 8px 2px 6px;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color .12s, background-color .12s, color .12s;
+}
+
+.pagestohotel-key:hover {
+    border-color: var(--pagestohotel-line);
+    background: var(--pagestohotel-band);
+}
+
+.pagestohotel-key[aria-pressed="true"] {
+    border-color: #C3D4E8;
+    background: var(--pagestohotel-blue-soft);
+    color: var(--pagestohotel-navy);
+}
+
+/* ---------- what changed against the preview property ----------
+   The whole point of Preview is to see what a property has. Once you start
+   ticking, the question becomes "what am I about to CHANGE" - and the page
+   had no answer. These two marks are that answer. */
+
+.pagestohotel-delta {
+    display: inline-flex;
+    align-items: center;
+    height: 16px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex: none;
+}
+
+.pagestohotel-delta-add {
+    background: #E6F4EA;
+    color: var(--pagestohotel-green);
+    border: 1px solid #BFE2CB;
+}
+
+.pagestohotel-delta-drop {
+    background: var(--pagestohotel-red-soft);
+    color: var(--pagestohotel-red);
+    border: 1px solid #E3B6B6;
+}
+
+/* the counts, in the sticky bar */
+.pagestohotel-deltas {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 8px;
+}
+
+/* ---------- Support, in bulk ----------
+   Ticking Support on sixty pages one at a time is not work anybody should
+   be doing. */
+
+.pagestohotel-bulk {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--pagestohotel-muted);
+    white-space: nowrap;
+}
+
+.pagestohotel-bulk .pagestohotel-link { font-size: 11px; }
+
+@media screen and (max-width: 1040px) {
+    .pagestohotel-bulk { display: none; }}
+
+/* =========================================================================
+   THE LIST
+   The page cards became a list, so this page reads the same way as the
+   other converted pages - one table, one row per page, categories as group
+   headers inside it.
+   ========================================================================= */
+
+.pagestohotel-pages { overflow: auto; max-height: 620px; }
+
+.pagestohotel-table { table-layout: auto; }
+
+/* The tick column. Left-aligned with a small indent rather than centred in
+   a wide cell: the state accent sits at the row's left edge, and a centred
+   box left a gap between the two that read as a mistake. */
+.pagestohotel-tickcell { width: 38px; }
+.pagestohotel-table tbody td.pagestohotel-tickcell { padding: 0 0 0 13px; }
+.pagestohotel-table thead th.pagestohotel-tickcell { padding: 0 0 0 13px; }
+
+/* The Support column is right-aligned, header included.
+   .pagestohotel-table thead th (two classes + an element) out-specifies a
+   bare .pagestohotel-supcell, so the header kept the table's default left
+   alignment and the label sat a hundred pixels to the left of the chips it
+   was labelling. The header rule has to carry the same prefix to win. */
+.pagestohotel-supcell { white-space: nowrap; }
+.pagestohotel-table thead th.pagestohotel-supcell { text-align: right; }
+.pagestohotel-table tbody td.pagestohotel-supcell { text-align: right; }
+
+/* ---------- the category row ----------
+   A full-width row inside the same table, so the categories are part of the
+   list rather than a separate block stacked above it. It stays put while
+   its own rows scroll under it. */
+
+.pagestohotel-table tbody tr.pagestohotel-catrow td {
+    position: sticky;
+    top: 36px;                       /* under the table head, which is at 0 */
+    z-index: 1;
+    height: 34px;
+    padding: 0 14px;
+    background: #F5F7FA;
+    border-bottom: 1px solid var(--pagestohotel-line);
+    border-top: 1px solid var(--pagestohotel-line);
+    cursor: pointer;
+}
+
+.pagestohotel-table tbody tr.pagestohotel-catrow:first-child td { border-top: 0; }
+.pagestohotel-table tbody tr.pagestohotel-catrow:hover td { background: #F5F7FA; }
+
+.pagestohotel-catline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+/* ---------- the page row ---------- */
+
+/* The state accent rides on the first cell. It MUST carry the same
+   .pagestohotel-table tbody tr prefix as the generic cell rule, or that rule
+   out-specifies it and the accent paints transparent. */
+.pagestohotel-table tbody tr.pagestohotel-prow td:first-child { position: relative; }
+
+.pagestohotel-table tbody tr.pagestohotel-prow td:first-child::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--pagestohotel-soft);
+}
+
+/* every page row stands out from the action rows under it */
+.pagestohotel-table tbody tr.pagestohotel-prow td { background: #F0F5FB; }
+
+/* a ticked row, and a row that differs from the previewed property */
+.pagestohotel-table tbody tr.pagestohotel-prow-on td { background: var(--pagestohotel-blue-soft); }
+.pagestohotel-table tbody tr.pagestohotel-prow-on:hover td { background: var(--pagestohotel-blue-soft); }
+
+.pagestohotel-table tbody td.pagestohotel-menucell {
+    font-weight: 600;
+    color: var(--pagestohotel-ink);
+    white-space: normal;
+}
+
+.pagestohotel-table tbody td.pagestohotel-namecell {
+    color: var(--pagestohotel-muted);
+    font-size: 12px;
+}
+
+/* the delta mark sits with the menu name */
+.pagestohotel-menuline {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+/* ---------- small screens ----------
+   base.css already turns the table into stacked blocks here; these put the
+   tick and the Support chip back where they belong in that shape. */
+
+@media screen and (max-width: 640px) {
+    .pagestohotel-table tbody tr.pagestohotel-catrow td {
+        position: static;
+        padding: 8px 12px;
+    }
+
+    /* base.css stacks every cell with its column name in front of it. For
+       four columns that is five lines per page and a wall of repeated
+       labels. Here the row keeps its shape instead: the tick and the menu on
+       one line, the page name under it, Support on the right. */
+    .pagestohotel-table tbody tr.pagestohotel-prow {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        grid-template-areas:
+            "tick menu support"
+            "tick name support";
+        align-items: center;
+        column-gap: 10px;
+        padding: 8px 12px 8px 14px;
+    }
+
+    .pagestohotel-table tbody tr.pagestohotel-prow td {
+        display: block;
+        height: auto;
+        padding: 0;
+        border: 0;
+    }
+
+    /* the column name in front of each value - not wanted in this shape */
+    .pagestohotel-table tbody tr.pagestohotel-prow td::before { content: none; }
+
+    .pagestohotel-table tbody td.pagestohotel-tickcell { grid-area: tick; }
+    .pagestohotel-table tbody td.pagestohotel-menucell { grid-area: menu; }
+    .pagestohotel-table tbody td.pagestohotel-namecell { grid-area: name; }
+    .pagestohotel-table tbody td.pagestohotel-supcell { grid-area: support; }
+
+    /* the accent rail spans the whole row, not just the first cell */
+    .pagestohotel-table tbody tr.pagestohotel-prow td:first-child::before { content: none; }
+
+    .pagestohotel-table tbody tr.pagestohotel-prow { position: relative; }
+
+    .pagestohotel-table tbody tr.pagestohotel-prow::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 8px;
+        bottom: 8px;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background: var(--pagestohotel-soft);
+    }}
+
+/* the caret now lives on a table row, so it carries its own state class
+   rather than inheriting one from a wrapper that no longer exists */
+.pagestohotel-caret-shut { transform: rotate(-90deg); }
+
+/* Support is kept in the page but not shown: the column, its header and the
+   "Support: all / none" links. Support already set on a property's pages
+   still goes back unchanged when its pages are allocated again. */
+.pagestohotel-root .pagestohotel-col-off { display: none !important; }
+
+
+/* =============================================================
+   Part 2 - each page's actions, right under the page
+   ============================================================= */
+.pagestohotel-root tr.hotelsperms-has > td { border-bottom: 0 !important; }
+.pagestohotel-root tr.hotelsperms-actrow > td {
+    padding: 0 14px 12px 48px !important;
+    border-top: 0 !important;
+    background: transparent;
+}
+.hotelsperms-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.hotelsperms-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 28px;
+    padding: 0 11px 0 8px;
+    border: 1px solid #DCE4EF;
+    border-radius: 7px;
+    background: #fff;
+    font-size: 12px;
+    color: #33425C;
+    cursor: pointer;
+    user-select: none;
+}
+.hotelsperms-chip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.hotelsperms-tick {
+    width: 15px; height: 15px; flex: none;
+    display: inline-grid; place-items: center;
+    border: 1.5px solid #B7C2D3; border-radius: 4px;
+    background: #fff; color: transparent;
+}
+.hotelsperms-tick svg { width: 10px; height: 10px; }
+.hotelsperms-chip:hover { border-color: #B9CBE2; }
+.hotelsperms-chip:focus-within { outline: 2px solid #102F5C; outline-offset: 1px; }
+.hotelsperms-chip.is-on { background: #EAF1FA; border-color: #B9CBE2; color: #102F5C; font-weight: 600; }
+.hotelsperms-chip.is-on .hotelsperms-tick { background: #102F5C; border-color: #102F5C; color: #fff; }
+.hotelsperms-all {
+    margin-left: auto;
+    padding: 4px 2px;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: #102F5C;
+    cursor: pointer;
+}
+.hotelsperms-all:hover { text-decoration: underline; }
+
+/* phone: the list becomes cards; the actions sit inside the card's width */
+@media screen and (max-width: 680px) {
+    .pagestohotel-root tr.hotelsperms-actrow { display: block; }
+    .pagestohotel-root tr.hotelsperms-actrow > td { display: block; padding: 0 12px 12px !important; }
+    .hotelsperms-all { margin-left: 0; }
+}

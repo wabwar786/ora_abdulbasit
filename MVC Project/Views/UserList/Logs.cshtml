@@ -1,0 +1,128 @@
+@model Orapmshms.Models.UserListLogsViewModel
+@{
+    ViewData["Title"] = "User Logs - " + Model.Username;
+    var who = string.IsNullOrWhiteSpace(Model.FullName) ? Model.Username : Model.FullName + " (" + Model.Username + ")";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/UserList.css" asp-append-version="true" />
+}
+
+<div class="userlist-page" id="userListLogsPage" data-build="@Model.Build">
+    <div class="userlist-shell">
+
+        <div class="userlist-head">
+            <div class="userlist-titlewrap">
+                <span class="userlist-pageicon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 8v4l3 2"></path><circle cx="12" cy="12" r="9"></circle>
+                    </svg>
+                </span>
+                <span>
+                    <h1 class="userlist-title">User Logs &mdash; @who</h1>
+                    <p class="userlist-sub">Every action of this user from the action log, newest first@(string.IsNullOrWhiteSpace(Model.HotelName) ? "" : " · " + Model.HotelName)</p>
+                </span>
+            </div>
+            <div class="userlist-chips">
+                <span class="userlist-chip userlist-is-active">
+                    <span class="userlist-chip-dot"></span> Total Logs <b>@Model.Entries.Count</b>
+                </span>
+            </div>
+        </div>
+
+        <div class="userlist-card">
+            <div class="userlist-cardhead">
+                <span class="userlist-cardicon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path>
+                        <path d="M3 6h.01"></path><path d="M3 12h.01"></path><path d="M3 18h.01"></path>
+                    </svg>
+                </span>
+                <span class="userlist-cardtitle">Activity</span>
+
+                <div class="userlist-acts">
+                    <span class="userlist-searchwrap">
+                        <svg class="userlist-searchicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                            <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+                        </svg>
+                        <input type="search" class="userlist-search" id="userListLogsSearch"
+                               placeholder="Hotel, action, description" autocomplete="off" aria-label="Search logs" />
+                    </span>
+                    <a class="userlist-logs-back" asp-action="Index">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg>
+                        User List
+                    </a>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+            {
+                <div class="userlist-state userlist-is-on">
+                    <div class="userlist-state-icon userlist-state-icon-bad">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle><path d="M12 8v5"></path><path d="M12 16h.01"></path>
+                        </svg>
+                    </div>
+                    <div class="userlist-state-title">The logs could not be loaded</div>
+                    <div class="userlist-state-text">@Model.ErrorMessage</div>
+                </div>
+            }
+            else if (Model.Entries.Count == 0)
+            {
+                <div class="userlist-state userlist-is-on">
+                    <div class="userlist-state-title">No activity yet</div>
+                    <div class="userlist-state-text">This user has no entries in the action log.</div>
+                </div>
+            }
+            else
+            {
+                <div class="userlist-tablewrap">
+                    <table class="userlist-table userlist-logs-table">
+                        <thead>
+                            <tr>
+                                <th class="userlist-logs-col-sr">Sr #</th>
+                                <th class="userlist-logs-col-hname">Hotel Name</th>
+                                <th class="userlist-logs-col-hotel">Hotel ID</th>
+                                <th class="userlist-logs-col-action">Action</th>
+                                <th>Description</th>
+                                <th class="userlist-logs-col-module">Module</th>
+                                <th class="userlist-logs-col-when">Date &amp; Time</th>
+                                <th class="userlist-logs-col-pc">PC</th>
+                                <th class="userlist-logs-col-ip">IP</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userListLogsBody">
+                            @for (var i = 0; i < Model.Entries.Count; i++)
+                            {
+                                var e = Model.Entries[i];
+                                <tr class="@(i % 2 == 0 ? "userlist-roweven" : "userlist-rowodd")">
+                                    <td><span class="userlist-sr">@(i + 1)</span></td>
+                                    <td class="userlist-logs-hname">@(string.IsNullOrWhiteSpace(e.HotelName) ? "-" : e.HotelName)</td>
+                                    <td class="userlist-logs-hid">@e.HotelId</td>
+                                    <td class="userlist-logs-action">@e.Action</td>
+                                    <td class="userlist-logs-detail">@e.Description</td>
+                                    <td title="@e.Module">@e.Module</td>
+                                    <td>@e.When</td>
+                                    <td title="@e.Pc">@e.Pc</td>
+                                    <td><span class="userlist-mono">@e.Ip</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="userlist-state" id="userListLogsNoHits">
+                    <div class="userlist-state-title">No records found</div>
+                    <div class="userlist-state-text">Nothing matches this search.</div>
+                </div>
+                @if (Model.Truncated)
+                {
+                    <div class="userlist-logs-note">Showing the latest @Orapmshms.Models.UserListLimits.MaxLogRows entries.</div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/UserListLogs.js" asp-append-version="true" defer></script>
+}

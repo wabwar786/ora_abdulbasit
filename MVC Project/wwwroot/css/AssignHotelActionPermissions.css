@@ -1,0 +1,382 @@
+/* =========================================================
+   Assign Hotel Action Permissions - page styles.
+   Scoped under .assignhotelperms-root (and .assignhotelperms-toasts,
+   which sits on <body>). Every class carries the prefix, state
+   modifiers included. No :root, no pms- names.
+   Palette, font, radii and shadows are the approved ORAPMS theme.
+   ========================================================= */
+.assignhotelperms-root,
+.assignhotelperms-toasts {
+    --assignhotelperms-nav: #12233a;
+    --assignhotelperms-line: #e4e9f0;
+    --assignhotelperms-line-2: #eef1f5;
+    --assignhotelperms-soft: #f8fafc;
+    --assignhotelperms-text: #18202f;
+    --assignhotelperms-ink-2: #3c4a5e;
+    --assignhotelperms-muted: #6b778c;
+    --assignhotelperms-faint: #9aa5b4;
+    --assignhotelperms-blue: #2f5c8f;
+    --assignhotelperms-blue-soft: #eaf2fb;
+    --assignhotelperms-blue-line: #d8e6f5;
+    --assignhotelperms-navy: #102f5c;
+    --assignhotelperms-green: #127a63;
+    --assignhotelperms-green-soft: #e8f6f1;
+    --assignhotelperms-green-line: #cfe9e0;
+    --assignhotelperms-amber: #8f5c0f;
+    --assignhotelperms-red: #b43f3f;
+    --assignhotelperms-red-soft: #fdeeee;
+    --assignhotelperms-red-line: #f3d4d4;
+
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, system-ui, Arial, sans-serif;
+    font-size: 12.5px;
+    color: var(--assignhotelperms-text);
+    -webkit-font-smoothing: antialiased;
+}
+
+.assignhotelperms-root { --assignhotelperms-gutter: 26px; padding: 18px var(--assignhotelperms-gutter) 0; max-width: 1400px; margin: 0 auto; }
+.assignhotelperms-root *, .assignhotelperms-root *::before, .assignhotelperms-root *::after,
+.assignhotelperms-toasts * { box-sizing: border-box; }
+.assignhotelperms-root :where(input, button, label, select, textarea) { font-family: inherit; }
+.assignhotelperms-root :where(button) { cursor: pointer; }
+.assignhotelperms-root :focus-visible { outline: 2px solid var(--assignhotelperms-blue); outline-offset: 2px; }
+.assignhotelperms-root [hidden] { display: none !important; }
+
+/* ---------- heading ---------- */
+.assignhotelperms-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.assignhotelperms-head-main { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.assignhotelperms-head-icon {
+    width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px;
+    background: var(--assignhotelperms-blue-soft); color: var(--assignhotelperms-blue);
+    display: inline-grid; place-items: center;
+}
+.assignhotelperms-head-icon svg { width: 18px; height: 18px; }
+.assignhotelperms-title { margin: 0; font-size: clamp(19px, 1.8vw, 24px); font-weight: 800; letter-spacing: -.5px; }
+.assignhotelperms-subtitle { margin: 2px 0 0; font-size: 12.5px; color: var(--assignhotelperms-muted); }
+.assignhotelperms-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- buttons ---------- */
+.assignhotelperms-btn, .assignhotelperms-btn-ghost {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 32px; padding: 0 16px; border: 1px solid transparent; border-radius: 6px;
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    transition: background-color .15s, box-shadow .15s, border-color .15s;
+}
+.assignhotelperms-btn svg, .assignhotelperms-btn-ghost svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.assignhotelperms-btn { background: var(--assignhotelperms-navy); color: #fff; }
+.assignhotelperms-btn:hover { background: #0d2649; box-shadow: 0 6px 16px rgba(16, 47, 92, .22); }
+.assignhotelperms-btn:active { transform: translateY(1px); }
+.assignhotelperms-btn[disabled], .assignhotelperms-btn-ghost[disabled] { opacity: .55; cursor: not-allowed; box-shadow: none; }
+.assignhotelperms-btn-ghost { background: #fff; border-color: #dfe5ec; color: var(--assignhotelperms-ink-2); }
+.assignhotelperms-btn-ghost:hover { background: var(--assignhotelperms-soft); border-color: #cfd7e2; }
+.assignhotelperms-btn-sm { height: 30px; padding: 0 11px; font-size: 11.5px; }
+.assignhotelperms-btn-ghost.assignhotelperms-pos:hover { border-color: var(--assignhotelperms-green-line); background: var(--assignhotelperms-green-soft); color: var(--assignhotelperms-green); }
+.assignhotelperms-btn-ghost.assignhotelperms-neg:hover { border-color: var(--assignhotelperms-red-line); background: var(--assignhotelperms-red-soft); color: var(--assignhotelperms-red); }
+
+/* ---------- search ---------- */
+.assignhotelperms-filterwrap { position: relative; }
+.assignhotelperms-filter-ico {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 13px; height: 13px; color: var(--assignhotelperms-faint); pointer-events: none;
+}
+.assignhotelperms-filter {
+    width: 250px; height: 32px; padding: 0 28px 0 29px;
+    border: 1px solid #dfe5ec; border-radius: 6px; background: #fff;
+    font-size: 12.5px; color: var(--assignhotelperms-text); outline: 0;
+    transition: border-color .15s, box-shadow .15s;
+}
+.assignhotelperms-filter:hover { border-color: #cfd7e2; }
+.assignhotelperms-filter:focus { border-color: var(--assignhotelperms-blue); box-shadow: 0 0 0 3px rgba(47, 92, 143, .13); }
+.assignhotelperms-root .assignhotelperms-filter:focus-visible { outline: none; }
+.assignhotelperms-filter::placeholder { color: var(--assignhotelperms-faint); }
+.assignhotelperms-filter:disabled { background: var(--assignhotelperms-soft); cursor: not-allowed; }
+.assignhotelperms-filter:disabled::placeholder { color: #c3cbd6; }
+.assignhotelperms-filter::-webkit-search-cancel-button,
+.assignhotelperms-filter::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.assignhotelperms-filter-clear {
+    position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; border: 0; border-radius: 6px;
+    background: none; color: var(--assignhotelperms-faint); font-size: 15px; line-height: 1; display: none;
+}
+.assignhotelperms-filterwrap.assignhotelperms-has-value .assignhotelperms-filter-clear { display: block; }
+.assignhotelperms-filter-clear:hover { background: var(--assignhotelperms-soft); color: var(--assignhotelperms-text); }
+.assignhotelperms-filter-count {
+    position: absolute; left: 2px; top: calc(100% + 5px);
+    font-size: 11px; color: var(--assignhotelperms-muted); white-space: nowrap;
+}
+
+/* ---------- hotels bar ---------- */
+.assignhotelperms-bar {
+    background: #fff; border: 1px solid var(--assignhotelperms-line); border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(24, 32, 47, .05);
+    padding: 11px 14px; margin-bottom: 14px; position: relative; overflow: visible;
+}
+.assignhotelperms-bar::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--assignhotelperms-navy); border-radius: 8px 0 0 8px;
+}
+.assignhotelperms-bar-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--assignhotelperms-muted); margin-bottom: 6px; }
+.assignhotelperms-bar-row { display: flex; align-items: flex-start; gap: 8px; }
+.assignhotelperms-bar-row > .assignhotelperms-ms { flex: 1; min-width: 0; }
+.assignhotelperms-bar-foot {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--assignhotelperms-line-2);
+    font-size: 12px; color: var(--assignhotelperms-muted);
+}
+.assignhotelperms-bar-foot b { color: var(--assignhotelperms-ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.assignhotelperms-bar-foot .assignhotelperms-badge { margin-left: auto; }
+
+/* ---------- multi select ---------- */
+.assignhotelperms-ms { position: relative; }
+.assignhotelperms-ms-field {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 5px;
+    min-height: 34px; padding: 4px 28px 4px 7px;
+    border: 1px solid #dfe5ec; border-radius: 6px; background: #fff; cursor: text;
+    transition: border-color .15s, box-shadow .15s;
+}
+.assignhotelperms-ms-field:hover { border-color: #cfd7e2; }
+.assignhotelperms-ms.assignhotelperms-is-open .assignhotelperms-ms-field { border-color: var(--assignhotelperms-blue); box-shadow: 0 0 0 3px rgba(47, 92, 143, .13); }
+.assignhotelperms-ms-caret { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; color: var(--assignhotelperms-faint); pointer-events: none; }
+.assignhotelperms-ms.assignhotelperms-is-open .assignhotelperms-ms-caret { transform: translateY(-50%) rotate(180deg); }
+.assignhotelperms-chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 9px;
+    border-radius: 5px; background: var(--assignhotelperms-blue-soft); border: 1px solid var(--assignhotelperms-blue-line);
+    color: var(--assignhotelperms-blue); font-size: 11.5px; font-weight: 600; max-width: 100%;
+}
+.assignhotelperms-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assignhotelperms-chip button { border: 0; background: none; color: inherit; width: 16px; height: 16px; border-radius: 4px; font-size: 13px; line-height: 1; opacity: .7; }
+.assignhotelperms-chip button:hover { opacity: 1; background: #fff; }
+.assignhotelperms-ms-input {
+    flex: 1; min-width: 110px; height: 24px; border: 0; outline: 0; background: none;
+    font-size: 12.5px; color: var(--assignhotelperms-text);
+}
+.assignhotelperms-ms-input::placeholder { color: var(--assignhotelperms-faint); }
+
+.assignhotelperms-ms-pop {
+    position: absolute; z-index: 60; top: calc(100% + 5px); left: 0; right: 0;
+    background: #fff; border: 1px solid var(--assignhotelperms-line); border-radius: 8px;
+    box-shadow: 0 16px 36px -14px rgba(16, 27, 46, .38);
+    max-height: 272px; overflow: auto; padding: 5px;
+}
+.assignhotelperms-ms-pop[hidden] { display: none; }
+.assignhotelperms-ms-opt {
+    display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 6px;
+    font-size: 12.5px; cursor: pointer;
+}
+.assignhotelperms-ms-opt:hover, .assignhotelperms-ms-opt.assignhotelperms-is-active { background: var(--assignhotelperms-soft); }
+.assignhotelperms-ms-opt.assignhotelperms-is-on { color: var(--assignhotelperms-blue); font-weight: 600; }
+.assignhotelperms-ms-none { padding: 14px 10px; text-align: center; font-size: 12px; color: var(--assignhotelperms-muted); }
+
+/* ---------- tick ---------- */
+.assignhotelperms-tick {
+    width: 15px; height: 15px; flex: 0 0 auto; border: 1px solid #cfd7e2; border-radius: 4px;
+    background: #fff; display: inline-grid; place-items: center;
+    transition: background-color .13s, border-color .13s;
+}
+.assignhotelperms-tick svg { width: 10px; height: 10px; color: #fff; opacity: 0; }
+.assignhotelperms-tick.assignhotelperms-is-on,
+input:checked ~ .assignhotelperms-tick { background: var(--assignhotelperms-navy); border-color: var(--assignhotelperms-navy); }
+.assignhotelperms-tick.assignhotelperms-is-on svg,
+input:checked ~ .assignhotelperms-tick svg { opacity: 1; }
+.assignhotelperms-tick.assignhotelperms-is-some { background: var(--assignhotelperms-blue); border-color: var(--assignhotelperms-blue); }
+.assignhotelperms-tick.assignhotelperms-is-some::after { content: ""; width: 7px; height: 2px; border-radius: 1px; background: #fff; position: absolute; }
+.assignhotelperms-tick.assignhotelperms-is-some svg { opacity: 0; }
+.assignhotelperms-tick { position: relative; }
+
+/* a "select all" control */
+.assignhotelperms-all {
+    display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px;
+    border: 1px solid #dfe5ec; border-radius: 6px; background: #fff;
+    font-size: 11.5px; font-weight: 600; color: var(--assignhotelperms-ink-2);
+    cursor: pointer; user-select: none; transition: background-color .13s, border-color .13s, color .13s;
+}
+.assignhotelperms-all:hover { background: var(--assignhotelperms-soft); border-color: #cfd7e2; }
+.assignhotelperms-all input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.assignhotelperms-all:has(input:focus-visible) { outline: 2px solid var(--assignhotelperms-blue); outline-offset: 2px; }
+
+/* ---------- category card ---------- */
+.assignhotelperms-cat {
+    background: #fff; border: 1px solid var(--assignhotelperms-line); border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(24, 32, 47, .05); margin-bottom: 14px;
+}
+.assignhotelperms-cat-head {
+    display: flex; align-items: center; gap: 11px; flex-wrap: wrap;
+    padding: 11px 14px; border-bottom: 1px solid var(--assignhotelperms-line);
+    background: linear-gradient(180deg, #fcfdfe 0%, var(--assignhotelperms-soft) 100%);
+    border-radius: 8px 8px 0 0; cursor: pointer; user-select: none; transition: background-color .13s;
+}
+.assignhotelperms-cat-head:hover { background: var(--assignhotelperms-soft); }
+.assignhotelperms-cat.assignhotelperms-is-closed .assignhotelperms-cat-head { border-bottom-color: transparent; border-radius: 8px; }
+.assignhotelperms-cat.assignhotelperms-is-closed .assignhotelperms-cat-body { display: none; }
+.assignhotelperms-cat-icon {
+    width: 26px; height: 26px; flex: 0 0 auto; border-radius: 7px;
+    background: var(--assignhotelperms-blue-soft); color: var(--assignhotelperms-blue);
+    display: inline-grid; place-items: center;
+}
+.assignhotelperms-cat-icon svg { width: 14px; height: 14px; }
+.assignhotelperms-cat-title { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -.1px; }
+.assignhotelperms-count {
+    display: inline-flex; align-items: center; height: 21px; padding: 0 9px; border-radius: 999px;
+    background: #fff; border: 1px solid var(--assignhotelperms-line);
+    font-size: 11px; font-weight: 600; color: var(--assignhotelperms-muted);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.assignhotelperms-cat-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.assignhotelperms-cat-caret { width: 24px; height: 24px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--assignhotelperms-muted); display: grid; place-items: center; }
+.assignhotelperms-cat-caret svg { width: 14px; height: 14px; transition: transform .18s ease; }
+.assignhotelperms-cat-caret:hover { background: #fff; border-color: var(--assignhotelperms-line); color: var(--assignhotelperms-ink-2); }
+.assignhotelperms-cat.assignhotelperms-is-closed .assignhotelperms-cat-caret svg { transform: rotate(-90deg); }
+.assignhotelperms-cat-body { padding: 0; }
+
+/* ---------- page block ---------- */
+.assignhotelperms-page { padding: 12px 14px 14px; }
+.assignhotelperms-page + .assignhotelperms-page { border-top: 1px solid var(--assignhotelperms-line-2); }
+.assignhotelperms-page-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.assignhotelperms-page-title { font-size: 12.5px; font-weight: 600; color: var(--assignhotelperms-text); }
+.assignhotelperms-page-sub { font-size: 11px; color: var(--assignhotelperms-muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.assignhotelperms-page-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.assignhotelperms-on-count { font-size: 11px; color: var(--assignhotelperms-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- permission grid ---------- */
+.assignhotelperms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; }
+.assignhotelperms-perm {
+    display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 5px 9px;
+    border: 1px solid var(--assignhotelperms-line); border-radius: 6px; background: #fff;
+    font-size: 12px; color: var(--assignhotelperms-ink-2); line-height: 1.35;
+    cursor: pointer; user-select: none; transition: background-color .13s, border-color .13s, color .13s;
+}
+.assignhotelperms-perm:hover { background: var(--assignhotelperms-soft); border-color: #cfd7e2; }
+.assignhotelperms-perm input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.assignhotelperms-perm:has(input:checked) { background: var(--assignhotelperms-blue-soft); border-color: var(--assignhotelperms-blue-line); color: var(--assignhotelperms-blue); font-weight: 600; }
+.assignhotelperms-perm:has(input:focus-visible) { outline: 2px solid var(--assignhotelperms-blue); outline-offset: 2px; }
+.assignhotelperms-perm.assignhotelperms-is-changed { box-shadow: inset 3px 0 0 var(--assignhotelperms-amber); }
+
+/* ---------- empty / states ---------- */
+.assignhotelperms-empty {
+    background: #fff; border: 1px solid var(--assignhotelperms-line); border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(24, 32, 47, .05);
+    padding: 44px 24px; text-align: center; color: var(--assignhotelperms-muted);
+    font-size: 12px; line-height: 1.75;
+}
+.assignhotelperms-empty svg {
+    display: block; width: 20px; height: 20px; margin: 0 auto 12px; padding: 9px;
+    box-sizing: content-box; border-radius: 12px;
+    background: var(--assignhotelperms-blue-soft); color: var(--assignhotelperms-blue);
+}
+.assignhotelperms-empty b { display: block; font-size: 13.5px; font-weight: 600; color: var(--assignhotelperms-text); margin-bottom: 5px; }
+.assignhotelperms-root.assignhotelperms-is-noresult .assignhotelperms-cat,
+.assignhotelperms-root.assignhotelperms-is-noresult .assignhotelperms-savebar { display: none; }
+.assignhotelperms-noresult { display: none; }
+.assignhotelperms-root.assignhotelperms-is-noresult .assignhotelperms-noresult { display: block; }
+
+.assignhotelperms-alert {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 10px 12px; border-radius: 8px;
+    background: var(--assignhotelperms-red-soft); border: 1px solid var(--assignhotelperms-red-line); color: var(--assignhotelperms-red);
+    font-size: 12.5px; line-height: 1.55; margin-bottom: 12px;
+}
+.assignhotelperms-alert svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; }
+.assignhotelperms-alert span { flex: 1; min-width: 0; }
+.assignhotelperms-alert button { border: 0; background: none; width: 22px; height: 22px; border-radius: 6px; color: inherit; opacity: .6; font-size: 15px; line-height: 1; }
+.assignhotelperms-alert button:hover { opacity: 1; background: #fff; }
+
+/* ---------- status badge ---------- */
+.assignhotelperms-badge {
+    display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px;
+    border: 1px solid var(--assignhotelperms-line); border-radius: 999px; background: #fff;
+    font-size: 11.5px; font-weight: 600;
+}
+.assignhotelperms-badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--assignhotelperms-faint); }
+.assignhotelperms-badge.assignhotelperms-ok { background: var(--assignhotelperms-green-soft); border-color: var(--assignhotelperms-green-line); color: var(--assignhotelperms-green); }
+.assignhotelperms-badge.assignhotelperms-ok i { background: var(--assignhotelperms-green); }
+.assignhotelperms-badge.assignhotelperms-off { background: var(--assignhotelperms-red-soft); border-color: var(--assignhotelperms-red-line); color: var(--assignhotelperms-red); }
+.assignhotelperms-badge.assignhotelperms-off i { background: var(--assignhotelperms-red); }
+
+/* ---------- save bar ---------- */
+.assignhotelperms-savebar {
+    position: sticky; bottom: 12px; z-index: 30; margin: 14px 0 14px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    background: rgba(255, 255, 255, .97); backdrop-filter: blur(6px);
+    border: 1px solid var(--assignhotelperms-line); border-radius: 8px;
+    box-shadow: 0 6px 20px -6px rgba(24, 32, 47, .16);
+    padding: 11px 14px;
+}
+.assignhotelperms-hint { font-size: 11.5px; color: var(--assignhotelperms-muted); line-height: 1.55; flex: 1; min-width: 180px; }
+.assignhotelperms-dirty { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--assignhotelperms-amber); }
+.assignhotelperms-dirty i { width: 6px; height: 6px; border-radius: 50%; background: var(--assignhotelperms-amber); }
+.assignhotelperms-savebar-actions { display: flex; gap: 8px; }
+
+/* ---------- skeleton ---------- */
+.assignhotelperms-sk { display: none; }
+.assignhotelperms-root.assignhotelperms-is-loading .assignhotelperms-sk { display: block; }
+.assignhotelperms-root.assignhotelperms-is-loading .assignhotelperms-cat,
+.assignhotelperms-root.assignhotelperms-is-loading .assignhotelperms-empty,
+.assignhotelperms-root.assignhotelperms-is-loading .assignhotelperms-savebar { display: none !important; }
+.assignhotelperms-sk-card {
+    background: #fff; border: 1px solid var(--assignhotelperms-line); border-radius: 8px;
+    padding: 14px; margin-bottom: 14px;
+}
+.assignhotelperms-sk-line {
+    height: 12px; border-radius: 4px; margin-bottom: 9px;
+    background: linear-gradient(90deg, #eef1f5 25%, #f6f8fa 37%, #eef1f5 63%);
+    background-size: 400% 100%; animation: assignhotelperms-shimmer 1.3s linear infinite;
+}
+.assignhotelperms-sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; margin-top: 12px; }
+.assignhotelperms-sk-box {
+    height: 32px; border-radius: 6px;
+    background: linear-gradient(90deg, #eef1f5 25%, #f6f8fa 37%, #eef1f5 63%);
+    background-size: 400% 100%; animation: assignhotelperms-shimmer 1.3s linear infinite;
+}
+@keyframes assignhotelperms-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+
+/* ---------- toasts ---------- */
+.assignhotelperms-toasts {
+    position: fixed; right: 18px; bottom: 66px; z-index: 2147483010;
+    display: flex; flex-direction: column; gap: 10px; max-width: min(380px, calc(100vw - 36px));
+}
+.assignhotelperms-toast {
+    display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px;
+    background: #fff; border: 1px solid var(--assignhotelperms-line); border-left: 3px solid var(--assignhotelperms-green);
+    border-radius: 9px; box-shadow: 0 14px 34px -14px rgba(16, 27, 46, .4);
+    font-size: 12.5px; line-height: 1.5;
+}
+.assignhotelperms-toast.assignhotelperms-bad { border-left-color: var(--assignhotelperms-red); }
+.assignhotelperms-toast svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; color: var(--assignhotelperms-green); }
+.assignhotelperms-toast.assignhotelperms-bad svg { color: var(--assignhotelperms-red); }
+.assignhotelperms-toast span { flex: 1; min-width: 0; color: var(--assignhotelperms-ink-2); }
+.assignhotelperms-toast b { font-weight: 600; color: var(--assignhotelperms-text); }
+.assignhotelperms-toast button { border: 0; background: none; color: var(--assignhotelperms-faint); width: 22px; height: 22px; border-radius: 5px; font-size: 15px; line-height: 1; cursor: pointer; }
+.assignhotelperms-toast button:hover { background: var(--assignhotelperms-soft); color: var(--assignhotelperms-text); }
+
+/* ---------- responsive ---------- */
+@media screen and (max-width: 1100px) {
+    .assignhotelperms-root { --assignhotelperms-gutter: 20px; }
+}
+@media screen and (max-width: 900px) {
+    .assignhotelperms-grid, .assignhotelperms-sk-grid { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+}
+@media screen and (max-width: 720px) {
+    .assignhotelperms-root { --assignhotelperms-gutter: 14px; padding: 14px var(--assignhotelperms-gutter) 0; }
+    .assignhotelperms-head-actions { width: 100%; }
+    .assignhotelperms-filterwrap, .assignhotelperms-filter { width: 100%; }
+    .assignhotelperms-head-actions > .assignhotelperms-filterwrap { flex: 1 1 100%; }
+    .assignhotelperms-bar-row { flex-direction: column; align-items: stretch; }
+    .assignhotelperms-bar-row > div:last-child { display: flex; gap: 8px; }
+    .assignhotelperms-bar-row > div:last-child > * { flex: 1; }
+    .assignhotelperms-grid, .assignhotelperms-sk-grid { grid-template-columns: 1fr; }
+    .assignhotelperms-savebar { flex-direction: column; align-items: stretch; }
+    .assignhotelperms-savebar-actions .assignhotelperms-btn,
+    .assignhotelperms-savebar-actions .assignhotelperms-btn-ghost { flex: 1; }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+    .assignhotelperms-root *, .assignhotelperms-toasts * { transition: none !important; animation: none !important; }
+}
+
+/* ---------- added for the MVC module ---------- */
+/* the wrapper the Cards action fills; the cards keep their own spacing */
+.assignhotelperms-cards { display: block; }
+/* a common page that has no active actions set up for it */
+.assignhotelperms-page-none {
+    padding: 9px 11px; border: 1px dashed var(--assignhotelperms-line); border-radius: 6px;
+    background: var(--assignhotelperms-soft); color: var(--assignhotelperms-muted); font-size: 11.5px;
+}
+/* holds the antiforgery field; never shown */
+.assignhotelperms-token { display: none; }

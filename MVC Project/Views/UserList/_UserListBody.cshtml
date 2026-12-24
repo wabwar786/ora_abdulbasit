@@ -1,0 +1,235 @@
+@using System.Text.Json
+@using System.Text.Encodings.Web
+@model Orapmshms.Models.UserListViewModel
+@*
+    User List - the page body. Rendered as the "All Users" tab of /createuser
+    (Views/CreateUser/Index.cshtml) and by Views/UserList/Index.cshtml.
+*@
+@{
+
+    // The grid is handed to the script as JSON rather than written into the markup
+    // twice: the same renderer then draws the first paint and every redraw after a
+    // hotel change, so the two can never drift apart. The strict encoder escapes
+    // <, > and & so a hotel name or a full name can never break out of the <script>
+    // block, and the block is type="application/json", which the browser never runs.
+    var gridJson = JsonSerializer.Serialize(
+        Model.Users,
+        new JsonSerializerOptions
+        {
+            Encoder = JavaScriptEncoder.Default,
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+        });
+}
+
+<link rel="stylesheet" href="~/css/UserList.css" asp-append-version="true" />
+
+<div class="userlist-page" id="userListPage" data-ul-min="@Model.MinPasswordLength" data-ul-sessions="@(Model.ShowSessions ? "1" : "0")" data-ul-logs="@Url.Action("Logs", "UserList")" data-build="@Model.Build">
+    <div class="userlist-shell">
+
+        <div class="userlist-head">
+            <div class="userlist-titlewrap">
+                <span class="userlist-pageicon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"></path>
+                        <circle cx="10" cy="8" r="3.4"></circle>
+                        <path d="M18 11.5h4"></path><path d="M20 9.5v4"></path>
+                    </svg>
+                </span>
+                <span>
+                    <h1 class="userlist-title">User List</h1>
+                    <p class="userlist-sub">Filter users by hotel, search by username / full name, update password, and activate / inactivate users</p>
+                </span>
+            </div>
+            <div class="userlist-chips">
+                <button type="button" class="userlist-chip userlist-is-active" data-ul-filter="all" aria-pressed="true">
+                    <span class="userlist-chip-dot"></span> <span id="userListChipLabel">Total Users</span> <b id="userListChipTotal">0</b>
+                </button>
+                <button type="button" class="userlist-chip userlist-chip-on" data-ul-filter="active" aria-pressed="false" title="Show active only">
+                    <span class="userlist-chip-dot"></span> Active <b id="userListChipActive">0</b>
+                    <span class="userlist-chip-x">&times;</span>
+                </button>
+                <button type="button" class="userlist-chip userlist-chip-off" data-ul-filter="inactive" aria-pressed="false" title="Show inactive only">
+                    <span class="userlist-chip-dot"></span> Inactive <b id="userListChipInactive">0</b>
+                    <span class="userlist-chip-x">&times;</span>
+                </button>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+        {
+            <div class="userlist-card">
+                <div class="userlist-state userlist-is-on">
+                    <div class="userlist-state-icon userlist-state-icon-bad">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle><path d="M12 8v5"></path><path d="M12 16h.01"></path>
+                        </svg>
+                    </div>
+                    <div class="userlist-state-title">This page could not be loaded</div>
+                    <div class="userlist-state-text">@Model.ErrorMessage</div>
+                    <a class="userlist-state-link" asp-controller="UserList" asp-action="Index">Try again</a>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="userlist-card">
+
+                <div class="userlist-cardhead">
+                    <span class="userlist-cardicon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 5 18.5V20"></path>
+                            <circle cx="11" cy="8" r="3.4"></circle>
+                        </svg>
+                    </span>
+                    <span class="userlist-cardtitle">Users</span>
+
+                    <div class="userlist-acts">
+                        <label class="userlist-sronly" for="userListHotel">Select Hotel</label>
+                        <span class="userlist-selectwrap">
+                            <select class="userlist-select" id="userListHotel">
+                                @foreach (var hotel in Model.Hotels)
+                                {
+                                    <option value="@hotel.Value" selected="@(hotel.Value == Model.SelectedHotelId)">@hotel.Text</option>
+                                }
+                            </select>
+                            <svg class="userlist-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m6 9 6 6 6-6"></path>
+                            </svg>
+                        </span>
+
+                        <span class="userlist-searchwrap" id="userListSearchWrap">
+                            <svg class="userlist-searchicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                                <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+                            </svg>
+                            <input type="text" class="userlist-search" id="userListSearch"
+                                   placeholder="Username / Full Name" autocomplete="off" aria-label="Search users" />
+                            <button type="button" class="userlist-clear" id="userListClear" title="Clear search" aria-label="Clear search">&times;</button>
+                        </span>
+
+                        <button type="button" class="userlist-btn userlist-btn-primary" id="userListShowAll">
+                            <svg class="userlist-btnicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 12a9 9 0 0 1 15-6.7"></path><path d="M3 3v6h6"></path>
+                                <path d="M21 12a9 9 0 0 1-15 6.7"></path><path d="M21 21v-6h-6"></path>
+                            </svg>
+                            Show All
+                        </button>
+                    </div>
+                </div>
+
+                <div class="userlist-skel userlist-is-on" id="userListSkel" aria-hidden="true">
+                    @for (var skeletonRow = 0; skeletonRow < 5; skeletonRow++)
+                    {
+                        <div class="userlist-skelrow">
+                            <span class="userlist-skelbar" style="width:28px"></span>
+                            <span class="userlist-skelbar" style="width:130px"></span>
+                            <span class="userlist-skelbar" style="flex:1"></span>
+                            <span class="userlist-skelbar" style="width:120px"></span>
+                            <span class="userlist-skelbar" style="width:220px"></span>
+                            <span class="userlist-skelbar" style="width:70px"></span>
+                            <span class="userlist-skelbar" style="width:90px"></span>
+                        </div>
+                    }
+                </div>
+
+                <div class="userlist-tablewrap" id="userListTableWrap" style="display:none">
+                    <table class="userlist-table">
+                        <thead>
+                            <tr>
+                                <th class="userlist-col-sr"><button type="button" class="userlist-sortable" data-ul-sort="sr">Sr #<svg class="userlist-sorticon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"></path></svg></button></th>
+                                <th class="userlist-col-hotel"><button type="button" class="userlist-sortable" data-ul-sort="hotel">Hotel<svg class="userlist-sorticon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"></path></svg></button></th>
+                                <th class="userlist-col-name"><button type="button" class="userlist-sortable" data-ul-sort="name">Full Name<svg class="userlist-sorticon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"></path></svg></button></th>
+                                <th class="userlist-col-user"><button type="button" class="userlist-sortable" data-ul-sort="username">Username<svg class="userlist-sorticon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"></path></svg></button></th>
+                                <th class="userlist-col-pass">Change Password</th>
+                                <th class="userlist-col-status"><button type="button" class="userlist-sortable" data-ul-sort="status">Status<svg class="userlist-sorticon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"></path></svg></button></th>
+                                <th class="userlist-col-option">Option</th>
+                                @if (Model.ShowSessions)
+                                {
+                                    <th class="userlist-col-session">Session</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody id="userListBody"></tbody>
+                    </table>
+                </div>
+
+                <div class="userlist-state" id="userListNoHits">
+                    <div class="userlist-state-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                            <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>
+                        </svg>
+                    </div>
+                    <div class="userlist-state-title">No records found</div>
+                    <div class="userlist-state-text" id="userListNoHitsText"></div>
+                    <button type="button" class="userlist-state-link" id="userListNoHitsClear">Clear search and filter</button>
+                </div>
+
+                <div class="userlist-state" id="userListLoadError">
+                    <div class="userlist-state-icon userlist-state-icon-bad">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9"></circle><path d="M12 8v5"></path><path d="M12 16h.01"></path>
+                        </svg>
+                    </div>
+                    <div class="userlist-state-title">The user list could not be loaded</div>
+                    <div class="userlist-state-text">This is not the same as the hotel having no users &mdash; nothing could be read. Pick the hotel again, or reload the page.</div>
+                </div>
+
+                <div class="userlist-state" id="userListEmpty">
+                    <div class="userlist-state-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 5 18.5V20"></path>
+                            <circle cx="11" cy="8" r="3.4"></circle>
+                        </svg>
+                    </div>
+                    <div class="userlist-state-title">No users found.</div>
+                    <div class="userlist-state-text">This hotel has no user accounts yet.</div>
+                </div>
+
+                <noscript>
+                    <div class="userlist-state userlist-is-on">
+                        <div class="userlist-state-title">JavaScript is switched off</div>
+                        <div class="userlist-state-text">This page needs it to list the users and to update them.</div>
+                    </div>
+                </noscript>
+            </div>
+
+            @* The antiforgery token for the three posts. A bare <form> with nothing
+               else in it is how the token is emitted without wrapping the page in
+               one - the page posts with fetch, never with a form submit. Both this
+               and the grid data sit inside the success branch, so the error view and
+               the 403 view carry neither. *@
+            <form id="userListTokenForm" method="post" asp-controller="UserList" asp-action="Users" style="display:none">
+                @Html.AntiForgeryToken()
+            </form>
+
+            <script type="application/json" id="userListData">@Html.Raw(gridJson)</script>
+        }
+    </div>
+
+    <div class="userlist-mask" id="userListMask">
+        <div class="userlist-modal" role="dialog" aria-modal="true" aria-labelledby="userListModalTitle">
+            <div class="userlist-modalhead">
+                <span class="userlist-modalicon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 9v4"></path><path d="M12 17h.01"></path>
+                        <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path>
+                    </svg>
+                </span>
+                <span class="userlist-modaltitle" id="userListModalTitle">Confirm</span>
+            </div>
+            <div class="userlist-modalbody">
+                <div id="userListModalText"></div>
+                <div class="userlist-modalnote" id="userListModalNote"></div>
+            </div>
+            <div class="userlist-modalfoot">
+                <button type="button" class="userlist-btn userlist-btn-ghost" id="userListModalNo">Cancel</button>
+                <button type="button" class="userlist-btn userlist-btn-primary" id="userListModalYes">Yes, continue</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="userlist-toasts" id="userListToasts"></div>
+    <span class="userlist-sronly" id="userListSr" role="status" aria-live="polite"></span>
+</div>
+
+@* defer so the script cannot run before the markup exists. *@
+<script src="~/js/UserList.js" asp-append-version="true" defer></script>

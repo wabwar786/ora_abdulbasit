@@ -1,0 +1,732 @@
+@model Orapmshms.Models.CreateUserPageViewModel
+@{
+    ViewData["Title"] = "Platform Users";
+
+    // User and Permissions = Create User (with the user's hotels, was Hotels to User)
+    // + User Access (was Pages to General User + Super Action Permissions).
+    // The build number is on the page root as data-createusertabs-build: F12 shows
+    // in two seconds whether the new files are live.
+    var createusertabsActive = Model.Tab;
+
+    // Worked out here, never inline: a chained .TrimEnd() in an implicit expression
+    // can be emitted as literal text, and every fetch would 404.
+    string useraccessBase = Url.Content("~/pagestogeneraluser").TrimEnd('/');
+    string useraccessAssignBase = Url.Content("~/SuperActionPermissions").TrimEnd('/');
+
+    // User Access data islands. Fixed-order arrays; System.Text.Json's default
+    // encoder escapes <, > and &, so a caption holding "</script>" cannot close
+    // the block. Do NOT switch to UnsafeRelaxedJsonEscaping.
+    var useraccessPages = Model.Access.Pages.Select(p => new object[] { p.PageName, p.Menu, p.Category, p.Location, p.Show });
+    var useraccessUsers = Model.Access.Users.Select(u => new[] { u.Id, u.Display });
+    var useraccessActions = new Dictionary<string, List<object[]>>(StringComparer.OrdinalIgnoreCase);
+    foreach (var a in Model.Access.Actions)
+    {
+        if (!useraccessActions.TryGetValue(a.PageName, out var list))
+        {
+            list = new List<object[]>();
+            useraccessActions[a.PageName] = list;
+        }
+        // the caption Super Action Permissions shows: action_text, else action_name
+        list.Add(new object[] { a.MenuId, a.ActionId, a.ActionText.Length > 0 ? a.ActionText : a.ActionName });
+    }
+}
+
+<link rel="stylesheet" href="~/css/create-user-tabs.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/create-user.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/user-access.css" asp-append-version="true" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700&display=swap" />
+<link rel="stylesheet" href="~/css/user-workspace.css?v=@Orapmshms.Models.CreateUserTabs.Build" />
+
+@*
+    Platform Users as a User Workspace (same layout as Property Control): the users on the left,
+    the selected user's Details and User Access on the right. "New user" is the existing Add User
+    form; "Hotel users" is the existing All Users list. The three existing blocks below are
+    unchanged - user-workspace.js only decides which one is on screen and drives the existing
+    buttons, so every save goes through the same code and the same addresses as before.
+*@
+<div class="createusertabs-root userws-root" id="userwsRoot"
+     data-createusertabs-build="@Orapmshms.Models.CreateUserTabs.Build"
+     data-build="@Orapmshms.Models.CreateUserTabs.Build"
+     data-tab="@createusertabsActive"
+     data-focus="@Model.FocusUserId"
+     data-can-edit="@(Model.CanEdit ? "1" : "0")"
+     data-url-hotels="@Url.Content("~/createuser/hotels")"
+     data-url-permissions="@Url.Content("~/UserList/Permissions")">
+
+  <svg class="userws-sprite" aria-hidden="true" focusable="false">
+    <symbol id="userws-i-users" viewBox="0 0 24 24"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M21 20v-1.5a4 4 0 0 0-3-3.85M15.5 4.2a3.5 3.5 0 0 1 0 6.6"/></symbol>
+    <symbol id="userws-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="userws-i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="userws-i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.4"/></symbol>
+    <symbol id="userws-i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="userws-i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></symbol>
+    <symbol id="userws-i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+    <symbol id="userws-i-building" viewBox="0 0 24 24"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M3 21h18M8 8h3M8 12h3M8 16h3"/></symbol>
+    <symbol id="userws-i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="userws-i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/></symbol>
+    <symbol id="userws-i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="userws-i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+    <symbol id="userws-i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  </svg>
+
+  <header class="userws-page">
+    <span class="userws-page-ic"><svg class="userws-ic" aria-hidden="true"><use href="#userws-i-users"/></svg></span>
+    <div>
+      <h1>Platform Users</h1>
+      <p>Select a user once. Their details, hotels and access open on the right.</p>
+    </div>
+    @if (Model.CanEdit)
+    {
+      @* opens the existing Add User form *@
+      <button type="button" class="userws-btn is-primary userws-page-act" id="userwsNewBtn"><svg class="userws-ic" aria-hidden="true"><use href="#userws-i-plus"/></svg>New user</button>
+    }
+  </header>
+
+  <div class="userws-layout">
+
+    @* ============ 1. USER LIST (was: the Users list grid) ============ *@
+    <aside class="userws-card userws-rail" aria-label="Users">
+      <div class="userws-rail-top">
+        <div class="userws-rail-title"><span>Users</span><span class="userws-count" id="userwsCount">0</span></div>
+        <label class="userws-search">
+          <svg class="userws-ic" aria-hidden="true"><use href="#userws-i-search"/></svg>
+          <input class="userws-input" type="search" id="userwsSearch" placeholder="Name / username / email / role" aria-label="Search users" autocomplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other" maxlength="100">
+        </label>
+        <div class="userws-filters" role="group" aria-label="Show users">
+          <button type="button" class="userws-filter is-active" data-filter="all" aria-pressed="true">All <b>0</b></button>
+          <button type="button" class="userws-filter" data-filter="allowed" aria-pressed="false">Allowed <b>0</b></button>
+          <button type="button" class="userws-filter" data-filter="denied" aria-pressed="false">Disallowed <b>0</b></button>
+        </div>
+      </div>
+      <div class="userws-list" id="userwsList" role="list"></div>
+      <div class="userws-rail-foot">
+        @* was: the All Users tab *@
+        <button type="button" class="userws-railbtn" id="userwsHotelUsersBtn" aria-pressed="false">
+          <svg class="userws-ic" aria-hidden="true"><use href="#userws-i-building"/></svg>
+          <span><b>Hotel users</b><span>Logins of each hotel: password, status, logs</span></span>
+        </button>
+        <p class="userws-legend"><span><i class="userws-dot is-on"></i>Hotel pages allowed</span><span><i class="userws-dot is-off"></i>Disallowed</span></p>
+      </div>
+    </aside>
+
+    <div class="userws-main">
+
+    @* ============ 2. CREATE USER (existing block: its notices stay on screen; its grid is the
+         engine behind the list on the left and the buttons of the Details tab) ============ *@
+    <section class="createusertabs-panel userws-engine" id="createusertabsPanelUsers">
+<div class="createuser-root"
+     id="createuserRoot"
+     data-createuser-build="@Orapmshms.Models.CreateUserTabs.Build"
+     data-can-edit="@(Model.CanEdit ? "1" : "0")"
+     data-token-header="@Model.AntiforgeryHeaderName"
+     data-token-field="@Model.AntiforgeryFieldName"
+     data-token="@Model.AntiforgeryToken"
+     data-url-save="@Url.Content("~/createuser/save")"
+     data-url-delete="@Url.Content("~/createuser/delete")"
+     data-url-toggle="@Url.Content("~/createuser/toggle")"
+     data-url-addrole="@Url.Content("~/createuser/addrole")"
+     data-url-editrole="@Url.Content("~/createuser/editrole")">
+
+    <div class="createuser-head">
+        <span class="createuser-head-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20" /><circle cx="8.5" cy="7.5" r="3.5" /><path d="M18 8v6M21 11h-6" /></svg>
+        </span>
+        <div>
+            <h1 class="createuser-title">Add / Register User</h1>
+            <p class="createuser-subtitle">Create a login, give it a role and its hotels, and choose whether it may open hotel pages.</p>
+        </div>
+    </div>
+
+    @if (Model.ConfigError.Length > 0)
+    {
+        <div class="createuser-notice" role="alert">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" /><path d="M12 9v5M12 17.2v.01" /></svg>
+            <span>@Model.ConfigError</span>
+        </div>
+    }
+    else if (Model.Permission != Orapmshms.Models.CreateUserPermission.Allowed)
+    {
+        <div class="createuser-notice" role="alert">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" /><path d="M12 9v5M12 17.2v.01" /></svg>
+            <span>
+                @if (Model.Permission == Orapmshms.Models.CreateUserPermission.Unknown)
+                {
+                    <text>Your account role could not be confirmed, so this page is read-only.</text>
+                }
+                else
+                {
+                    <text>Managing users is switched off for your account. Your role is <b>@(Model.RoleRead.Length > 0 ? Model.RoleRead : "(empty)")</b>, which is not allowed to change logins.</text>
+                }
+            </span>
+        </div>
+    }
+    else if (Model.Notice.Length > 0)
+    {
+        <div class="createuser-notice">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" /><path d="M12 9v5M12 17.2v.01" /></svg>
+            <span>@Model.Notice</span>
+        </div>
+    }
+
+    @if (Model.HotelsMessage.Length > 0)
+    {
+        <div class="createuser-notice" role="status">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19L12 3z" /><path d="M12 9v5M12 17.2v.01" /></svg>
+            <span>@Model.HotelsMessage</span>
+        </div>
+    }
+
+    <section class="createuser-card">
+        <div class="createuser-cardhead">
+            <span class="createuser-eyebrow">Accounts</span>
+            <h2>Users list</h2>
+            <span class="createuser-pill is-mute" id="createuserCount">0 users</span>
+            <span class="createuser-counts" id="createuserCounts"></span>
+            <span class="createuser-sp"></span>
+            <div class="createuser-search">
+                <span class="createuser-mag" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.2-3.2" /></svg>
+                </span>
+                <input type="search" id="createuserSearch" name="txtSearch" placeholder="Search name, username, email, role&hellip;" autocomplete="off" aria-label="Search users" />
+                <button type="button" class="createuser-x" id="createuserClear" hidden aria-label="Clear search">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+            </div>
+            <button type="button" class="createuser-btn is-primary" id="createuserAdd">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                Add User
+            </button>
+        </div>
+
+        <div class="createuser-skel" id="createuserSkeleton">
+            <div class="createuser-sk"></div><div class="createuser-sk"></div><div class="createuser-sk"></div>
+            <div class="createuser-sk"></div><div class="createuser-sk"></div><div class="createuser-sk"></div>
+        </div>
+
+        <div class="createuser-tablewrap" id="createuserTableWrap" hidden>
+            <table class="createuser-table" id="createuserTable">
+                @* No <colgroup>: column hover was removed and the widths live on the
+                   header cells. A <colgroup> would still declare seven columns while the
+                   email column is hidden at phone width, so every later width would land
+                   on the wrong column. *@
+                <thead>
+                    <tr>
+                        <th scope="col" class="createuser-c-sr" aria-sort="none"><span class="createuser-th is-plain">Sr #</span></th>
+                        <th scope="col" aria-sort="none"><button type="button" class="createuser-th" data-sort="full">Full Name<span class="createuser-arrow" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg></span></button></th>
+                        <th scope="col" aria-sort="none"><button type="button" class="createuser-th" data-sort="user">Username<span class="createuser-arrow" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg></span></button></th>
+                        <th scope="col" class="createuser-h-email" aria-sort="none"><button type="button" class="createuser-th" data-sort="mail">Email<span class="createuser-arrow" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg></span></button></th>
+                        <th scope="col" class="createuser-c-role" aria-sort="none"><button type="button" class="createuser-th" data-sort="role">Role<span class="createuser-arrow" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg></span></button></th>
+                        <th scope="col" class="createuser-c-hotels"><span class="createuser-th is-plain">Hotels</span></th>
+                        <th scope="col" class="createuser-c-allow" aria-sort="none"><button type="button" class="createuser-th is-mid" data-sort="allow">Allow Pages<span class="createuser-arrow" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg></span></button></th>
+                        <th scope="col" class="createuser-c-opt"><span class="createuser-th is-plain is-mid">Options</span></th>
+                    </tr>
+                </thead>
+                <tbody id="createuserBody"></tbody>
+            </table>
+
+            <div class="createuser-state" id="createuserNone" hidden>
+                <span class="createuser-state-ic" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20" /><circle cx="9.5" cy="7.5" r="3.5" /><path d="M19 8v6M22 11h-6" /></svg>
+                </span>
+                <b>No users yet</b>
+                <p>Press Add User to create the first login.</p>
+            </div>
+
+            <div class="createuser-state" id="createuserEmpty" hidden>
+                <span class="createuser-state-ic" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.2-3.2" /></svg>
+                </span>
+                <b>No users found</b>
+                <p>Nothing matches &ldquo;<span id="createuserTerm"></span>&rdquo;. Try a shorter word, or clear the search.</p>
+                <button type="button" class="createuser-btn is-ghost is-sm" id="createuserEmptyClear">Clear search</button>
+            </div>
+        </div>
+
+        <div class="createuser-foot">
+            <span id="createuserFoot"><b>0</b> of <b>0</b> users shown</span>
+            <span class="createuser-sp"></span>
+            <span>Allowed / Disallowed saves straight away. The pencil opens the user for editing.</span>
+        </div>
+    </section>
+</div>
+    </section>
+
+    @* ============ 3. THE SELECTED USER: header, tabs, Details ============ *@
+    <div class="userws-empty" id="userwsNone" hidden>
+      <svg class="userws-ic" aria-hidden="true"><use href="#userws-i-users"/></svg>
+      <p id="userwsNoneText">No users yet.</p>
+    </div>
+
+    <section id="userwsUser" hidden>
+      <div class="userws-card userws-head">
+        <div class="userws-hhead">
+          <span class="userws-avatar" id="userwsAvatar" aria-hidden="true"></span>
+          <div class="userws-hmain">
+            <h2 class="userws-hname" id="userwsName"></h2>
+            <p class="userws-hsub" id="userwsSub"></p>
+          </div>
+          <span class="userws-chip" id="userwsChip"></span>
+          <dl class="userws-hmeta" id="userwsMeta"></dl>
+        </div>
+        <nav class="userws-tabs" role="tablist" aria-label="User">
+          <button type="button" class="userws-tab is-active" role="tab" id="userwsTab-details" data-tab="details" aria-controls="userwsPanel-details" aria-selected="true"><svg class="userws-ic" aria-hidden="true"><use href="#userws-i-info"/></svg>Details</button>
+          <button type="button" class="userws-tab" role="tab" id="userwsTab-access" data-tab="access" aria-controls="createusertabsPanelAccess" aria-selected="false" tabindex="-1"><svg class="userws-ic" aria-hidden="true"><use href="#userws-i-lock"/></svg>User Access</button>
+        </nav>
+      </div>
+      <div class="userws-panel" id="userwsPanel-details" role="tabpanel" aria-labelledby="userwsTab-details"></div>
+    </section>
+
+    <div class="userws-modebar" id="userwsModeBar" hidden>
+      <button type="button" class="userws-btn is-small" id="userwsBackBtn"><svg class="userws-ic" aria-hidden="true"><use href="#userws-i-back"/></svg>Back to users</button>
+      <span>Hotel users</span>
+    </div>
+
+    @* ============ 4. USER ACCESS (existing block, opened on the selected user) ============ *@
+    <p class="userws-alert" id="userwsAccessNote" role="alert" hidden></p>
+    <section class="createusertabs-panel" id="createusertabsPanelAccess" role="tabpanel" aria-labelledby="userwsTab-access" hidden>
+        @* The anti-forgery token User Access posts in its header. Minted in the action
+           (CreateUser Index) before rendering, so no cookie is written mid-response. *@
+        <div id="useraccessToken" style="display:none" aria-hidden="true">
+            <input name="__RequestVerificationToken" type="hidden" value="@Model.AntiforgeryToken" />
+        </div>
+<div class="useraccess-root" data-base="@useraccessBase" data-assign-base="@useraccessAssignBase" data-token-header="@Model.AntiforgeryHeaderName" data-focus-user="@Model.FocusUserId" data-useraccess-build="@Orapmshms.Models.CreateUserTabs.Build">
+    @if (Model.Access.Message.Length > 0)
+    {
+        <div class="useraccess-banner" role="alert">@Model.Access.Message</div>
+    }
+    @if (Model.Access.ActionsMessage.Length > 0)
+    {
+        <div class="useraccess-banner" role="alert">@Model.Access.ActionsMessage</div>
+    }
+
+    @* ============ PAGE HEADER ============ *@
+    <div class="useraccess-pagehead">
+        <div class="useraccess-pagetitle">
+            <span class="useraccess-pagemark">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+            </span>
+            <span class="useraccess-pagetext">
+                <span class="useraccess-pageh1">User Access</span>
+                <span class="useraccess-pagesub">Tick the pages and the actions on each page, choose the general users, allocate</span>
+            </span>
+        </div>
+
+        <span class="useraccess-status useraccess-status-idle" id="uaxStatus" role="status" hidden>
+            <svg id="uaxStatusIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>
+            <span id="uaxStatusText"></span>
+        </span>
+    </div>
+
+    <div class="useraccess-layout">
+
+        @* ================= LEFT: the pages ================= *@
+        <div>
+
+            @* ---- toolbar: search + the three buttons ---- *@
+            <div class="useraccess-card" style="margin-bottom:14px">
+                <div class="useraccess-toolbar">
+                    <span class="useraccess-searchbar">
+                        <span class="useraccess-search">
+                            <svg class="useraccess-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            <input type="text" class="useraccess-input" id="uaxSearch" placeholder="Search menu, page or category" autocomplete="off" maxlength="100" />
+                            <button type="button" class="useraccess-search-clear" id="uaxSearchClear" aria-label="Clear search">&times;</button>
+                        </span>
+                    </span>
+
+                    <span class="useraccess-tools">
+                        @* btnAllocateSelected *@
+                        <button type="button" class="useraccess-tool useraccess-tool-go" id="uaxAllocate">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                            Allocate
+                        </button>
+
+                        @* btnAllocateAll *@
+                        <button type="button" class="useraccess-tool useraccess-tool-all" id="uaxAllocateAll">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+                            All Users
+                        </button>
+
+                        @* btnDeleteSingle *@
+                        <button type="button" class="useraccess-tool useraccess-tool-del" id="uaxDelete">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                            Remove
+                        </button>
+                    </span>
+                </div>
+
+            </div>
+
+            @* ---- the categories and their page cards ---- *@
+            <div class="useraccess-card">
+                <div class="useraccess-cardhead">
+                    <span class="useraccess-cardtitle useraccess-headleft">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h0M3 12h0M3 18h0"/></svg>
+                        Pages
+                        <span class="useraccess-badge"><b id="uaxCount">0</b> Pages</span>
+                        <span class="useraccess-filtered" id="uaxFiltered" hidden></span>
+
+                        @* the legend doubles as a filter: press a key to see
+                             only that kind. It was decoration before. *@
+                        <span class="useraccess-legend">
+                            <button type="button" class="useraccess-key" data-kind="restricted" aria-pressed="false"><span class="useraccess-dot useraccess-dot-restricted"></span> Restricted</button>
+                            <button type="button" class="useraccess-key" data-kind="council" aria-pressed="false"><span class="useraccess-dot useraccess-dot-council"></span> Council</button>
+                            <button type="button" class="useraccess-key" data-kind="normal" aria-pressed="false"><span class="useraccess-dot useraccess-dot-normal"></span> Normal</button>
+                        </span>
+                    </span>
+
+                    <div class="useraccess-headtools">
+                        @* show everything, or only what is ticked *@
+                        <span class="useraccess-seg" role="group" aria-label="Show">
+                            <button type="button" id="uaxShowAll" aria-pressed="true">All</button>
+                            <button type="button" id="uaxShowPicked" aria-pressed="false">Selected</button>
+                        </span>
+
+                        <span class="useraccess-picked" id="uaxPicked">0 selected</span>
+
+                        @* the ONE select-all: every page on the screen. There is
+                             deliberately no second one inside each category. *@
+                        <label class="useraccess-selectall" for="uaxAll">
+                            <input type="checkbox" class="useraccess-check" id="uaxAll" />
+                            Select all
+                        </label>
+                    </div>
+                </div>
+
+                <div class="useraccess-pages">
+                    <table class="useraccess-table">
+                        <thead>
+                            <tr>
+                                <th class="useraccess-tickcell" aria-label="Select"></th>
+                                <th>Menu</th>
+                                <th>Page Name</th>
+                                <th class="useraccess-supcell useraccess-col-off">Support</th>
+                            </tr>
+                        </thead>
+                        <tbody id="uaxPages"></tbody>
+                    </table>
+                </div>
+                <div class="useraccess-state" id="uaxState" hidden></div>
+
+                @* appears only once something is ticked, so the three actions
+                     are always within reach of a 73-card list *@
+                <div class="useraccess-bar" id="uaxBar" hidden>
+                    <span class="useraccess-barcount">
+                        <b id="uaxBarCount">0</b> pages selected
+                        @* against the preview user: what is being added,
+                             and what is being taken away *@
+                        <span class="useraccess-deltas" id="uaxDeltas" hidden>
+                            <span class="useraccess-delta useraccess-delta-add" id="uaxDeltaAdd"></span>
+                            <span class="useraccess-delta useraccess-delta-drop" id="uaxDeltaDrop"></span>
+                        </span>
+                        <span class="useraccess-barnote" id="uaxBarNote"></span>
+                    </span>
+
+                    <span class="useraccess-bulk useraccess-col-off">
+                        Support:
+                        <button type="button" class="useraccess-link" id="uaxSupAll">all</button>
+                        <button type="button" class="useraccess-link" id="uaxSupNone">none</button>
+                    </span>
+
+                    <span class="useraccess-tools">
+                        <button type="button" class="useraccess-tool useraccess-tool-go" data-act="allocate">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                            Allocate
+                        </button>
+                        <button type="button" class="useraccess-tool useraccess-tool-all" data-act="all">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+                            All Users
+                        </button>
+                        <button type="button" class="useraccess-tool useraccess-tool-del" data-act="delete">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                            Remove
+                        </button>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        @* ================= RIGHT: the controls ================= *@
+        <div class="useraccess-side">
+            <div class="useraccess-card">
+                <div class="useraccess-cardhead">
+                    <span class="useraccess-cardtitle">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="18" r="2" fill="currentColor"/></svg>
+                        Controls
+                    </span>
+                </div>
+
+                @* the preview user *@
+                <div class="useraccess-tool-box">
+                    <div class="useraccess-labelrow">
+                        <label class="useraccess-label" for="uaxPreview">Preview (single user)</label>
+                        @* empties everything - ticks, permissions, the preview and the picked users -
+                           so the next user can be set up without reloading the page *@
+                        <button type="button" class="useraccess-link" id="uaxReset">Clear all</button>
+                    </div>
+                    <select class="useraccess-select" id="uaxPreview">
+                        <option value="0">--Select general user--</option>
+                    </select>
+                    <div class="useraccess-help">Choosing a user ticks the pages they already have, and their permissions.</div>
+
+                    <div class="useraccess-previewing" id="uaxPreviewing" hidden>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0"/></svg>
+                        <span><b>Remove</b> acts on <b id="uaxPreviewName"></b> only.</span>
+                    </div>
+                </div>
+
+                @* the users to allocate to *@
+                <div class="useraccess-tool-box">
+                    <label class="useraccess-label" for="uaxHotels">Select Users (multi)</label>
+                    <select class="useraccess-listbox" id="uaxHotels" multiple size="12"></select>
+
+                    <div class="useraccess-chosen">
+                        <span id="uaxHotelCount">0 selected</span>
+                        <button type="button" class="useraccess-link" id="uaxClearHotels" disabled>Clear</button>
+                    </div>
+
+                    @* a 12-row list box hides what you picked the moment you
+                         scroll it; these say it outright *@
+                    <div class="useraccess-chips" id="uaxChips" hidden></div>
+
+                    <div class="useraccess-help">Hold Ctrl (or Cmd) to pick more than one.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============ THE CONFIRMATION ============
+         The page used Response.Write("<script>alert(...)") for every one of
+         these. Same questions, themed. *@
+    <div class="useraccess-overlay" id="uaxConfirmOverlay" hidden>
+        <div class="useraccess-modal" role="dialog" aria-modal="true" aria-labelledby="uaxConfirmTitle">
+            <div class="useraccess-modal-head">
+                <span class="useraccess-modal-title" id="uaxConfirmTitle">Confirm</span>
+                <button type="button" class="useraccess-modal-x" data-close aria-label="Close">&times;</button>
+            </div>
+            <div class="useraccess-modal-body">
+                <div class="useraccess-warn" id="uaxConfirmWarn">
+                    <span class="useraccess-warn-mark" id="uaxConfirmMark"></span>
+                    <span class="useraccess-warn-text">
+                        <b id="uaxConfirmHead"></b>
+                        <span id="uaxConfirmSub"></span>
+                    </span>
+                </div>
+                <span class="useraccess-target" id="uaxConfirmTarget"></span>
+            </div>
+            <div class="useraccess-modal-foot">
+                <button type="button" class="useraccess-btn useraccess-btn-ghost" data-close>Cancel</button>
+                <button type="button" class="useraccess-btn useraccess-btn-primary" id="uaxConfirmGo">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    @* the toast that carries what the alert() used to say *@
+    <div class="useraccess-toast" id="uaxToast" role="status" hidden>
+        <svg class="useraccess-toast-icon" id="uaxToastIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0"/></svg>
+        <span class="useraccess-toast-text" id="uaxToastText"></span>
+        <button type="button" class="useraccess-toast-x" id="uaxToastX" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="useraccess-loading" id="uaxLoading" hidden><div class="useraccess-spinner"></div></div>
+</div>
+    </section>
+
+    @* ============ 5. HOTEL USERS (existing All Users block) ============ *@
+    <section class="createusertabs-panel" id="createusertabsPanelAll" hidden>
+        @await Html.PartialAsync("~/Views/UserList/_UserListBody.cshtml", Model.AllUsers)
+    </section>
+
+    </div>
+  </div>
+
+  @* a hotel user's permissions, read only (the Permissions button of the Hotel users list) *@
+  <div class="userws-veil" id="userwsPermVeil" hidden></div>
+  <div class="userws-dialog" id="userwsPermDialog" role="dialog" aria-modal="true" aria-labelledby="userwsPermTitle" hidden>
+    <div class="userws-dialog-head">
+      <div><h2 id="userwsPermTitle"></h2><p id="userwsPermSub"></p></div>
+      <button type="button" class="userws-btn is-small" id="userwsPermClose" aria-label="Close"><svg class="userws-ic" aria-hidden="true"><use href="#userws-i-x"/></svg></button>
+    </div>
+    <div class="userws-dialog-body" id="userwsPermBody"></div>
+    <div class="userws-dialog-foot"><span>Read only. Permissions are changed in Super Action Permissions.</span><button type="button" class="userws-btn" id="userwsPermDone">Close</button></div>
+  </div>
+
+  <p class="userws-ver">Platform Users v@(Orapmshms.Models.CreateUserTabs.Version), build @Orapmshms.Models.CreateUserTabs.BuildDate (@Orapmshms.Models.CreateUserTabs.Build)</p>
+</div>
+
+@* ---------- the user form, outside the page root so it can overlay it ---------- *@
+<div class="createuser-sheetveil" id="createuserSheetVeil" hidden></div>
+
+<div class="createuser-sheet" id="createuserSheet" hidden role="dialog" aria-modal="true" aria-labelledby="createuserSheetTitle">
+    <div class="createuser-sheet-head">
+        <span class="createuser-sheet-ic" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20" /><circle cx="8.5" cy="7.5" r="3.5" /><path d="M18 8v6M21 11h-6" /></svg>
+        </span>
+        <div>
+            <h3 id="createuserSheetTitle">Add user</h3>
+            <p id="createuserSheetSub">Create a login and give it a role.</p>
+        </div>
+        <span class="createuser-sp"></span>
+        <span class="createuser-pill is-amber" id="createuserEditPill" hidden>Editing</span>
+        <button type="button" class="createuser-close" id="createuserSheetX" aria-label="Close">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+    </div>
+
+    <div class="createuser-form">
+
+        <div class="createuser-field">
+            <label class="createuser-label" for="createuserFullName">Full Name</label>
+            <input class="createuser-input" id="createuserFullName" name="txtfullname" maxlength="@Orapmshms.Models.CreateUserOptions.MaxFullNameLength" autocomplete="off" />
+            <span class="createuser-err" id="createuserFullNameErr"></span>
+        </div>
+
+        <div class="createuser-field">
+            <label class="createuser-label" for="createuserUserName">Username <sup>*</sup></label>
+            <input class="createuser-input" id="createuserUserName" name="name" maxlength="@Orapmshms.Models.CreateUserOptions.MaxUserNameLength" autocomplete="new-password" />
+            <span class="createuser-err" id="createuserUserNameErr"></span>
+        </div>
+
+        <div class="createuser-field">
+            <label class="createuser-label" for="createuserEmail">Email / Phone <sup>*</sup></label>
+            <input class="createuser-input" id="createuserEmail" name="email" maxlength="@Orapmshms.Models.CreateUserOptions.MaxEmailLength" autocomplete="off" />
+            <span class="createuser-err" id="createuserEmailErr"></span>
+        </div>
+
+        <div class="createuser-field">
+            <label class="createuser-label" for="createuserRole">Role <sup>*</sup></label>
+            <div class="createuser-inline">
+                <div class="createuser-wrap">
+                    <select class="createuser-select" id="createuserRole" name="ddl_role">
+                        <option value="">-- Select Role --</option>
+                        @foreach (var role in Model.Roles)
+                        {
+                            <option value="@role.Role">@role.Role</option>
+                        }
+                    </select>
+                    <span class="createuser-caret" aria-hidden="true">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+                    </span>
+                </div>
+                <button type="button" class="createuser-iconbtn" id="createuserEditRole" title="Edit role home page" aria-label="Edit role home page">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>
+                </button>
+                <button type="button" class="createuser-iconbtn" id="createuserAddRole" title="Add role" aria-label="Add role">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 5v14M5 12h14" /></svg>
+                </button>
+            </div>
+            <span class="createuser-err" id="createuserRoleErr"></span>
+        </div>
+
+        <div class="createuser-field">
+            <label class="createuser-label" for="createuserPassword">Password <sup>*</sup><span class="createuser-caps" id="createuserCaps1" hidden> &middot; Caps Lock is on</span></label>
+            <div class="createuser-wrap">
+                <input class="createuser-input" id="createuserPassword" name="password" type="password" maxlength="@Orapmshms.Models.CreateUserOptions.MaxPasswordLength" autocomplete="new-password" style="padding-right:36px" />
+                <button type="button" class="createuser-eye" id="createuserEye1" aria-label="Show password">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="2.8" /></svg>
+                </button>
+            </div>
+            <div class="createuser-rules" id="createuserRules"></div>
+            <span class="createuser-err" id="createuserPasswordErr"></span>
+        </div>
+
+        <div class="createuser-field">
+            <label class="createuser-label" for="createuserConfirm">Confirm Password <sup>*</sup><span class="createuser-caps" id="createuserCaps2" hidden> &middot; Caps Lock is on</span></label>
+            <div class="createuser-wrap">
+                <input class="createuser-input" id="createuserConfirm" name="cpassword" type="password" maxlength="@Orapmshms.Models.CreateUserOptions.MaxPasswordLength" autocomplete="new-password" style="padding-right:36px" />
+                <button type="button" class="createuser-eye" id="createuserEye2" aria-label="Show password">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="2.8" /></svg>
+                </button>
+            </div>
+            <span class="createuser-err" id="createuserConfirmErr"></span>
+        </div>
+
+        @* Assign Hotels - was the Hotels to User page. The panel floats over the form
+           (opens upwards when there is no room below). Hidden when the hotels could
+           not be read; a save then leaves the user's hotels as they are. *@
+        <div class="createuser-field createuser-f-wide">
+            <span class="userws-autonote" id="userwsAutoNote">Hotels are assigned on the <b>Details</b> tab once the user exists. A new user gets <b>Change Property</b> and the permission to open its hotels automatically.</span>
+        </div>
+        <div class="createuser-field createuser-f-wide createuser-hotels" id="createuserHotels" hidden>
+            <label class="createuser-label" id="createuserHotelsLabel" for="createuserHotelsTrigger">Assign Hotels <sup>*</sup></label>
+            <div class="createuser-wrap">
+                <button type="button" class="createuser-select createuser-hotels-trigger" id="createuserHotelsTrigger" aria-haspopup="true" aria-expanded="false" aria-controls="createuserHotelsPanel">
+                    <span id="createuserHotelsSummary" class="createuser-hotels-ph">Select hotels</span>
+                </button>
+                <span class="createuser-caret" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+                </span>
+                <div class="createuser-hotels-panel" id="createuserHotelsPanel" hidden>
+                    <div class="createuser-hotels-head">
+                        <span class="createuser-hotels-count" id="createuserHotelsCount">0 of 0 selected</span>
+                        <span class="createuser-sp"></span>
+                        <span class="createuser-hotels-search">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.2-3.2" /></svg>
+                            <input type="search" id="createuserHotelSearch" placeholder="Search hotels&hellip;" autocomplete="off" aria-label="Search hotels" />
+                        </span>
+                        <button type="button" class="createuser-hotels-link" id="createuserHotelsAll">Select all</button>
+                        <span class="createuser-hotels-dot" aria-hidden="true">&middot;</span>
+                        <button type="button" class="createuser-hotels-link" id="createuserHotelsNone">Clear</button>
+                    </div>
+                    <div class="createuser-hotels-grid" id="createuserHotelsGrid" role="group" aria-labelledby="createuserHotelsLabel"></div>
+                    <div class="createuser-hotels-none" id="createuserHotelsNoMatch" hidden>No hotel matches this search.</div>
+                    <div class="createuser-hotels-foot">
+                        <span>Tick every hotel this user may open.</span>
+                        <button type="button" class="createuser-btn is-primary is-sm" id="createuserHotelsDone">Done</button>
+                    </div>
+                </div>
+            </div>
+            <span class="createuser-err" id="createuserHotelsErr"></span>
+        </div>
+
+        <div class="createuser-field createuser-f-wide">
+            <span class="createuser-label" id="createuserAllowLabel">Permission</span>
+            <span class="createuser-check" id="createuserAllow" role="checkbox" tabindex="0"
+                  aria-checked="false" aria-labelledby="createuserAllowLabel">
+                <span class="createuser-cb" aria-hidden="true">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5.5 5.5L20 7" /></svg>
+                </span>
+                Allow Hotel Pages
+            </span>
+        </div>
+
+    </div>
+
+    <div class="createuser-sheet-foot">
+        <span id="createuserSheetHint">Username and email cannot be changed once the user exists.</span>
+        <span class="createuser-sp"></span>
+        <button type="button" class="createuser-btn is-ghost" id="createuserCancel">Cancel</button>
+        <button type="button" class="createuser-btn is-primary" id="createuserSave">
+            <span id="createuserSaveIcon" style="display:flex"></span>
+            <span id="createuserSaveText">Create</span>
+        </button>
+    </div>
+</div>
+
+@*
+    Data islands. JsonSerializer's DEFAULT JavaScriptEncoder escapes < as <, plus >
+    and &, so a user name of "</script><img src=x onerror=...>" cannot close this tag.
+    That is load bearing: do NOT pass JavaScriptEncoder.UnsafeRelaxedJsonEscaping here.
+*@
+<script type="application/json" id="createuserRowsData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Rows))</script>
+<script type="application/json" id="createuserRolesData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Roles))</script>
+<script type="application/json" id="createuserPagesData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Pages))</script>
+<script type="application/json" id="createuserHotelsData">[]</script>
+<script type="application/json" id="userwsHotelsData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Hotels.Select(h => new[] { h.HotelId, h.Name })))</script>
+
+@* each toast carries its own role=status / role=alert; a wrapping aria-live would nest live regions *@
+<div class="createuser-toasts" id="createuserToasts"></div>
+
+
+
+<script type="application/json" id="uaxPagesData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(useraccessPages))</script>
+<script type="application/json" id="uaxUsersData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(useraccessUsers))</script>
+<script type="application/json" id="uaxActionsData">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(useraccessActions))</script>
+
+<script src="~/js/create-user.js" asp-append-version="true" defer></script>
+<script src="~/js/user-access.js" asp-append-version="true" defer></script>
+
+@* The workspace: which block is on screen, the user list, the Details tab. createuserOpenAccess
+   (what the existing grid calls for a name / username) lives there now. *@
+<script src="~/js/user-workspace.js?v=@Orapmshms.Models.CreateUserTabs.Build" defer></script>

@@ -1,0 +1,62 @@
+@model Orapmshms.Models.SuperActionPermissionsCardsModel
+@*
+    The category cards for the hotels and users now selected. Returned by
+    POST /SuperActionPermissions/Cards and dropped into #superActionPermsCards, so
+    changing the selection never reloads the whole page the way the legacy postback did.
+
+    The counts travel as data- attributes on the wrapper; the page script reads them for
+    the bar under the selectors.
+*@
+<div class="superactionperms-cards"
+     data-hotels="@Model.HotelCount"
+     data-users="@Model.UserCount"
+     data-pages="@Model.PageCount"
+     data-perms="@Model.PermissionCount"
+     data-on="@Model.OnCount">
+
+    @foreach (var category in Model.Categories)
+    {
+        <section class="superactionperms-cat" data-cat>
+            <div class="superactionperms-cat-head">
+                <span class="superactionperms-cat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">@Html.Raw(category.IconPath)</svg></span>
+                <h2 class="superactionperms-cat-title">@category.Display</h2>
+                <span class="superactionperms-count">@category.Pages.Count @(category.Pages.Count == 1 ? "page" : "pages") &middot; @category.PermissionCount @(category.PermissionCount == 1 ? "permission" : "permissions")</span>
+                <div class="superactionperms-cat-right">
+                    <span class="superactionperms-on-count" data-cat-on>@category.OnCount of @category.PermissionCount on</span>
+                    <label class="superactionperms-all" data-stop>
+                        <input type="checkbox" data-cat-all /><span class="superactionperms-tick"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg></span><span>Select all</span>
+                    </label>
+                    <button type="button" class="superactionperms-cat-caret" aria-expanded="true" aria-label="Collapse category"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
+                </div>
+            </div>
+            <div class="superactionperms-cat-body">
+                @foreach (var menuPage in category.Pages)
+                {
+                    <div class="superactionperms-page" data-page>
+                        <div class="superactionperms-page-head">
+                            <div class="superactionperms-page-title">@menuPage.Menu</div>
+                            <span class="superactionperms-menuid">Menu ID @menuPage.MenuId</span>
+                            <span class="superactionperms-page-sub">@menuPage.Actions.Count @(menuPage.Actions.Count == 1 ? "permission" : "permissions")</span>
+                            <div class="superactionperms-page-right">
+                                <span class="superactionperms-on-count" data-page-on>@menuPage.OnCount of @menuPage.Actions.Count on</span>
+                            </div>
+                        </div>
+                        @if (menuPage.Actions.Count == 0)
+                        {
+                            <div class="superactionperms-page-none">No actions are set up for this page.</div>
+                        }
+                        else
+                        {
+                            <div class="superactionperms-grid">
+                                @foreach (var action in menuPage.Actions)
+                                {
+                                    <label class="superactionperms-perm" data-perm data-menu="@menuPage.MenuId" data-action="@action.ActionId"><input type="checkbox" name="@action.InputName" checked="@action.Allowed" /><span class="superactionperms-tick"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg></span><span>@action.ActionText</span></label>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    }
+</div>

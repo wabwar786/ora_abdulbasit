@@ -1,0 +1,573 @@
+/* =========================================================
+   User List - page styles.
+   Scoped under .userlist-page. Every class carries the userlist-
+   prefix, state modifiers included, and so does every custom property.
+   No document-root selector, no pms- names.
+   Palette, font size, radii and shadows are the approved ORAPMS theme.
+   Checked against the AssignHotelActionPermissions, SuperActionPermissions,
+   PropertySettings and RefreshHotelStripeTokens stylesheets already in
+   master: zero shared class names. module-names.txt has the command.
+   ========================================================= */
+
+.userlist-page,
+.userlist-mask,
+.userlist-toasts{
+    --userlist-nav:#12233a;
+    --userlist-line:#e4e9f0;
+    --userlist-line-2:#eef1f5;
+    --userlist-soft:#f8fafc;
+    --userlist-text:#18202f;
+    --userlist-ink-2:#3c4a5e;
+    --userlist-muted:#6b778c;
+    --userlist-faint:#9aa5b4;
+    --userlist-blue:#2f5c8f;
+    --userlist-blue-soft:#eaf2fb;
+    --userlist-blue-line:#d8e6f5;
+    --userlist-navy:#102f5c;
+    --userlist-green:#127a63;
+    --userlist-green-soft:#e8f6f1;
+    --userlist-green-line:#cfe9e0;
+    --userlist-amber:#8f5c0f;
+    --userlist-red:#b43f3f;
+    --userlist-red-soft:#fdeeee;
+    --userlist-red-line:#f3d4d4;
+}
+
+.userlist-page{
+    font-family:"Segoe UI", Segoe, Tahoma, Geneva, Verdana, sans-serif;
+    font-size:12.5px; line-height:1.45;
+    color:var(--userlist-text);
+    padding:14px 0 26px;
+    box-sizing:border-box;
+}
+.userlist-page *,
+.userlist-page *::before,
+.userlist-page *::after{ box-sizing:border-box; }
+.userlist-page :where(input, button, select, label){ font-family:inherit; }
+.userlist-page :where(button){ cursor:pointer; }
+.userlist-page :focus-visible{ outline:2px solid var(--userlist-blue); outline-offset:1px; border-radius:4px; }
+
+.userlist-shell{ max-width:1480px; margin:0 auto; padding:0 26px; }
+
+/* ---------------------------------------------------------------- header */
+.userlist-head{
+    display:flex; align-items:flex-start; justify-content:space-between;
+    gap:18px; flex-wrap:wrap; margin-bottom:14px;
+}
+.userlist-titlewrap{ min-width:260px; display:flex; align-items:flex-start; gap:11px; }
+.userlist-pageicon{
+    width:34px; height:34px; flex:0 0 auto; margin-top:1px; border-radius:8px;
+    background:var(--userlist-blue-soft); border:1px solid var(--userlist-blue-line);
+    color:var(--userlist-blue);
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 1px 2px rgba(24,32,47,.05);
+}
+.userlist-pageicon svg{ width:17px; height:17px; }
+.userlist-title{ margin:0; font-size:17px; font-weight:600; letter-spacing:-.15px; color:var(--userlist-nav); }
+.userlist-sub{ margin:3px 0 0; font-size:12px; color:var(--userlist-muted); max-width:660px; }
+
+.userlist-chips{ display:flex; gap:8px; flex-wrap:wrap; }
+.userlist-chip{
+    display:inline-flex; align-items:center; gap:7px;
+    height:32px; padding:0 11px;
+    background:#fff; border:1px solid var(--userlist-line); border-radius:7px;
+    box-shadow:0 1px 2px rgba(24,32,47,.05);
+    font-family:inherit; font-size:11.5px; color:var(--userlist-muted); white-space:nowrap;
+    transition:border-color .12s, background .12s, color .12s;
+}
+.userlist-chip:hover{ border-color:#cfd8e4; background:#fcfdfe; }
+.userlist-chip b{ font-size:13px; font-weight:600; color:var(--userlist-text); }
+.userlist-chip-dot{ width:7px; height:7px; border-radius:50%; background:var(--userlist-faint); flex:0 0 auto; }
+.userlist-chip-on  .userlist-chip-dot{ background:var(--userlist-green); }
+.userlist-chip-off .userlist-chip-dot{ background:var(--userlist-red); }
+.userlist-chip.userlist-is-active{
+    background:var(--userlist-blue-soft); border-color:var(--userlist-blue-line);
+    color:var(--userlist-blue); box-shadow:none;
+}
+.userlist-chip.userlist-is-active b{ color:var(--userlist-blue); }
+.userlist-chip-x{ font-size:13px; line-height:1; margin-left:1px; display:none; }
+.userlist-chip.userlist-is-active .userlist-chip-x{ display:inline; }
+
+/* ------------------------------------------------------------------ card */
+.userlist-card{
+    background:#fff; border:1px solid var(--userlist-line); border-radius:8px;
+    box-shadow:0 1px 2px rgba(24,32,47,.05); overflow:hidden;
+}
+.userlist-cardhead{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:9px 14px;
+    background:linear-gradient(180deg,#fcfdfe,var(--userlist-soft));
+    border-bottom:1px solid var(--userlist-line);
+}
+.userlist-cardicon{
+    width:26px; height:26px; flex:0 0 auto; border-radius:6px;
+    background:var(--userlist-blue-soft); border:1px solid var(--userlist-blue-line);
+    color:var(--userlist-blue);
+    display:flex; align-items:center; justify-content:center;
+}
+.userlist-cardicon svg{ width:14px; height:14px; }
+.userlist-cardtitle{ font-size:13px; font-weight:600; color:var(--userlist-nav); }
+
+.userlist-acts{ display:flex; align-items:center; gap:8px; flex-wrap:nowrap; margin-left:auto; }
+
+.userlist-selectwrap{ position:relative; }
+.userlist-select{
+    height:32px; min-width:200px; max-width:260px;
+    padding:0 28px 0 10px;
+    border:1px solid var(--userlist-line); border-radius:6px; background:#fff;
+    font-size:12.5px; color:var(--userlist-text);
+    appearance:none; -webkit-appearance:none; outline:none;
+    transition:border-color .12s, box-shadow .12s;
+}
+.userlist-select:focus{ border-color:var(--userlist-blue-line); box-shadow:0 0 0 3px rgba(47,92,143,.09); }
+.userlist-caret{
+    position:absolute; right:9px; top:50%; transform:translateY(-50%);
+    width:11px; height:11px; color:var(--userlist-faint); pointer-events:none;
+}
+
+.userlist-searchwrap{ position:relative; flex:0 1 300px; min-width:190px; }
+.userlist-searchicon{
+    position:absolute; left:10px; top:50%; transform:translateY(-50%);
+    width:13px; height:13px; color:var(--userlist-faint); pointer-events:none;
+}
+.userlist-search{
+    width:100%; height:32px; padding:0 30px;
+    border:1px solid var(--userlist-line); border-radius:6px; background:#fff;
+    font-size:12.5px; color:var(--userlist-text); outline:none;
+    transition:border-color .12s, box-shadow .12s;
+}
+.userlist-search::placeholder{ color:var(--userlist-faint); }
+.userlist-search:focus{ border-color:var(--userlist-blue-line); box-shadow:0 0 0 3px rgba(47,92,143,.09); }
+.userlist-clear{
+    position:absolute; right:5px; top:50%; transform:translateY(-50%);
+    width:21px; height:21px; display:none; align-items:center; justify-content:center;
+    border:0; border-radius:5px; background:transparent; color:var(--userlist-muted);
+    font-size:14px; line-height:1; padding:0;
+}
+.userlist-clear:hover{ background:var(--userlist-line-2); color:var(--userlist-text); }
+.userlist-searchwrap.userlist-has-text .userlist-clear{ display:flex; }
+
+.userlist-btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:7px;
+    height:32px; padding:0 13px; border-radius:6px; border:1px solid transparent;
+    font-family:inherit; font-size:12.5px; font-weight:600; white-space:nowrap;
+    transition:background .12s, border-color .12s, opacity .12s;
+}
+.userlist-btn svg{ width:13px; height:13px; }
+.userlist-btn-primary{ background:var(--userlist-navy); border-color:var(--userlist-navy); color:#fff; flex:0 0 auto; }
+.userlist-btn-primary:hover:not(:disabled){ background:#0c2549; }
+.userlist-btn-ghost{ background:#fff; border-color:var(--userlist-line); color:var(--userlist-ink-2); }
+.userlist-btn-ghost:hover:not(:disabled){ background:var(--userlist-soft); }
+.userlist-btn-danger{ background:var(--userlist-red); border-color:var(--userlist-red); color:#fff; }
+.userlist-btn-danger:hover:not(:disabled){ background:#9f3636; }
+.userlist-btn-success{ background:var(--userlist-green); border-color:var(--userlist-green); color:#fff; }
+.userlist-btn-success:hover:not(:disabled){ background:#0f6a56; }
+.userlist-btn-sm{ height:26px; padding:0 10px; font-size:11.5px; border-radius:6px; }
+.userlist-btn:disabled{ opacity:.5; cursor:not-allowed; }
+
+/* ----------------------------------------------------------------- table */
+.userlist-tablewrap{ overflow:auto; max-height:620px; }
+.userlist-table{ width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0; min-width:1060px; }
+.userlist-table thead th{
+    position:sticky; top:0; z-index:2;
+    background:var(--userlist-blue-soft);
+    border-bottom:1px solid var(--userlist-blue-line);
+    padding:0 10px; height:30px; text-align:left;
+    font-size:11px; font-weight:600; letter-spacing:.3px; text-transform:uppercase;
+    color:var(--userlist-blue); white-space:nowrap;
+    transition:background .12s;
+}
+.userlist-table thead th:hover{ background:#dde9f7; }
+.userlist-sortable{
+    display:flex; align-items:center; gap:5px; width:100%; height:30px;
+    background:none; border:0; padding:0; margin:0;
+    font:inherit; color:inherit; letter-spacing:inherit; text-transform:inherit;
+}
+.userlist-sorticon{ width:10px; height:10px; opacity:.3; flex:0 0 auto; }
+.userlist-sortable.userlist-is-sorted .userlist-sorticon{ opacity:1; }
+.userlist-sortable.userlist-is-desc .userlist-sorticon{ transform:rotate(180deg); }
+
+.userlist-table tbody td{
+    padding:5px 10px; border-bottom:1px solid var(--userlist-line-2);
+    font-size:12.5px; color:var(--userlist-ink-2); vertical-align:middle;
+    overflow:hidden; text-overflow:ellipsis;
+}
+.userlist-table tbody tr:last-child td{ border-bottom:0; }
+.userlist-roweven td{ background:#fcfdff; }
+.userlist-rowodd  td{ background:#fff; }
+.userlist-table tbody tr:hover td{ background:var(--userlist-soft); }
+/* a quiet accent down the left of the hovered row */
+.userlist-table tbody td:first-child{ box-shadow:inset 3px 0 0 transparent; transition:box-shadow .12s; }
+.userlist-table tbody tr:hover td:first-child{ box-shadow:inset 3px 0 0 var(--userlist-blue-line); }
+/* the action column is grouped by a very light tint so the eye finds it */
+.userlist-table tbody td.userlist-cell-pass{ background:#fbfcfe; }
+.userlist-table tbody tr:hover td.userlist-cell-pass{ background:var(--userlist-soft); }
+.userlist-table thead th.userlist-col-pass{ border-left:1px solid var(--userlist-blue-line); border-right:1px solid var(--userlist-blue-line); }
+.userlist-table tbody td.userlist-cell-pass{ border-left:1px solid var(--userlist-line-2); border-right:1px solid var(--userlist-line-2); }
+.userlist-table tbody tr.userlist-is-busy td{ background:var(--userlist-blue-soft); }
+
+/* every column has a width, so the leftover is shared instead of being dumped
+   on Full Name - that is what left the big empty gap in the middle */
+.userlist-col-sr{ width:54px; }
+.userlist-col-hotel{ width:168px; }
+.userlist-col-name{ width:210px; }
+.userlist-col-user{ width:148px; }
+.userlist-col-pass{ width:330px; }
+.userlist-col-status{ width:104px; }
+.userlist-col-option{ width:112px; }
+
+.userlist-sr{ color:var(--userlist-muted); font-variant-numeric:tabular-nums; }
+.userlist-mono{ font-family:Consolas,"Courier New",monospace; font-size:11.5px; color:var(--userlist-ink-2); }
+
+/* Hotel cell - "Main Users" reads EXACTLY like a hotel name: same font, same
+   size, same weight, same colour. Only the icon tells them apart. */
+.userlist-hotelcell{ display:inline-flex; align-items:center; gap:7px; min-width:0; }
+.userlist-hotelicon{ width:13px; height:13px; flex:0 0 auto; color:var(--userlist-faint); }
+.userlist-hoteltext{
+    font-size:12.5px; font-weight:400; font-style:normal; color:var(--userlist-ink-2);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+
+/* name cell with an initials monogram */
+.userlist-person{ display:flex; align-items:center; gap:8px; min-width:0; }
+.userlist-avatar{
+    width:24px; height:24px; flex:0 0 auto; border-radius:50%;
+    display:flex; align-items:center; justify-content:center;
+    font-size:10px; font-weight:700; letter-spacing:.2px;
+    border:1px solid transparent;
+}
+.userlist-av1{ background:var(--userlist-blue-soft);  border-color:var(--userlist-blue-line);  color:var(--userlist-blue); }
+.userlist-av2{ background:var(--userlist-green-soft); border-color:var(--userlist-green-line); color:var(--userlist-green); }
+.userlist-av3{ background:#fdf4e7;                       border-color:#f0dfc3;                       color:var(--userlist-amber); }
+.userlist-av4{ background:#eef1f6;                       border-color:#dfe5ee;                       color:var(--userlist-nav); }
+.userlist-av5{ background:var(--userlist-red-soft);   border-color:var(--userlist-red-line);   color:var(--userlist-red); }
+.userlist-is-off .userlist-avatar{ opacity:.55; }
+.userlist-name{
+    font-weight:600; color:var(--userlist-text);
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+
+/* ------------------------------------------------------- password cell */
+.userlist-passwrap{ display:flex; align-items:center; gap:5px; }
+.userlist-passfield{ position:relative; flex:1 1 auto; min-width:118px; }
+.userlist-passinput{
+    width:100%; height:28px; padding:0 50px 0 9px;
+    border:1px solid var(--userlist-line); border-radius:6px; background:#fff;
+    font-family:inherit; font-size:12px; color:var(--userlist-text); outline:none;
+    transition:border-color .12s, box-shadow .12s;
+}
+.userlist-passinput::placeholder{ color:var(--userlist-faint); }
+.userlist-passinput:focus{ border-color:var(--userlist-blue-line); box-shadow:0 0 0 3px rgba(47,92,143,.09); }
+.userlist-passinput::-ms-reveal, .userlist-passinput::-ms-clear{ display:none; }
+.userlist-passfield.userlist-is-bad .userlist-passinput{
+    border-color:var(--userlist-red-line); box-shadow:0 0 0 3px rgba(180,63,63,.09);
+}
+
+/* the two in-field buttons sit in one strip so they never overlap the text */
+.userlist-passtools{
+    position:absolute; right:4px; top:50%; transform:translateY(-50%);
+    display:flex; align-items:center; gap:2px;
+}
+.userlist-iconbtn{
+    width:22px; height:22px; display:flex; align-items:center; justify-content:center;
+    border:0; border-radius:5px; background:transparent; color:var(--userlist-faint); padding:0;
+    transition:background .12s, color .12s;
+}
+.userlist-iconbtn:hover{ background:var(--userlist-line-2); color:var(--userlist-ink-2); }
+.userlist-iconbtn svg{ width:13px; height:13px; }
+.userlist-wipe{ display:none; font-size:14px; line-height:1; }
+.userlist-passfield.userlist-has-text .userlist-wipe{ display:flex; }
+
+/* generate a strong password */
+.userlist-gen{
+    width:28px; height:28px; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:center;
+    border:1px solid var(--userlist-line); border-radius:6px; background:#fff;
+    color:var(--userlist-ink-2); padding:0;
+    transition:background .12s, border-color .12s, color .12s;
+}
+.userlist-gen:hover{ background:var(--userlist-blue-soft); border-color:var(--userlist-blue-line); color:var(--userlist-blue); }
+.userlist-gen svg{ width:14px; height:14px; }
+
+/* The hint line is COLLAPSED until the row is actually being used, so eleven
+   idle rows do not each carry an empty 19px strip. Only the row you are typing
+   in grows, and it grows by a fixed amount, so nothing else on screen moves. */
+.userlist-passhint{
+    display:flex; align-items:center; gap:6px;
+    height:0; margin-top:0; font-size:10.5px; color:var(--userlist-faint);
+    overflow:hidden; white-space:nowrap;
+    transition:height .1s, margin-top .1s;
+}
+.userlist-passhint.userlist-is-on{ height:14px; margin-top:3px; }
+.userlist-passhint-bad{ color:var(--userlist-red); font-weight:600; }
+.userlist-passhint-ok{ color:var(--userlist-green); font-weight:600; }
+.userlist-passhint-warn{ color:var(--userlist-amber); font-weight:600; }
+.userlist-passhint svg{ width:11px; height:11px; flex:0 0 auto; }
+
+/* three-segment strength meter, inline in the hint line */
+.userlist-meter{ display:none; align-items:center; gap:4px; }
+.userlist-meter.userlist-is-on{ display:flex; }
+.userlist-meter i{
+    width:20px; height:3px; border-radius:999px; background:var(--userlist-line);
+    transition:background .12s;
+}
+.userlist-meter b{ font-size:10.5px; font-weight:600; margin-left:2px; }
+.userlist-s1 i:nth-child(1){ background:var(--userlist-red); }
+.userlist-s1 b{ color:var(--userlist-red); }
+.userlist-s2 i:nth-child(1), .userlist-s2 i:nth-child(2){ background:var(--userlist-amber); }
+.userlist-s2 b{ color:var(--userlist-amber); }
+.userlist-s3 i{ background:var(--userlist-green); }
+.userlist-s3 b{ color:var(--userlist-green); }
+
+/* pills */
+.userlist-pill{
+    display:inline-flex; align-items:center; gap:5px;
+    height:21px; padding:0 9px; border-radius:999px;
+    font-size:10.5px; font-weight:700; letter-spacing:.3px; white-space:nowrap;
+}
+.userlist-pilldot{ width:6px; height:6px; border-radius:50%; background:currentColor; flex:0 0 auto; }
+.userlist-pill-on{
+    background:var(--userlist-green-soft); border:1px solid var(--userlist-green-line);
+    color:var(--userlist-green);
+}
+.userlist-pill-off{
+    background:var(--userlist-red-soft); border:1px solid var(--userlist-red-line);
+    color:var(--userlist-red);
+}
+
+.userlist-rowspin{ display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:var(--userlist-blue); }
+.userlist-rowspin i{
+    width:11px; height:11px; border:2px solid var(--userlist-blue-line);
+    border-top-color:var(--userlist-blue); border-radius:50%;
+    animation:userlist-rotate .7s linear infinite;
+}
+@keyframes userlist-rotate{ to{ transform:rotate(360deg); } }
+
+.userlist-tick{
+    display:inline-flex; align-items:center; gap:5px;
+    height:20px; padding:0 7px; border-radius:5px;
+    background:var(--userlist-green-soft); border:1px solid var(--userlist-green-line);
+    color:var(--userlist-green); font-size:10.5px; font-weight:700;
+}
+.userlist-tick svg{ width:10px; height:10px; }
+
+.userlist-spin{
+    width:12px; height:12px; flex:0 0 auto; display:none;
+    border:2px solid rgba(255,255,255,.35); border-top-color:#fff; border-radius:50%;
+    animation:userlist-rotate .7s linear infinite;
+}
+.userlist-btn.userlist-is-busy .userlist-spin{ display:block; }
+.userlist-btn.userlist-is-busy .userlist-btnicon{ display:none; }
+
+/* ------------------------------------------------------- loading / states */
+.userlist-skel{ display:none; padding:4px 0; }
+.userlist-skel.userlist-is-on{ display:block; }
+.userlist-skelrow{
+    display:flex; gap:12px; align-items:center; padding:10px 12px;
+    border-bottom:1px solid var(--userlist-line-2);
+}
+.userlist-skelbar{
+    height:9px; border-radius:5px;
+    background:linear-gradient(90deg,var(--userlist-line-2) 25%,#f4f7fa 37%,var(--userlist-line-2) 63%);
+    background-size:400% 100%;
+    animation:userlist-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes userlist-shimmer{ 0%{ background-position:100% 50%; } 100%{ background-position:0 50%; } }
+
+.userlist-state{ display:none; padding:46px 20px; text-align:center; }
+.userlist-state.userlist-is-on{ display:block; }
+.userlist-state-icon{
+    width:26px; height:26px; margin:0 auto 11px; border-radius:7px;
+    display:flex; align-items:center; justify-content:center;
+    background:var(--userlist-blue-soft); border:1px solid var(--userlist-blue-line);
+    color:var(--userlist-blue);
+}
+.userlist-state-icon svg{ width:14px; height:14px; }
+.userlist-state-title{ font-size:13px; font-weight:600; color:var(--userlist-text); }
+.userlist-state-text{ font-size:12px; color:var(--userlist-muted); margin-top:4px; }
+.userlist-state-link{
+    display:inline-block; margin-top:11px; font-size:12px; font-weight:600;
+    color:var(--userlist-blue); background:none; border:0; padding:0;
+    text-decoration:underline; text-underline-offset:2px; font-family:inherit;
+}
+
+.userlist-tablewrap.userlist-is-locked{ opacity:.62; pointer-events:none; }
+
+/* --------------------------------------------------------------- confirm */
+.userlist-mask{
+    position:fixed; inset:0; z-index:60; background:rgba(18,35,58,.42);
+    display:none; align-items:center; justify-content:center; padding:20px;
+}
+.userlist-mask.userlist-is-on{ display:flex; }
+.userlist-modal{
+    width:100%; max-width:420px; background:#fff;
+    border:1px solid var(--userlist-line); border-radius:8px;
+    box-shadow:0 10px 34px rgba(16,31,56,.2); overflow:hidden;
+}
+.userlist-modalhead{
+    display:flex; align-items:center; gap:10px; padding:11px 14px;
+    background:linear-gradient(180deg,#fcfdfe,var(--userlist-soft));
+    border-bottom:1px solid var(--userlist-line);
+}
+.userlist-modalicon{
+    width:26px; height:26px; flex:0 0 auto; border-radius:6px;
+    background:#fdf4e7; border:1px solid #f0dfc3; color:var(--userlist-amber);
+    display:flex; align-items:center; justify-content:center;
+}
+.userlist-modalicon svg{ width:14px; height:14px; }
+.userlist-modaltitle{ font-size:13px; font-weight:600; color:var(--userlist-nav); }
+.userlist-modalbody{ padding:14px; font-size:12.5px; color:var(--userlist-ink-2); }
+.userlist-modalnote{
+    margin-top:9px; padding:9px 11px; border-radius:6px;
+    background:var(--userlist-soft); border:1px solid var(--userlist-line-2);
+    font-size:11.5px; color:var(--userlist-muted);
+}
+.userlist-modalfoot{
+    display:flex; justify-content:flex-end; gap:8px;
+    padding:11px 14px; border-top:1px solid var(--userlist-line-2); background:var(--userlist-soft);
+}
+
+/* ---------------------------------------------------------------- toasts */
+.userlist-toasts{
+    position:fixed; right:18px; bottom:18px; z-index:70;
+    display:flex; flex-direction:column; gap:8px; align-items:flex-end;
+    font-family:"Segoe UI", Segoe, Tahoma, Geneva, Verdana, sans-serif; font-size:12.5px;
+}
+.userlist-toasts *, .userlist-toasts{ box-sizing:border-box; }
+.userlist-toast{
+    display:flex; align-items:center; gap:9px;
+    max-width:340px; padding:10px 12px;
+    background:#fff; border:1px solid var(--userlist-line);
+    border-left:3px solid var(--userlist-blue);
+    border-radius:7px; box-shadow:0 6px 18px rgba(16,31,56,.12);
+    color:var(--userlist-text);
+    animation:userlist-rise .16s ease-out;
+}
+.userlist-toast-ok{ border-left-color:var(--userlist-green); }
+.userlist-toast-ok svg{ color:var(--userlist-green); }
+.userlist-toast-bad{ border-left-color:var(--userlist-red); }
+.userlist-toast-bad svg{ color:var(--userlist-red); }
+.userlist-toast svg{ width:14px; height:14px; flex:0 0 auto; }
+.userlist-toast-x{
+    margin-left:4px; border:0; background:transparent; padding:0 2px;
+    font-size:15px; line-height:1; color:var(--userlist-faint);
+}
+.userlist-toast-x:hover{ color:var(--userlist-text); }
+@keyframes userlist-rise{ from{ opacity:0; transform:translateY(7px); } to{ opacity:1; transform:none; } }
+
+.userlist-sronly{
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px;
+    overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+/* ------------------------------------------------------------ responsive */
+@media screen and (max-width:1000px){
+    .userlist-shell{ padding:0 16px; }
+    .userlist-acts{ margin-left:0; width:100%; flex-wrap:wrap; }
+    .userlist-searchwrap{ flex:1 1 100%; }
+    .userlist-select{ max-width:none; flex:1 1 auto; }
+}
+@media screen and (max-width:620px){
+    .userlist-acts > *{ flex:1 1 auto; }
+    .userlist-chip{ height:28px; font-size:11px; }
+}
+@media screen and (prefers-reduced-motion:reduce){
+    .userlist-page *{ animation-duration:.001ms !important; transition-duration:.001ms !important; }
+}
+
+/* ------------------------------------------------- server-rendered states */
+
+.userlist-state-icon-bad{
+    background:var(--userlist-red-soft);
+    border-color:var(--userlist-red-line);
+    color:var(--userlist-red);
+}
+
+/* the "Try again" state link is an <a> on the error view and a <button> elsewhere */
+a.userlist-state-link{ color:var(--userlist-blue); }
+
+/* ---------------------------------------- Option: delete icon (20261201b) */
+.userlist-col-option{ width:150px; }
+.userlist-table tbody td .userlist-btn-sm + .userlist-delbtn{ margin-left:6px; }
+.userlist-delbtn{
+    display:inline-flex; align-items:center; justify-content:center; vertical-align:middle;
+    width:26px; height:26px; padding:0; border-radius:6px;
+    border:1px solid var(--userlist-red-line); background:var(--userlist-red-soft);
+    color:var(--userlist-red); cursor:pointer;
+}
+.userlist-delbtn svg{ width:14px; height:14px; }
+.userlist-delbtn:hover:not(:disabled){ background:var(--userlist-red); border-color:var(--userlist-red); color:#fff; }
+.userlist-delbtn:disabled{
+    border-color:var(--userlist-line); background:var(--userlist-soft);
+    color:var(--userlist-faint); cursor:not-allowed; opacity:.75;
+}
+
+/* ------------------------------------- Session column (SuperUser only) */
+.userlist-col-session{ width:200px; }
+/* with the extra column every width gives a little, so the grid still fits the
+   same screen without a side scroll */
+.userlist-has-sessions .userlist-table{ min-width:1100px; }
+.userlist-has-sessions .userlist-col-sr{ width:46px; }
+.userlist-has-sessions .userlist-col-hotel{ width:120px; }
+.userlist-has-sessions .userlist-col-name{ width:150px; }
+.userlist-has-sessions .userlist-col-user{ width:125px; }
+.userlist-has-sessions .userlist-col-pass{ width:300px; }
+.userlist-has-sessions .userlist-col-status{ width:104px; }
+.userlist-has-sessions .userlist-col-option{ width:128px; }
+.userlist-has-sessions .userlist-col-session{ width:145px; }
+.userlist-session{ display:flex; align-items:center; gap:6px; min-width:0; }
+.userlist-session-when{
+    flex:1 1 auto; min-width:0; display:flex; flex-direction:column; line-height:1.25;
+    overflow:hidden; white-space:nowrap;
+    font-size:11.5px; color:var(--userlist-ink-2); font-variant-numeric:tabular-nums;
+}
+.userlist-session-when small{ font-size:10.5px; color:var(--userlist-muted); }
+.userlist-session-none{ flex:1 1 auto; min-width:0; font-size:11.5px; color:var(--userlist-faint); white-space:nowrap; }
+.userlist-loglink{
+    flex:0 0 auto; display:inline-flex; align-items:center; gap:4px;
+    height:22px; padding:0 7px; border-radius:6px;
+    border:1px solid var(--userlist-blue-line); background:var(--userlist-blue-soft);
+    color:var(--userlist-blue); font-size:11px; font-weight:600; text-decoration:none;
+}
+.userlist-loglink:hover{ background:var(--userlist-blue); border-color:var(--userlist-blue); color:#fff; }
+
+/* ------------------------------------------------ Logs page (SuperUser) */
+.userlist-logs-back{
+    display:inline-flex; align-items:center; gap:5px; height:30px; padding:0 11px;
+    border:1px solid var(--userlist-line); border-radius:7px; background:#fff;
+    color:var(--userlist-ink-2); font-size:12px; text-decoration:none; white-space:nowrap; flex:0 0 auto;
+}
+.userlist-logs-back:hover{ background:var(--userlist-soft); }
+.userlist-logs-back svg{ width:13px; height:13px; }
+/* column order: Sr #, Hotel Name, Hotel ID, Action, Description, Module, Date & Time, PC, IP.
+   The Hotel ID is shown whole - its column is wide enough for the long ids. On a
+   narrow screen the table scrolls sideways inside its card instead of cutting text. */
+.userlist-logs-table{ min-width:1285px; }
+.userlist-logs-col-sr{ width:50px; }
+.userlist-logs-col-hname{ width:150px; }
+.userlist-logs-col-hotel{ width:165px; }
+.userlist-logs-col-action{ width:160px; }
+.userlist-logs-col-module{ width:120px; }
+.userlist-logs-col-when{ width:165px; }
+.userlist-logs-col-pc{ width:150px; }
+.userlist-logs-col-ip{ width:135px; }
+.userlist-logs-table tbody td{ white-space:nowrap; }
+.userlist-logs-table tbody td.userlist-logs-detail{ white-space:normal; word-break:break-word; color:var(--userlist-muted); font-size:12px; }
+.userlist-logs-table tbody td.userlist-logs-hname,
+.userlist-logs-table tbody td.userlist-logs-action{ white-space:normal; word-break:break-word; }
+.userlist-logs-table tbody td.userlist-logs-hid{ overflow:visible; text-overflow:clip; font-variant-numeric:tabular-nums; }
+.userlist-logs-note{ padding:8px 14px; font-size:11.5px; color:var(--userlist-amber); border-top:1px solid var(--userlist-line-2); }
+
+/* the Permissions button of a row (build 20261224u3) */
+.userlist-table tbody td .userlist-delbtn + .userlist-permbtn{ margin-left:6px; }
+.userlist-permbtn{
+  display:inline-flex; align-items:center; justify-content:center; width:26px; height:26px; padding:0;
+  border:1px solid var(--userlist-line, #dfe5ee); border-radius:6px; background:#fff; color:#1d3766;
+  vertical-align:middle; cursor:pointer;
+}
+.userlist-permbtn svg{ width:14px; height:14px; }
+/* room for the third button: the two buttons and this one stay on one line */
+.userlist-col-option{ width:184px; }
+.userlist-has-sessions .userlist-col-option{ width:164px; }
+.userlist-table tbody td:has(> .userlist-permbtn){ white-space:nowrap; }
+.userlist-permbtn:hover{ background:#1d3766; border-color:#1d3766; color:#fff; }

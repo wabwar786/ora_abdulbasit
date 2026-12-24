@@ -1,0 +1,310 @@
+@model Orapmshms.Models.PagesToHotelIndexModel
+@{
+    ViewData["Title"] = "Pages Allocate to Hotels";
+
+    // Worked out HERE, in a code block, and never as an inline expression:
+    // Razor does not reliably carry a chained .TrimEnd('/') into an implicit
+    // expression, and when it does not the method call is emitted as literal
+    // text. The build still succeeds and every fetch 404s.
+    string pagesToHotelBase = Url.Content("~/PagesToHotel").TrimEnd('/');
+
+    // The catalogue and the hotel list, carried BY THE PAGE - the Web Forms
+    // version had both in hand on Page_Load and kept them in view state.
+    // Nothing here needs a second request that could fail, be served stale
+    // from the cache, or be answered with a login page.
+    //
+    // Each page is a fixed-order array rather than an object: a few hundred
+    // rows repeating eight property names is kilobytes of the page spent on
+    // nothing. System.Text.Json's default encoder escapes <, > and & to
+    // \u003c and friends, so a menu caption holding "</script>" cannot close
+    // the block this is written into.
+    var pagesToHotelRows = new List<object[]>();
+
+    foreach (var p in Model.Pages)
+    {
+        pagesToHotelRows.Add(new object[]
+        {
+            p.PageName, p.Menu, p.Category, p.Location, p.Show,
+        });
+    }
+
+    string pagesToHotelPages = System.Text.Json.JsonSerializer.Serialize(pagesToHotelRows);
+
+    var pagesToHotelHotels = new List<string[]>();
+
+    foreach (var h in Model.Hotels)
+    {
+        pagesToHotelHotels.Add(new[] { h.Email, h.Name });
+    }
+
+    string pagesToHotelHotelJson = System.Text.Json.JsonSerializer.Serialize(pagesToHotelHotels);
+}
+
+<link rel="stylesheet" href="@Url.Content("~/css/pages-to-hotel.css")?v=1" />
+
+@* The anti-forgery token every POST carries in its RequestVerificationToken
+   header.
+
+   Deliberately NOT wrapped in a <form>: Html.AntiForgeryToken writes the
+   hidden input with or without one, and if the shared layout already wraps
+   its content area in a form - which the Web Forms conversions in this
+   project do - a form here would be a nested one. The parser drops the inner
+   tag and the token input becomes a child of the LAYOUT's form, posted with
+   every one of its submits. *@
+@* The token is minted in the ACTION (see StashAntiforgeryToken) and only
+   written out here. Html.AntiForgeryToken() mints it during rendering, and
+   minting writes a cookie - a response header - which throws if the response
+   has already started. That exception arrives mid-stream, so the browser gets
+   200 OK with a truncated body and the page comes up blank. *@
+<div style="display:none" aria-hidden="true">
+    @{
+        var pagesToHotelToken = ViewData["PagesToHotelAntiforgeryToken"] as string;
+    }
+    @if (!string.IsNullOrEmpty(pagesToHotelToken))
+    {
+        <input name="__RequestVerificationToken" type="hidden" value="@pagesToHotelToken" />
+    }
+    else
+    {
+        @Html.AntiForgeryToken()
+    }
+</div>
+
+<div class="pagestohotel-root" data-base="@pagesToHotelBase">
+    @if (Model.LoadFailed)
+    {
+        <div class="pagestohotel-banner" role="alert">@Model.LoadMessage</div>
+    }
+
+    @* ============ PAGE HEADER ============ *@
+    <div class="pagestohotel-pagehead">
+        <div class="pagestohotel-pagetitle">
+            <span class="pagestohotel-pagemark">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+            </span>
+            <span class="pagestohotel-pagetext">
+                <span class="pagestohotel-pageh1">Pages Allocate to Hotels</span>
+                <span class="pagestohotel-pagesub">Tick the pages, choose the properties, allocate</span>
+            </span>
+        </div>
+
+        <span class="pagestohotel-status pagestohotel-status-idle" id="pthStatus" role="status" hidden>
+            <svg id="pthStatusIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>
+            <span id="pthStatusText"></span>
+        </span>
+    </div>
+
+    <div class="pagestohotel-layout">
+
+        @* ================= LEFT: the pages ================= *@
+        <div>
+
+            @* ---- toolbar: search + the three buttons ---- *@
+            <div class="pagestohotel-card" style="margin-bottom:14px">
+                <div class="pagestohotel-toolbar">
+                    <span class="pagestohotel-searchbar">
+                        <span class="pagestohotel-search">
+                            <svg class="pagestohotel-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            <input type="text" class="pagestohotel-input" id="pthSearch" placeholder="Search menu, page or category" autocomplete="off" maxlength="100" />
+                            <button type="button" class="pagestohotel-search-clear" id="pthSearchClear" aria-label="Clear search">&times;</button>
+                        </span>
+                    </span>
+
+                    <span class="pagestohotel-tools">
+                        @* btnAllocateSelected *@
+                        <button type="button" class="pagestohotel-tool pagestohotel-tool-go" id="pthAllocate">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                            Allocate
+                        </button>
+
+                        @* btnAllocateAll *@
+                        <button type="button" class="pagestohotel-tool pagestohotel-tool-all" id="pthAllocateAll">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+                            All Hotels
+                        </button>
+
+                        @* btnDeleteSingle *@
+                        <button type="button" class="pagestohotel-tool pagestohotel-tool-del" id="pthDelete">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                            Remove
+                        </button>
+                    </span>
+                </div>
+
+            </div>
+
+            @* ---- the categories and their page cards ---- *@
+            <div class="pagestohotel-card">
+                <div class="pagestohotel-cardhead">
+                    <span class="pagestohotel-cardtitle pagestohotel-headleft">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h0M3 12h0M3 18h0"/></svg>
+                        Pages
+                        <span class="pagestohotel-badge"><b id="pthCount">0</b> Pages</span>
+                        <span class="pagestohotel-filtered" id="pthFiltered" hidden></span>
+
+                        @* the legend doubles as a filter: press a key to see
+                             only that kind. It was decoration before. *@
+                        <span class="pagestohotel-legend">
+                            <button type="button" class="pagestohotel-key" data-kind="restricted" aria-pressed="false"><span class="pagestohotel-dot pagestohotel-dot-restricted"></span> Restricted</button>
+                            <button type="button" class="pagestohotel-key" data-kind="council" aria-pressed="false"><span class="pagestohotel-dot pagestohotel-dot-council"></span> Council</button>
+                            <button type="button" class="pagestohotel-key" data-kind="normal" aria-pressed="false"><span class="pagestohotel-dot pagestohotel-dot-normal"></span> Normal</button>
+                        </span>
+                    </span>
+
+                    <div class="pagestohotel-headtools">
+                        @* show everything, or only what is ticked *@
+                        <span class="pagestohotel-seg" role="group" aria-label="Show">
+                            <button type="button" id="pthShowAll" aria-pressed="true">All</button>
+                            <button type="button" id="pthShowPicked" aria-pressed="false">Selected</button>
+                        </span>
+
+                        <span class="pagestohotel-picked" id="pthPicked">0 selected</span>
+
+                        @* the ONE select-all: every page on the screen. There is
+                             deliberately no second one inside each category. *@
+                        <label class="pagestohotel-selectall" for="pthAll">
+                            <input type="checkbox" class="pagestohotel-check" id="pthAll" />
+                            Select all
+                        </label>
+                    </div>
+                </div>
+
+                <div class="pagestohotel-pages">
+                    <table class="pagestohotel-table">
+                        <thead>
+                            <tr>
+                                <th class="pagestohotel-tickcell" aria-label="Select"></th>
+                                <th>Menu</th>
+                                <th>Page Name</th>
+                                <th class="pagestohotel-supcell">Support</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pthPages"></tbody>
+                    </table>
+                </div>
+                <div class="pagestohotel-state" id="pthState" hidden></div>
+
+                @* appears only once something is ticked, so the three actions
+                     are always within reach of a 73-card list *@
+                <div class="pagestohotel-bar" id="pthBar" hidden>
+                    <span class="pagestohotel-barcount">
+                        <b id="pthBarCount">0</b> pages selected
+                        @* against the preview property: what is being added,
+                             and what is being taken away *@
+                        <span class="pagestohotel-deltas" id="pthDeltas" hidden>
+                            <span class="pagestohotel-delta pagestohotel-delta-add" id="pthDeltaAdd"></span>
+                            <span class="pagestohotel-delta pagestohotel-delta-drop" id="pthDeltaDrop"></span>
+                        </span>
+                        <span class="pagestohotel-barnote" id="pthBarNote"></span>
+                    </span>
+
+                    <span class="pagestohotel-bulk">
+                        Support:
+                        <button type="button" class="pagestohotel-link" id="pthSupAll">all</button>
+                        <button type="button" class="pagestohotel-link" id="pthSupNone">none</button>
+                    </span>
+
+                    <span class="pagestohotel-tools">
+                        <button type="button" class="pagestohotel-tool pagestohotel-tool-go" data-act="allocate">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>
+                            Allocate
+                        </button>
+                        <button type="button" class="pagestohotel-tool pagestohotel-tool-all" data-act="all">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+                            All Hotels
+                        </button>
+                        <button type="button" class="pagestohotel-tool pagestohotel-tool-del" data-act="delete">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                            Remove
+                        </button>
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        @* ================= RIGHT: the controls ================= *@
+        <div class="pagestohotel-side">
+            <div class="pagestohotel-card">
+                <div class="pagestohotel-cardhead">
+                    <span class="pagestohotel-cardtitle">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="8" cy="18" r="2" fill="currentColor"/></svg>
+                        Controls
+                    </span>
+                </div>
+
+                @* ddl_hotels *@
+                <div class="pagestohotel-tool-box">
+                    <label class="pagestohotel-label" for="pthPreview">Preview (single property)</label>
+                    <select class="pagestohotel-select" id="pthPreview">
+                        <option value="0">--Select hotel--</option>
+                    </select>
+                    <div class="pagestohotel-help">Choosing a property ticks the pages it already has, and their Support.</div>
+
+                    <div class="pagestohotel-previewing" id="pthPreviewing" hidden>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0"/></svg>
+                        <span><b>Remove</b> acts on <b id="pthPreviewName"></b> only.</span>
+                    </div>
+                </div>
+
+                @* lbHotels *@
+                <div class="pagestohotel-tool-box">
+                    <label class="pagestohotel-label" for="pthHotels">Select Hotels (multi)</label>
+                    <select class="pagestohotel-listbox" id="pthHotels" multiple size="12"></select>
+
+                    <div class="pagestohotel-chosen">
+                        <span id="pthHotelCount">0 selected</span>
+                        <button type="button" class="pagestohotel-link" id="pthClearHotels" disabled>Clear</button>
+                    </div>
+
+                    @* a 12-row list box hides what you picked the moment you
+                         scroll it; these say it outright *@
+                    <div class="pagestohotel-chips" id="pthChips" hidden></div>
+
+                    <div class="pagestohotel-help">Hold Ctrl (or Cmd) to pick more than one.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ============ THE CONFIRMATION ============
+         The page used Response.Write("<script>alert(...)") for every one of
+         these. Same questions, themed. *@
+    <div class="pagestohotel-overlay" id="pthConfirmOverlay" hidden>
+        <div class="pagestohotel-modal" role="dialog" aria-modal="true" aria-labelledby="pthConfirmTitle">
+            <div class="pagestohotel-modal-head">
+                <span class="pagestohotel-modal-title" id="pthConfirmTitle">Confirm</span>
+                <button type="button" class="pagestohotel-modal-x" data-close aria-label="Close">&times;</button>
+            </div>
+            <div class="pagestohotel-modal-body">
+                <div class="pagestohotel-warn" id="pthConfirmWarn">
+                    <span class="pagestohotel-warn-mark" id="pthConfirmMark"></span>
+                    <span class="pagestohotel-warn-text">
+                        <b id="pthConfirmHead"></b>
+                        <span id="pthConfirmSub"></span>
+                    </span>
+                </div>
+                <span class="pagestohotel-target" id="pthConfirmTarget"></span>
+            </div>
+            <div class="pagestohotel-modal-foot">
+                <button type="button" class="pagestohotel-btn pagestohotel-btn-ghost" data-close>Cancel</button>
+                <button type="button" class="pagestohotel-btn pagestohotel-btn-primary" id="pthConfirmGo">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    @* the toast that carries what the alert() used to say *@
+    <div class="pagestohotel-toast" id="pthToast" role="status" hidden>
+        <svg class="pagestohotel-toast-icon" id="pthToastIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h0"/></svg>
+        <span class="pagestohotel-toast-text" id="pthToastText"></span>
+        <button type="button" class="pagestohotel-toast-x" id="pthToastX" aria-label="Close">&times;</button>
+    </div>
+
+    <div class="pagestohotel-loading" id="pthLoading" hidden><div class="pagestohotel-spinner"></div></div>
+</div>
+
+@* The catalogue and the hotel list, as data islands. Not <script> that runs:
+   the browser never executes these. *@
+<script type="application/json" id="pthPagesData">@Html.Raw(pagesToHotelPages)</script>
+<script type="application/json" id="pthHotelsData">@Html.Raw(pagesToHotelHotelJson)</script>
+
+<script src="@Url.Content("~/js/pages-to-hotel.js")?v=1" defer></script>

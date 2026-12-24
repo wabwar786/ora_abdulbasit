@@ -1,0 +1,200 @@
+@model Orapmshms.Models.FiscalIntegrationSettingsData
+@*
+    One hotel's screen: the network card and the integrations grid.
+
+    This partial is the ONLY thing that is re-rendered - when the Property
+    picker changes, and again after every save. The page head, the popup and
+    the toast stack stay where they are, so the operator never loses focus or
+    scroll position.
+
+    EVERY value below goes through Razor, so every one of them is HTML-encoded.
+    Nothing here is built by string concatenation in JavaScript, which is what
+    the legacy page did with its grid rows.
+*@
+
+@if (Model.HasError)
+{
+    <div class="fiscalint-card">
+        <div class="fiscalint-empty fiscalint-empty-err">
+            <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-warn"></use></svg>
+            <p>@Model.ErrorMessage</p>
+        </div>
+    </div>
+}
+else if (Model.HotelId.Length == 0)
+{
+    <div class="fiscalint-card">
+        <div class="fiscalint-empty">
+            <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-hotel"></use></svg>
+            <p>Choose a <b>property</b> above to see its fiscal settings.</p>
+        </div>
+    </div>
+}
+else
+{
+    @* ===================== NETWORK ===================== *@
+    <div class="fiscalint-card">
+        <div class="fiscalint-card-head">
+            <span class="fiscalint-mini">
+                <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-net"></use></svg>
+            </span>
+            <div>
+                <span class="fiscalint-card-title">Hotel Fiscal Network</span>
+                <span class="fiscalint-card-note">The hotel public/static IP is shared by its FBR and PRA routes.</span>
+            </div>
+            @if (Model.Network.Exists && Model.Network.UpdatedAt.Length > 0)
+            {
+                <span class="fiscalint-chip fiscalint-push">Updated <b>@Model.Network.UpdatedAt</b></span>
+            }
+        </div>
+
+        <div class="fiscalint-card-body">
+            <p class="fiscalint-sec">Connection details</p>
+
+            <div class="fiscalint-net">
+                <div class="fiscalint-net-left">
+                    <div class="fiscalint-field">
+                        <label for="fiscalintProto">Protocol</label>
+                        <select id="fiscalintProto" data-net-proto>
+                            <option value="http" selected="@(Model.Network.Protocol != "https")">HTTP</option>
+                            <option value="https" selected="@(Model.Network.Protocol == "https")">HTTPS</option>
+                        </select>
+                    </div>
+
+                    <div class="fiscalint-field" data-field="ip">
+                        <label for="fiscalintIp">Public Static IP / Host<span class="fiscalint-req">*</span></label>
+                        <input type="text" id="fiscalintIp" class="fiscalint-mono-in" data-net-ip
+                               maxlength="200" autocomplete="off" placeholder="103.19.48.1"
+                               value="@Model.Network.StaticIp" />
+                        <span class="fiscalint-err-text" data-err>Public Static IP / Host is required.</span>
+                    </div>
+
+                    <div class="fiscalint-field">
+                        <label for="fiscalintNetOn">Status</label>
+                        <div class="fiscalint-pill-wrap">
+                            <label class="fiscalint-pill @(Model.Network.Enabled ? "fiscalint-is-on" : "")" data-pill>
+                                <input type="checkbox" id="fiscalintNetOn" data-net-on checked="@Model.Network.Enabled" /> Enabled
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="fiscalint-actions">
+                        <button type="button" class="fiscalint-btn fiscalint-btn-primary" data-net-save>
+                            <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-save"></use></svg>Save Hotel Network
+                        </button>
+                    </div>
+                </div>
+
+                <div class="fiscalint-net-right fiscalint-field">
+                    <label for="fiscalintNetNotes">Notes</label>
+                    <textarea id="fiscalintNetNotes" data-net-notes maxlength="500"
+                              placeholder="Anything the next person should know about this hotel's network.">@Model.Network.Notes</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* ===================== CONFIGURED INTEGRATIONS ===================== *@
+    <div class="fiscalint-card">
+        <div class="fiscalint-card-head">
+            <span class="fiscalint-mini">
+                <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-list"></use></svg>
+            </span>
+            <div>
+                <span class="fiscalint-card-title">Configured Integrations</span>
+                <span class="fiscalint-card-note">If only one is enabled, checkout posts automatically. If both are, checkout asks for FBR/PRA.</span>
+            </div>
+        </div>
+
+        <div class="fiscalint-card-body fiscalint-flush">
+            @if (Model.Integrations.Count == 0)
+            {
+                <div class="fiscalint-empty">
+                    <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-info"></use></svg>
+                    <p>No integration yet for <b>@Model.HotelName</b>. Use <b>Add Integration</b> to create one.</p>
+                </div>
+            }
+            else
+            {
+                <div class="fiscalint-tablebox">
+                    <table class="fiscalint-table">
+                        <colgroup>
+                            <col class="fiscalint-col-auth" /><col class="fiscalint-col-port" />
+                            <col class="fiscalint-col-pos" /><col />
+                            <col class="fiscalint-col-stat" /><col class="fiscalint-col-act" />
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th scope="col">Authority</th>
+                                <th scope="col">Public Port</th>
+                                <th scope="col">POS ID</th>
+                                <th scope="col">AWS Invoice URL</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Integrations)
+                            {
+                                <tr data-row
+                                    data-id="@row.IntegrationId"
+                                    data-auth="@row.Authority"
+                                    data-port="@row.ExternalPort"
+                                    data-pos="@row.PosId"
+                                    data-inv="@row.InvoicePath"
+                                    data-hea="@row.HealthPath"
+                                    data-item="@row.DefaultItemCode"
+                                    data-pct="@row.DefaultPctCode"
+                                    data-notes="@row.Notes"
+                                    data-on="@(row.Enabled ? "1" : "0")">
+                                    <td>
+                                        <span class="fiscalint-tag @(row.Authority == "PRA" ? "fiscalint-tag-pra" : "fiscalint-tag-fbr")">@row.Authority</span>
+                                    </td>
+                                    <td class="fiscalint-num">@row.ExternalPort</td>
+                                    <td class="fiscalint-num">@row.PosId</td>
+                                    <td>
+                                        @if (row.InvoiceUrl.Length > 0)
+                                        {
+                                            <span class="fiscalint-url">@row.InvoiceUrl</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="fiscalint-url">Save the hotel IP to build this URL.</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="fiscalint-tag @(row.Enabled ? "fiscalint-tag-on" : "fiscalint-tag-off")">
+                                            <i class="fiscalint-dot"></i>@(row.Enabled ? "Enabled" : "Disabled")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="fiscalint-rowacts" data-acts>
+                                            <button type="button" class="fiscalint-iconbtn" data-test title="Test connection" aria-label="Test connection">
+                                                <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-pulse"></use></svg>
+                                            </button>
+                                            <button type="button" class="fiscalint-iconbtn" data-edit title="Edit" aria-label="Edit">
+                                                <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-edit"></use></svg>
+                                            </button>
+                                            <button type="button" class="fiscalint-iconbtn fiscalint-iconbtn-danger" data-del title="Delete" aria-label="Delete">
+                                                <svg class="fiscalint-ic" aria-hidden="true"><use href="#fiscalint-trash"></use></svg>
+                                            </button>
+                                        </div>
+                                        <span class="fiscalint-confirm" data-confirm hidden>
+                                            <b>Delete <span data-confirm-auth>@row.Authority</span>?</b>
+                                            <button type="button" class="fiscalint-btn fiscalint-btn-primary" data-yes>Yes</button>
+                                            <button type="button" class="fiscalint-btn" data-no>No</button>
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="fiscalint-foot">
+                    <span><b>@Model.Integrations.Count</b> of a possible 2 &mdash; one FBR and one PRA per hotel.</span>
+                </div>
+            }
+        </div>
+    </div>
+}

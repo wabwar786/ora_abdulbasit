@@ -1,0 +1,818 @@
+/* ==========================================================================
+   HOTELS TO USER  -  /hotelstouser   (was HotelsToUser.aspx)
+
+   Prefix: hotelstouser-   Every class, custom property and element id in this
+   module starts with it, so nothing here can collide with another module in
+   master. Unprefixed names appear only as state modifiers chained onto a
+   prefixed class (.hotelstouser-btn.is-primary) - never on their own.
+
+   The document root selector is never used, and no class carries the shared
+   master prefix. No font-family either: the page inherits the layout's own.
+   ========================================================================== */
+
+/* The custom properties are declared on EVERY root this module renders, not
+   just the page root: the toasts, the backdrop and the dialog are appended
+   outside .hotelstouser-root and would otherwise inherit nothing. */
+.hotelstouser-root,
+.hotelstouser-toasts,
+.hotelstouser-veil,
+.hotelstouser-modal {
+    --hotelstouser-ink: #16233A;
+    --hotelstouser-ink-2: #33425C;
+    --hotelstouser-muted: #6B7A93;
+    --hotelstouser-soft: #93A1B5;
+    --hotelstouser-line: #E7ECF4;
+    --hotelstouser-line-2: #F1F5FA;
+    --hotelstouser-blue: #2F5078;
+    --hotelstouser-blue-2: #24405F;
+    --hotelstouser-blue-3: #3E6592;
+    --hotelstouser-blue-soft: #EBF1F8;
+    --hotelstouser-red: #D63B3B;
+    --hotelstouser-red-soft: #FBEDED;
+    --hotelstouser-green: #15803D;
+    --hotelstouser-amber: #B45309;
+    --hotelstouser-amber-soft: #FDF2E3;
+    --hotelstouser-edge: #DCE4EF;
+    --hotelstouser-edge-2: #C7D3E3;
+}
+
+.hotelstouser-root {
+    /* the same page gutter the other converted modules use - without it the cards
+       sit flush against the sidebar */
+    padding: 14px 16px 28px;
+    font-size: 13px;
+    color: var(--hotelstouser-ink-2);
+    line-height: 1.45;
+}
+
+.hotelstouser-root * {
+    box-sizing: border-box;
+}
+
+.hotelstouser-spacer {
+    flex: 1 1 auto;
+}
+
+.hotelstouser-root [hidden],
+.hotelstouser-toasts[hidden],
+.hotelstouser-veil[hidden],
+.hotelstouser-modal[hidden] {
+    display: none !important;
+}
+
+/* ------------------------------------------------------------------ head -- */
+.hotelstouser-head {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin: 0 0 15px;
+}
+
+.hotelstouser-head-icon {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 10px;
+    background: var(--hotelstouser-blue);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(47, 80, 120, .25);
+}
+
+.hotelstouser-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--hotelstouser-ink);
+    margin: 0;
+    letter-spacing: -.25px;
+}
+
+.hotelstouser-subtitle {
+    font-size: 12.5px;
+    color: var(--hotelstouser-muted);
+    margin: 1px 0 0;
+}
+
+/* ----------------------------------------------------------------- cards -- */
+.hotelstouser-card {
+    background: #fff;
+    border: 1px solid var(--hotelstouser-line);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(22, 35, 58, .05);
+    margin: 0 0 12px;
+}
+
+.hotelstouser-cardhead {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--hotelstouser-line);
+}
+
+.hotelstouser-eyebrow {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: .9px;
+    text-transform: uppercase;
+    color: var(--hotelstouser-soft);
+}
+
+.hotelstouser-cardhead h2 {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--hotelstouser-ink);
+    margin: 0;
+}
+
+/* ---------------------------------------------------------------- notice -- */
+.hotelstouser-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 13px;
+    margin: 0 0 12px;
+    border: 1px solid #F3E2C4;
+    border-left: 3px solid var(--hotelstouser-amber);
+    border-radius: 10px;
+    background: var(--hotelstouser-amber-soft);
+    font-size: 12.5px;
+    color: #7A4A0E;
+}
+
+.hotelstouser-notice b {
+    color: #5E3909;
+}
+
+.hotelstouser-notice-ic {
+    flex: 0 0 15px;
+    margin-top: 2px;
+    color: var(--hotelstouser-amber);
+}
+
+.hotelstouser-code {
+    font-size: 12px;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: #fff;
+    border: 1px solid #EBD9BC;
+    color: #5E3909;
+}
+
+/* --------------------------------------------------------------- toolbar -- */
+.hotelstouser-bar {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+}
+
+.hotelstouser-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    width: 258px;
+}
+
+.hotelstouser-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--hotelstouser-ink);
+    letter-spacing: .2px;
+}
+
+.hotelstouser-label sup {
+    color: var(--hotelstouser-red);
+    font-size: 10px;
+    top: -2px;
+}
+
+.hotelstouser-selectwrap {
+    position: relative;
+}
+
+.hotelstouser-select {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 100%;
+    height: 36px;
+    padding: 0 32px 0 11px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--hotelstouser-ink);
+    background: #fff;
+    border: 1px solid var(--hotelstouser-edge);
+    border-radius: 9px;
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+.hotelstouser-select:hover {
+    border-color: var(--hotelstouser-edge-2);
+}
+
+.hotelstouser-select:focus {
+    outline: none;
+    border-color: var(--hotelstouser-blue-3);
+    box-shadow: 0 0 0 3px rgba(47, 80, 120, .13);
+}
+
+.hotelstouser-caret {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--hotelstouser-soft);
+    pointer-events: none;
+    display: flex;
+}
+
+.hotelstouser-div {
+    width: 1px;
+    align-self: stretch;
+    background: var(--hotelstouser-line);
+    margin: 0 2px;
+}
+
+/* -------------------------------------------------------- selected user -- */
+.hotelstouser-who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.hotelstouser-avatar {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 50%;
+    background: var(--hotelstouser-blue-soft);
+    color: var(--hotelstouser-blue);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .3px;
+}
+
+.hotelstouser-who-txt {
+    min-width: 0;
+}
+
+.hotelstouser-who-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--hotelstouser-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hotelstouser-who-sub {
+    font-size: 11.5px;
+    color: var(--hotelstouser-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- legend -- */
+.hotelstouser-legend {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+}
+
+.hotelstouser-leg {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    color: var(--hotelstouser-muted);
+    white-space: nowrap;
+}
+
+.hotelstouser-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    flex: 0 0 11px;
+    box-shadow: 0 0 0 1px rgba(22, 35, 58, .1) inset;
+}
+
+.hotelstouser-dot.is-restricted {
+    background: #F5581F8A;
+}
+
+.hotelstouser-dot.is-council {
+    background: #66CF9EDE;
+}
+
+/* --------------------------------------------------------------- buttons -- */
+.hotelstouser-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 16px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+}
+
+.hotelstouser-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(47, 80, 120, .24);
+}
+
+.hotelstouser-btn[disabled] {
+    opacity: .45;
+    cursor: not-allowed;
+}
+
+.hotelstouser-btn.is-primary {
+    background: var(--hotelstouser-blue);
+    color: #fff;
+    box-shadow: 0 1px 2px rgba(47, 80, 120, .25);
+}
+
+.hotelstouser-btn.is-primary:hover:not([disabled]) {
+    background: var(--hotelstouser-blue-2);
+}
+
+.hotelstouser-btn.is-ghost {
+    background: #fff;
+    color: var(--hotelstouser-ink-2);
+    border-color: var(--hotelstouser-edge);
+}
+
+.hotelstouser-btn.is-ghost:hover:not([disabled]) {
+    background: var(--hotelstouser-line-2);
+    border-color: var(--hotelstouser-edge-2);
+    color: var(--hotelstouser-ink);
+}
+
+.hotelstouser-btn.is-danger {
+    background: var(--hotelstouser-red);
+    color: #fff;
+}
+
+.hotelstouser-btn.is-danger:hover:not([disabled]) {
+    background: #BF3333;
+}
+
+.hotelstouser-btn.is-sm {
+    height: 29px;
+    padding: 0 11px;
+    font-size: 11.5px;
+    border-radius: 7px;
+}
+
+.hotelstouser-btn-ic {
+    display: flex;
+}
+
+.hotelstouser-spin {
+    animation: hotelstouser-rot .7s linear infinite;
+}
+
+@keyframes hotelstouser-rot {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* ----------------------------------------------------------------- pills -- */
+.hotelstouser-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 21px;
+    padding: 0 9px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 999px;
+    white-space: nowrap;
+    background: var(--hotelstouser-blue-soft);
+    color: var(--hotelstouser-blue);
+}
+
+.hotelstouser-pill.is-mute {
+    background: var(--hotelstouser-line-2);
+    color: var(--hotelstouser-muted);
+}
+
+.hotelstouser-pill.is-warn {
+    background: var(--hotelstouser-amber-soft);
+    color: var(--hotelstouser-amber);
+}
+
+.hotelstouser-pill.is-warn::before {
+    content: "";
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: currentColor;
+    margin-right: 6px;
+}
+
+/* ------------------------------------------------------------------ grid -- */
+.hotelstouser-gridwrap {
+    padding: 11px 14px 13px;
+}
+
+.hotelstouser-grid {
+    display: grid;
+    gap: 7px;
+    grid-template-columns: repeat(auto-fill, minmax(208px, 1fr));
+}
+
+.hotelstouser-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 36px;
+    padding: 0 11px;
+    border: 1px solid var(--hotelstouser-line);
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+    user-select: none;
+    transition: border-color .13s, background .13s;
+}
+
+.hotelstouser-item:hover {
+    border-color: #CFDBEA;
+    background: var(--hotelstouser-line-2);
+}
+
+.hotelstouser-item.is-on {
+    border-color: #C3D4E8;
+    background: var(--hotelstouser-blue-soft);
+}
+
+.hotelstouser-item.is-on::before {
+    content: "";
+    position: absolute;
+    left: -1px;
+    top: 7px;
+    bottom: 7px;
+    width: 2.5px;
+    border-radius: 0 3px 3px 0;
+    background: var(--hotelstouser-blue);
+}
+
+.hotelstouser-item input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.hotelstouser-box {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    border-radius: 5px;
+    border: 1.5px solid #C6D2E2;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    transition: background .13s, border-color .13s, box-shadow .13s;
+}
+
+.hotelstouser-box svg {
+    opacity: 0;
+    transition: opacity .1s;
+}
+
+.hotelstouser-item input:checked + .hotelstouser-box {
+    background: var(--hotelstouser-blue);
+    border-color: var(--hotelstouser-blue);
+}
+
+.hotelstouser-item input:checked + .hotelstouser-box svg {
+    opacity: 1;
+}
+
+.hotelstouser-item input:focus-visible + .hotelstouser-box {
+    box-shadow: 0 0 0 3px rgba(47, 80, 120, .2);
+    border-color: var(--hotelstouser-blue-3);
+}
+
+.hotelstouser-item-name {
+    font-size: 12.5px;
+    color: var(--hotelstouser-ink-2);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hotelstouser-item.is-on .hotelstouser-item-name {
+    color: var(--hotelstouser-ink);
+    font-weight: 600;
+}
+
+/* ---------------------------------------------------------------- states -- */
+.hotelstouser-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 46px 20px;
+    text-align: center;
+    color: var(--hotelstouser-muted);
+}
+
+.hotelstouser-state-ic {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    margin-bottom: 5px;
+    background: var(--hotelstouser-line-2);
+    color: var(--hotelstouser-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hotelstouser-state b {
+    font-size: 13.5px;
+    color: var(--hotelstouser-ink);
+    font-weight: 700;
+}
+
+.hotelstouser-state p {
+    font-size: 12.5px;
+    margin: 0;
+    max-width: 360px;
+}
+
+.hotelstouser-state.is-error .hotelstouser-state-ic {
+    background: var(--hotelstouser-red-soft);
+    color: var(--hotelstouser-red);
+}
+
+/* ---------------------------------------------------------------- footer -- */
+.hotelstouser-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    border-top: 1px solid var(--hotelstouser-line);
+    background: var(--hotelstouser-line-2);
+    border-radius: 0 0 11px 11px;
+    font-size: 11.5px;
+    color: var(--hotelstouser-muted);
+}
+
+.hotelstouser-foot b {
+    color: var(--hotelstouser-ink);
+    font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- toasts -- */
+.hotelstouser-toasts {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 330px;
+}
+
+.hotelstouser-toast {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 10px 13px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px solid var(--hotelstouser-line);
+    border-left-width: 3px;
+    box-shadow: 0 8px 22px rgba(22, 35, 58, .14);
+    font-size: 12px;
+    color: var(--hotelstouser-muted);
+    animation: hotelstouser-in .18s ease-out;
+}
+
+@keyframes hotelstouser-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.hotelstouser-toast b {
+    display: block;
+    color: var(--hotelstouser-ink);
+    font-size: 12.5px;
+    margin-bottom: 1px;
+}
+
+.hotelstouser-toast.is-ok {
+    border-left-color: var(--hotelstouser-green);
+}
+
+.hotelstouser-toast.is-ok .hotelstouser-toast-ic {
+    color: var(--hotelstouser-green);
+}
+
+.hotelstouser-toast.is-bad {
+    border-left-color: var(--hotelstouser-red);
+}
+
+.hotelstouser-toast.is-bad .hotelstouser-toast-ic {
+    color: var(--hotelstouser-red);
+}
+
+.hotelstouser-toast.is-warn {
+    border-left-color: var(--hotelstouser-amber);
+}
+
+.hotelstouser-toast.is-warn .hotelstouser-toast-ic {
+    color: var(--hotelstouser-amber);
+}
+
+.hotelstouser-toast-ic {
+    flex: 0 0 16px;
+    margin-top: 1px;
+}
+
+.hotelstouser-toast-tx {
+    display: block;
+}
+
+/* --------------------------------------------------------------- confirm -- */
+.hotelstouser-veil {
+    position: fixed;
+    inset: 0;
+    background: rgba(22, 35, 58, .42);
+    z-index: 70;
+    animation: hotelstouser-fade .15s ease-out;
+}
+
+@keyframes hotelstouser-fade {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+.hotelstouser-modal {
+    position: fixed;
+    z-index: 71;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(400px, calc(100vw - 32px));
+    /* a long username on a short viewport must not push the footer buttons past the
+       edge: the dialog is position:fixed, so the page cannot be scrolled to reach them */
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    background: #fff;
+    border-radius: 13px;
+    border: 1px solid var(--hotelstouser-line);
+    box-shadow: 0 20px 50px rgba(22, 35, 58, .26);
+    font-size: 13px;
+    color: var(--hotelstouser-ink-2);
+}
+
+.hotelstouser-modal * {
+    box-sizing: border-box;
+}
+
+.hotelstouser-modal-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 15px 16px 0;
+}
+
+.hotelstouser-modal-head h3 {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--hotelstouser-ink);
+    margin: 0;
+}
+
+.hotelstouser-warn {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 9px;
+    background: var(--hotelstouser-amber-soft);
+    color: var(--hotelstouser-amber);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hotelstouser-modal-body {
+    padding: 10px 16px 0;
+    font-size: 12.5px;
+    color: var(--hotelstouser-muted);
+}
+
+.hotelstouser-modal-body b {
+    color: var(--hotelstouser-ink);
+}
+
+.hotelstouser-modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 15px 16px;
+}
+
+/* ------------------------------------------------------------ responsive --
+   "screen and" is required: a bare max-width query also fires when printing,
+   because A4 is about 794 CSS px, and it would wreck the printed page. */
+@media screen and (max-width: 1000px) {
+    .hotelstouser-bar {
+        gap: 10px;
+    }
+
+    .hotelstouser-div {
+        display: none;
+    }
+
+    .hotelstouser-legend {
+        order: 5;
+    }
+}
+
+@media screen and (max-width: 760px) {
+    .hotelstouser-field {
+        width: 100%;
+    }
+
+    .hotelstouser-who {
+        width: 100%;
+    }
+
+    .hotelstouser-bar .hotelstouser-spacer {
+        display: none;
+    }
+
+    .hotelstouser-acts {
+        display: flex;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .hotelstouser-acts .hotelstouser-btn {
+        flex: 1 1 auto;
+    }
+}
+
+@media screen and (max-width: 520px) {
+    .hotelstouser-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ------------------------------------------------------------------ print --
+   The page is not a report, but it may still be printed from the browser
+   menu; the controls and the overlays have no place on paper. */
+@media print {
+
+    .hotelstouser-acts,
+    .hotelstouser-toasts,
+    .hotelstouser-veil,
+    .hotelstouser-modal,
+    .hotelstouser-caret {
+        display: none !important;
+    }
+
+    .hotelstouser-card {
+        box-shadow: none;
+        break-inside: avoid;
+    }
+}
