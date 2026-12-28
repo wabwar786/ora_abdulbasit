@@ -1,0 +1,34 @@
+@model HmssignupPageViewModel
+@* Grid rows. Used by Index and by GET /hmssignup/Rows. Razor HTML-encodes every value. *@
+@for (var i = 0; i < Model.Users.Count; i++)
+{
+    var u = Model.Users[i];
+    <tr data-id="@u.Id"
+        data-userid="@u.UserId"
+        data-fullname="@u.FullName"
+        data-username="@u.UserName"
+        data-email="@u.Email"
+        data-role="@u.Role"
+        data-status="@u.Status"
+        data-created="@u.CreatedText"
+        data-createdby="@u.CreatedBy"
+        data-dup="@(u.IsDuplicateName ? "1" : "0")">
+        <td class="cell-sr">@(i + 1)</td>
+        <td>@(string.IsNullOrWhiteSpace(u.FullName) ? "—" : u.FullName)</td>
+        <td title="@u.UserName">@u.UserName</td>
+        <td title="@u.Email">@u.Email</td>
+        <td><span class="role-chip">@u.Role</span></td>
+        <td class="col-status"><span class="status-chip @(u.IsActive ? "is-active" : "is-inactive")">@(u.IsActive ? "Active" : (string.IsNullOrWhiteSpace(u.Status) ? "—" : System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(u.Status.ToLowerInvariant())))</span></td>
+        <td class="cell-date col-date">@u.CreatedDateTimeText</td>
+        <td class="cell-by col-by">@if (string.IsNullOrWhiteSpace(u.CreatedBy)) { <span class="by-none">&mdash;</span> } else { @u.CreatedBy }</td>
+        <td class="cell-act">
+            <div class="icon-group">
+                @if (Model.CanChangePassword)
+                {
+                    <button type="button" class="icon-btn edit" data-edit title="Edit user" aria-label="@("Edit " + u.UserName)"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-edit"></use></svg></button>
+                }
+                <button type="button" class="icon-btn delete" data-delete title="Delete user" aria-label="@("Delete " + u.UserName)"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-trash"></use></svg></button>
+            </div>
+        </td>
+    </tr>
+}

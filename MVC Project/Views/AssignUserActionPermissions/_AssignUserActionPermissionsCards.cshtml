@@ -1,0 +1,69 @@
+@model Orapmshms.Models.AssignUserActionPermissionsCardsModel
+@*
+    The category cards for the users now selected. Returned by
+    POST /AssignUserActionPermissions/Cards and dropped into [data-cards], so changing
+    the user selection never reloads the whole page.
+
+    Every value here goes through Razor, which HTML-encodes it. Nothing is written with
+    Html.Raw. The counts travel as data- attributes on the wrapper; the page script reads
+    them for the bar under the multi-select and for the view chips.
+*@
+@* data-pages is the one count the script reads; everything else it recomputes
+   from the boxes themselves, so no other total is carried here to go stale. *@
+<div class="assignuserperms-cardset" data-pages="@Model.PageCount">
+
+    @foreach (var category in Model.Categories)
+    {
+        <section class="assignuserperms-cat" data-cat>
+            <div class="assignuserperms-cat-head">
+                <span class="assignuserperms-cat-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" /></svg>
+                </span>
+                <h2 class="assignuserperms-cat-title">@category.Display</h2>
+                <span class="assignuserperms-count">@category.Pages.Count @(category.Pages.Count == 1 ? "page" : "pages")</span>
+                <span class="assignuserperms-prog" data-prog aria-hidden="true"><i></i></span>
+                <span class="assignuserperms-prog-n" data-progn>@category.OnCount of @category.PermissionCount allowed</span>
+
+                <div class="assignuserperms-cat-right">
+                    <label class="assignuserperms-all">
+                        <input type="checkbox" data-catall />
+                        <span class="assignuserperms-tick"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg></span>
+                        <span>Select all</span>
+                    </label>
+                    <button type="button" class="assignuserperms-cat-caret" aria-expanded="true" aria-label="Collapse category"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6" /></svg></button>
+                </div>
+            </div>
+
+            <div class="assignuserperms-cat-body">
+                @foreach (var menuPage in category.Pages)
+                {
+                    <div class="assignuserperms-page" data-page data-hay="@menuPage.Haystack">
+                        <div class="assignuserperms-page-head">
+                            <div>
+                                <div class="assignuserperms-page-title" data-title data-text="@menuPage.Title">@menuPage.Title</div>
+                                <div class="assignuserperms-page-sub">@menuPage.Actions.Count @(menuPage.Actions.Count == 1 ? "permission" : "permissions")</div>
+                            </div>
+                            <div class="assignuserperms-page-right">
+                                <span class="assignuserperms-on-count" data-oncount>@menuPage.OnCount of @menuPage.Actions.Count</span>
+                            </div>
+                        </div>
+
+                        <div class="assignuserperms-grid">
+                            @foreach (var action in menuPage.Actions)
+                            {
+                                <label class="assignuserperms-perm" data-perm
+                                       data-menu="@menuPage.MenuId" data-action="@action.ActionId">
+                                    <input type="checkbox" name="@action.InputName" checked="@action.Allowed" />
+                                    <span class="assignuserperms-tick"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10" /></svg></span>
+                                    <span data-ptext data-text="@action.ActionText">@action.ActionText</span>
+                                </label>
+                            }
+                        </div>
+
+                        <div class="assignuserperms-grid-none" data-gridnone hidden>No permission on this page matches the selected view.</div>
+                    </div>
+                }
+            </div>
+        </section>
+    }
+</div>

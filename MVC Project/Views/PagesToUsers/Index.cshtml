@@ -1,0 +1,129 @@
+@model PagesToUsersPageViewModel
+@{
+    ViewData["Title"] = "Pages Allocate To Users";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/PagesToUsers.css" asp-append-version="true" />
+}
+
+<div class="ptu-page">
+
+    <div class="ptu-header">
+        <div class="ptu-title">
+            <div class="ptu-title-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+            </div>
+            <div>
+                <h4>Pages Allocate To Users</h4>
+                <p>Select user and assign hotel/restaurant pages category wise.</p>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Model.Message))
+    {
+        <div class="ptu-alert @(Model.MessageIsError ? "err" : "ok")" role="@(Model.MessageIsError ? "alert" : "status")" id="ptuAlert">
+            <span>@Model.Message</span>
+            <button type="button" aria-label="Dismiss" data-ptu-dismiss>&times;</button>
+        </div>
+    }
+    @if (Model.LoadFailed)
+    {
+        <div class="ptu-alert err" role="alert"><span>Something went wrong. Please try again later.</span></div>
+    }
+
+    <form class="ptu-card ptu-form" id="ptuForm" method="post" asp-controller="PagesToUsers" asp-action="Allocate">
+        @Html.AntiForgeryToken()
+
+        <div class="ptu-toolbar">
+            <div class="ptu-user-box">
+
+                <div class="ptu-field ptu-field-user">
+                    <label class="ptu-label" for="ddl_users">Select User</label>
+                    <select class="ptu-ddl" id="ddl_users" name="user">
+                        <option value="0">--Select User--</option>
+                        @foreach (var u in Model.Users)
+                        {
+                            <option value="@u" selected="@(u == Model.SelectedUser ? "selected" : null)">@u</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="ptu-field ptu-field-search">
+                    <label class="ptu-label" for="txtMenuSearch">Search Menu</label>
+                    <div class="ptu-search-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <circle cx="11" cy="11" r="7"/>
+                            <path d="m20 20-3.5-3.5"/>
+                        </svg>
+                        <input type="text" id="txtMenuSearch" class="ptu-search" placeholder="Search menu name..." autocomplete="off" />
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="ptu-actions">
+                <label class="ptu-selectall">
+                    <span class="ptu-main-check"><input type="checkbox" id="chkSelectAll" /></span>
+                    <span>Select All Pages</span>
+                </label>
+
+                <button type="submit" id="ptuAllocate" class="ptu-btn ptu-btn-allocate">Allocate Pages</button>
+            </div>
+        </div>
+
+        <div class="ptu-body" id="ptuBody">
+            @foreach (var cat in Model.Categories)
+            {
+                <div class="ptu-category">
+                    <div class="ptu-category-head">
+                        <div class="ptu-cat-left">
+                            <span class="ptu-cat-icon" aria-hidden="true"></span>
+                            <span class="ptu-cat-name">@cat.Name</span>
+                        </div>
+
+                        <div class="ptu-cat-right">
+                            <label class="ptu-cat-select">
+                                <span class="ptu-cat-check"><input type="checkbox" aria-label="@("Select all " + cat.Name + " pages")" /></span>
+                                <span class="ptu-cat-select-text">Select Category</span>
+                            </label>
+
+                            <button type="button" class="ptu-cat-toggle" aria-expanded="true" aria-label="Collapse category">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                        <path d="m18 15-6-6-6 6"/>
+                                    </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="ptu-grid">
+                        @foreach (var p in cat.Pages)
+                        {
+                            <div class="ptu-page-card @(p.IsRestaurant ? "restaurant" : "hotel")">
+                                <span class="ptu-page-check"><input type="checkbox" name="pages" value="@p.PageName" checked="@(Model.AssignedPages.Contains(p.PageName) ? "checked" : null)" aria-label="@p.Menu" /></span>
+                                <div class="ptu-page-name"><span>@p.Menu</span></div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div id="ptuNoResult" class="ptu-no-result">No menu matches your search.</div>
+
+            @if (Model.Categories.Count == 0 && !Model.LoadFailed)
+            {
+                <div class="ptu-empty">No pages found for this hotel.</div>
+            }
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/PagesToUsers.js" asp-append-version="true"></script>
+}

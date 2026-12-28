@@ -38,9 +38,9 @@ public interface ICreateUserService
     Task<CreateUserResult> CreateAsync(CreateUserSaveRequest request, CreateUserAudit audit, CancellationToken ct);
 
     /// <summary>
-    /// Updates a user's full name, role and permission, and the password when one was
-    /// typed. Username and email are NOT updatable, exactly as the legacy page had them
-    /// read-only once a user existed.
+    /// Updates a user's full name, email / phone (since v2.3), role and permission, and the
+    /// password when one was typed. A changed email must not belong to another login of this
+    /// page. The username is NOT updatable, as the legacy page had it read-only.
     /// </summary>
     Task<CreateUserResult> UpdateAsync(CreateUserSaveRequest request, CreateUserAudit audit, CancellationToken ct);
 

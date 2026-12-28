@@ -1,0 +1,506 @@
+/* =========================================================
+   Assign User Action Permissions - page styles.
+   Scoped under .assignuserperms-root (and .assignuserperms-toasts,
+   which sits on <body>). Every class carries the prefix, state
+   modifiers included. No :root, no pms- names.
+   Palette, font, radii and shadows are the approved ORAPMS theme.
+   ========================================================= */
+.assignuserperms-root,
+.assignuserperms-toasts {
+    --assignuserperms-nav: #12233a;
+    --assignuserperms-line: #e4e9f0;
+    --assignuserperms-line-2: #eef1f5;
+    --assignuserperms-soft: #f8fafc;
+    --assignuserperms-text: #18202f;
+    --assignuserperms-ink-2: #3c4a5e;
+    --assignuserperms-muted: #6b778c;
+    --assignuserperms-faint: #9aa5b4;
+    --assignuserperms-blue: #2f5c8f;
+    --assignuserperms-blue-soft: #eaf2fb;
+    --assignuserperms-blue-line: #d8e6f5;
+    --assignuserperms-navy: #102f5c;
+    --assignuserperms-green: #127a63;
+    --assignuserperms-green-soft: #e8f6f1;
+    --assignuserperms-green-line: #cfe9e0;
+    --assignuserperms-amber: #8f5c0f;
+    --assignuserperms-red: #b43f3f;
+    --assignuserperms-red-soft: #fdeeee;
+    --assignuserperms-red-line: #f3d4d4;
+
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, system-ui, Arial, sans-serif;
+    font-size: 12.5px;
+    color: var(--assignuserperms-text);
+    -webkit-font-smoothing: antialiased;
+}
+
+.assignuserperms-root { --assignuserperms-gutter: 26px; padding: 18px var(--assignuserperms-gutter) 0; max-width: 1400px; margin: 0 auto; }
+.assignuserperms-root *, .assignuserperms-root *::before, .assignuserperms-root *::after,
+.assignuserperms-toasts * { box-sizing: border-box; }
+.assignuserperms-root :where(input, button, label, select, textarea) { font-family: inherit; }
+.assignuserperms-root :where(button) { cursor: pointer; }
+.assignuserperms-root :focus-visible { outline: 2px solid var(--assignuserperms-blue); outline-offset: 2px; }
+.assignuserperms-root [hidden] { display: none !important; }
+
+/* ---------- heading ---------- */
+.assignuserperms-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.assignuserperms-head-main { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.assignuserperms-head-icon {
+    width: 34px; height: 34px; flex: 0 0 auto; border-radius: 10px;
+    background: var(--assignuserperms-blue-soft); color: var(--assignuserperms-blue);
+    display: inline-grid; place-items: center;
+}
+.assignuserperms-head-icon svg { width: 18px; height: 18px; }
+.assignuserperms-title { margin: 0; font-size: clamp(19px, 1.8vw, 24px); font-weight: 800; letter-spacing: -.5px; }
+.assignuserperms-subtitle { margin: 2px 0 0; font-size: 12.5px; color: var(--assignuserperms-muted); }
+.assignuserperms-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* ---------- buttons ---------- */
+.assignuserperms-btn, .assignuserperms-btn-ghost {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 32px; padding: 0 16px; border: 1px solid transparent; border-radius: 6px;
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    transition: background-color .15s, box-shadow .15s, border-color .15s;
+}
+.assignuserperms-btn svg, .assignuserperms-btn-ghost svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.assignuserperms-btn { background: var(--assignuserperms-navy); color: #fff; }
+.assignuserperms-btn:hover { background: #0d2649; box-shadow: 0 6px 16px rgba(16, 47, 92, .22); }
+.assignuserperms-btn:active { transform: translateY(1px); }
+.assignuserperms-btn[disabled], .assignuserperms-btn-ghost[disabled] { opacity: .55; cursor: not-allowed; box-shadow: none; }
+.assignuserperms-btn-ghost { background: #fff; border-color: #dfe5ec; color: var(--assignuserperms-ink-2); }
+.assignuserperms-btn-ghost:hover { background: var(--assignuserperms-soft); border-color: #cfd7e2; }
+.assignuserperms-btn-sm { height: 30px; padding: 0 11px; font-size: 11.5px; }
+
+/* ---------- search ---------- */
+.assignuserperms-filterwrap { position: relative; }
+.assignuserperms-filter-ico {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 13px; height: 13px; color: var(--assignuserperms-faint); pointer-events: none;
+}
+.assignuserperms-filter {
+    width: 290px; height: 32px; padding: 0 28px 0 29px;
+    border: 1px solid #dfe5ec; border-radius: 6px; background: #fff;
+    font-size: 12.5px; color: var(--assignuserperms-text); outline: 0;
+    transition: border-color .15s, box-shadow .15s;
+}
+.assignuserperms-filter:hover { border-color: #cfd7e2; }
+.assignuserperms-filter:focus { border-color: var(--assignuserperms-blue); box-shadow: 0 0 0 3px rgba(47, 92, 143, .13); }
+.assignuserperms-root .assignuserperms-filter:focus-visible { outline: none; }
+.assignuserperms-filter::placeholder { color: var(--assignuserperms-faint); }
+.assignuserperms-filter:disabled { background: var(--assignuserperms-soft); cursor: not-allowed; }
+.assignuserperms-filter:disabled::placeholder { color: #c3cbd6; }
+.assignuserperms-filter::-webkit-search-cancel-button,
+.assignuserperms-filter::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
+.assignuserperms-filter-clear {
+    position: absolute; right: 3px; top: 3px; width: 26px; height: 26px; border: 0; border-radius: 6px;
+    background: none; color: var(--assignuserperms-faint); font-size: 15px; line-height: 1; display: none;
+}
+.assignuserperms-filterwrap.assignuserperms-has-value .assignuserperms-filter-clear { display: block; }
+.assignuserperms-filter-clear:hover { background: var(--assignuserperms-soft); color: var(--assignuserperms-text); }
+.assignuserperms-filter-count {
+    position: absolute; left: 2px; top: calc(100% + 5px);
+    font-size: 11px; color: var(--assignuserperms-muted); white-space: nowrap;
+}
+
+/* ---------- hotels bar ---------- */
+.assignuserperms-bar {
+    background: #fff; border: 1px solid var(--assignuserperms-line); border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(24, 32, 47, .05);
+    padding: 11px 14px; margin-bottom: 14px; position: relative; overflow: visible;
+}
+.assignuserperms-bar::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: var(--assignuserperms-navy); border-radius: 8px 0 0 8px;
+}
+.assignuserperms-bar-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--assignuserperms-muted); margin-bottom: 6px; }
+.assignuserperms-bar-row { display: flex; align-items: flex-start; gap: 8px; }
+.assignuserperms-bar-row > .assignuserperms-ms { flex: 1; min-width: 0; }
+.assignuserperms-bar-foot {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--assignuserperms-line-2);
+    font-size: 12px; color: var(--assignuserperms-muted);
+}
+.assignuserperms-bar-foot b { color: var(--assignuserperms-ink-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.assignuserperms-bar-foot .assignuserperms-badge { margin-left: auto; }
+
+/* ---------- multi select ---------- */
+.assignuserperms-ms { position: relative; }
+.assignuserperms-ms-field {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 5px;
+    min-height: 34px; padding: 4px 28px 4px 7px;
+    border: 1px solid #dfe5ec; border-radius: 6px; background: #fff; cursor: text;
+    transition: border-color .15s, box-shadow .15s;
+}
+.assignuserperms-ms-field:hover { border-color: #cfd7e2; }
+.assignuserperms-ms.assignuserperms-is-open .assignuserperms-ms-field { border-color: var(--assignuserperms-blue); box-shadow: 0 0 0 3px rgba(47, 92, 143, .13); }
+.assignuserperms-ms-caret { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); width: 13px; height: 13px; color: var(--assignuserperms-faint); pointer-events: none; }
+.assignuserperms-ms.assignuserperms-is-open .assignuserperms-ms-caret { transform: translateY(-50%) rotate(180deg); }
+.assignuserperms-chip {
+    display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 4px 0 9px;
+    border-radius: 5px; background: var(--assignuserperms-blue-soft); border: 1px solid var(--assignuserperms-blue-line);
+    color: var(--assignuserperms-blue); font-size: 11.5px; font-weight: 600; max-width: 100%;
+}
+.assignuserperms-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assignuserperms-chip button { border: 0; background: none; color: inherit; width: 16px; height: 16px; border-radius: 4px; font-size: 13px; line-height: 1; opacity: .7; }
+.assignuserperms-chip button:hover { opacity: 1; background: #fff; }
+.assignuserperms-ms-input {
+    flex: 1; min-width: 110px; height: 24px; border: 0; outline: 0; background: none;
+    font-size: 12.5px; color: var(--assignuserperms-text);
+}
+.assignuserperms-ms-input::placeholder { color: var(--assignuserperms-faint); }
+
+.assignuserperms-ms-pop {
+    position: absolute; z-index: 60; top: calc(100% + 5px); left: 0; right: 0;
+    background: #fff; border: 1px solid var(--assignuserperms-line); border-radius: 8px;
+    box-shadow: 0 16px 36px -14px rgba(16, 27, 46, .38);
+    max-height: 272px; overflow: auto; padding: 5px;
+}
+.assignuserperms-ms-pop[hidden] { display: none; }
+.assignuserperms-ms-opt {
+    display: flex; align-items: center; gap: 9px; padding: 7px 8px; border-radius: 6px;
+    font-size: 12.5px; cursor: pointer;
+}
+.assignuserperms-ms-opt:hover { background: var(--assignuserperms-soft); }
+.assignuserperms-ms-opt.assignuserperms-is-on { color: var(--assignuserperms-blue); font-weight: 600; }
+.assignuserperms-ms-none { padding: 14px 10px; text-align: center; font-size: 12px; color: var(--assignuserperms-muted); }
+
+/* ---------- tick ---------- */
+.assignuserperms-tick {
+    width: 15px; height: 15px; flex: 0 0 auto; border: 1px solid #cfd7e2; border-radius: 4px;
+    background: #fff; display: inline-grid; place-items: center;
+    transition: background-color .13s, border-color .13s;
+}
+.assignuserperms-tick svg { width: 10px; height: 10px; color: #fff; opacity: 0; }
+.assignuserperms-tick.assignuserperms-is-on,
+.assignuserperms-root input:checked ~ .assignuserperms-tick { background: var(--assignuserperms-navy); border-color: var(--assignuserperms-navy); }
+.assignuserperms-tick.assignuserperms-is-on svg,
+.assignuserperms-root input:checked ~ .assignuserperms-tick svg { opacity: 1; }
+.assignuserperms-tick.assignuserperms-is-some { background: var(--assignuserperms-blue); border-color: var(--assignuserperms-blue); }
+.assignuserperms-tick.assignuserperms-is-some::after { content: ""; width: 7px; height: 2px; border-radius: 1px; background: #fff; position: absolute; }
+.assignuserperms-tick.assignuserperms-is-some svg { opacity: 0; }
+.assignuserperms-tick { position: relative; }
+
+/* a "select all" control */
+.assignuserperms-all {
+    display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px;
+    border: 1px solid #dfe5ec; border-radius: 6px; background: #fff;
+    font-size: 11.5px; font-weight: 600; color: var(--assignuserperms-ink-2);
+    cursor: pointer; user-select: none; transition: background-color .13s, border-color .13s, color .13s;
+}
+.assignuserperms-all:hover { background: var(--assignuserperms-soft); border-color: #cfd7e2; }
+.assignuserperms-all input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.assignuserperms-all:has(input:focus-visible) { outline: 2px solid var(--assignuserperms-blue); outline-offset: 2px; }
+
+/* ---------- category card ---------- */
+.assignuserperms-cat {
+    background: #fff; border: 1px solid var(--assignuserperms-line); border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(24, 32, 47, .05); margin-bottom: 14px;
+}
+.assignuserperms-cat-head {
+    display: flex; align-items: center; gap: 11px; flex-wrap: wrap;
+    padding: 11px 14px; border-bottom: 1px solid var(--assignuserperms-line);
+    background: linear-gradient(180deg, #fcfdfe 0%, var(--assignuserperms-soft) 100%);
+    border-radius: 8px 8px 0 0; cursor: pointer; user-select: none; transition: background-color .13s;
+}
+.assignuserperms-cat-head:hover { background: var(--assignuserperms-soft); }
+.assignuserperms-cat.assignuserperms-is-closed .assignuserperms-cat-head { border-bottom-color: transparent; border-radius: 8px; }
+.assignuserperms-cat.assignuserperms-is-closed .assignuserperms-cat-body { display: none; }
+.assignuserperms-cat-icon {
+    width: 26px; height: 26px; flex: 0 0 auto; border-radius: 7px;
+    background: var(--assignuserperms-blue-soft); color: var(--assignuserperms-blue);
+    display: inline-grid; place-items: center;
+}
+.assignuserperms-cat-icon svg { width: 14px; height: 14px; }
+.assignuserperms-cat-title { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: -.1px; }
+.assignuserperms-count {
+    display: inline-flex; align-items: center; height: 21px; padding: 0 9px; border-radius: 999px;
+    background: #fff; border: 1px solid var(--assignuserperms-line);
+    font-size: 11px; font-weight: 600; color: var(--assignuserperms-muted);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.assignuserperms-cat-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.assignuserperms-cat-caret { width: 24px; height: 24px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--assignuserperms-muted); display: grid; place-items: center; }
+.assignuserperms-cat-caret svg { width: 14px; height: 14px; transition: transform .18s ease; }
+.assignuserperms-cat-caret:hover { background: #fff; border-color: var(--assignuserperms-line); color: var(--assignuserperms-ink-2); }
+.assignuserperms-cat.assignuserperms-is-closed .assignuserperms-cat-caret svg { transform: rotate(-90deg); }
+.assignuserperms-cat-body { padding: 0; }
+
+/* ---------- page block ---------- */
+.assignuserperms-page { padding: 12px 14px 14px; }
+.assignuserperms-page + .assignuserperms-page { border-top: 1px solid var(--assignuserperms-line-2); }
+.assignuserperms-page-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.assignuserperms-page-title { font-size: 12.5px; font-weight: 600; color: var(--assignuserperms-text); }
+.assignuserperms-page-sub { font-size: 11px; color: var(--assignuserperms-muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.assignuserperms-page-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.assignuserperms-on-count { font-size: 11px; color: var(--assignuserperms-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- permission grid ---------- */
+.assignuserperms-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; }
+.assignuserperms-perm {
+    display: flex; align-items: center; gap: 9px; min-height: 32px; padding: 5px 9px;
+    border: 1px solid var(--assignuserperms-line); border-radius: 6px; background: #fff;
+    font-size: 12px; color: var(--assignuserperms-ink-2); line-height: 1.35;
+    cursor: pointer; user-select: none; transition: background-color .13s, border-color .13s, color .13s;
+}
+.assignuserperms-perm:hover { background: var(--assignuserperms-soft); border-color: #cfd7e2; }
+.assignuserperms-perm input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.assignuserperms-perm:has(input:checked) { background: var(--assignuserperms-blue-soft); border-color: var(--assignuserperms-blue-line); color: var(--assignuserperms-blue); font-weight: 600; }
+.assignuserperms-perm:has(input:focus-visible) { outline: 2px solid var(--assignuserperms-blue); outline-offset: 2px; }
+.assignuserperms-perm.assignuserperms-is-changed { box-shadow: inset 3px 0 0 var(--assignuserperms-amber); }
+
+/* ---------- empty / states ---------- */
+.assignuserperms-empty {
+    background: #fff; border: 1px solid var(--assignuserperms-line); border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(24, 32, 47, .05);
+    padding: 44px 24px; text-align: center; color: var(--assignuserperms-muted);
+    font-size: 12px; line-height: 1.75;
+}
+.assignuserperms-empty svg {
+    display: block; width: 20px; height: 20px; margin: 0 auto 12px; padding: 9px;
+    box-sizing: content-box; border-radius: 12px;
+    background: var(--assignuserperms-blue-soft); color: var(--assignuserperms-blue);
+}
+.assignuserperms-empty b { display: block; font-size: 13.5px; font-weight: 600; color: var(--assignuserperms-text); margin-bottom: 5px; }
+.assignuserperms-root.assignuserperms-is-noresult .assignuserperms-cat { display: none; }
+.assignuserperms-noresult { display: none; }
+.assignuserperms-root.assignuserperms-is-noresult .assignuserperms-noresult { display: block; }
+
+.assignuserperms-alert {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 10px 12px; border-radius: 8px;
+    background: var(--assignuserperms-red-soft); border: 1px solid var(--assignuserperms-red-line); color: var(--assignuserperms-red);
+    font-size: 12.5px; line-height: 1.55; margin-bottom: 12px;
+}
+.assignuserperms-alert svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; }
+.assignuserperms-alert span { flex: 1; min-width: 0; }
+.assignuserperms-alert button { border: 0; background: none; width: 22px; height: 22px; border-radius: 6px; color: inherit; opacity: .6; font-size: 15px; line-height: 1; }
+.assignuserperms-alert button:hover { opacity: 1; background: #fff; }
+
+/* ---------- status badge ---------- */
+.assignuserperms-badge {
+    display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 10px;
+    border: 1px solid var(--assignuserperms-line); border-radius: 999px; background: #fff;
+    font-size: 11.5px; font-weight: 600;
+}
+.assignuserperms-badge i { width: 6px; height: 6px; border-radius: 50%; background: var(--assignuserperms-faint); }
+.assignuserperms-badge.assignuserperms-ok { background: var(--assignuserperms-green-soft); border-color: var(--assignuserperms-green-line); color: var(--assignuserperms-green); }
+.assignuserperms-badge.assignuserperms-ok i { background: var(--assignuserperms-green); }
+.assignuserperms-badge.assignuserperms-off { background: var(--assignuserperms-red-soft); border-color: var(--assignuserperms-red-line); color: var(--assignuserperms-red); }
+.assignuserperms-badge.assignuserperms-off i { background: var(--assignuserperms-red); }
+
+/* ---------- save bar ---------- */
+.assignuserperms-savebar {
+    position: sticky; bottom: 12px; z-index: 30; margin: 14px 0 14px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    background: rgba(255, 255, 255, .97); backdrop-filter: blur(6px);
+    border: 1px solid var(--assignuserperms-line); border-radius: 8px;
+    box-shadow: 0 6px 20px -6px rgba(24, 32, 47, .16);
+    padding: 11px 14px;
+}
+.assignuserperms-hint { font-size: 11.5px; color: var(--assignuserperms-muted); line-height: 1.55; flex: 1; min-width: 180px; }
+.assignuserperms-dirty { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--assignuserperms-amber); }
+.assignuserperms-dirty i { width: 6px; height: 6px; border-radius: 50%; background: var(--assignuserperms-amber); }
+.assignuserperms-savebar-actions { display: flex; gap: 8px; }
+
+/* ---------- skeleton ---------- */
+.assignuserperms-sk { display: none; }
+.assignuserperms-root.assignuserperms-is-loading .assignuserperms-sk { display: block; }
+.assignuserperms-root.assignuserperms-is-loading .assignuserperms-cat,
+.assignuserperms-root.assignuserperms-is-loading .assignuserperms-empty,
+.assignuserperms-root.assignuserperms-is-loading .assignuserperms-savebar { display: none !important; }
+.assignuserperms-sk-card {
+    background: #fff; border: 1px solid var(--assignuserperms-line); border-radius: 8px;
+    padding: 14px; margin-bottom: 14px;
+}
+.assignuserperms-sk-line {
+    height: 12px; border-radius: 4px; margin-bottom: 9px;
+    background: linear-gradient(90deg, #eef1f5 25%, #f6f8fa 37%, #eef1f5 63%);
+    background-size: 400% 100%; animation: assignuserperms-shimmer 1.3s linear infinite;
+}
+.assignuserperms-sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; margin-top: 12px; }
+.assignuserperms-sk-box {
+    height: 32px; border-radius: 6px;
+    background: linear-gradient(90deg, #eef1f5 25%, #f6f8fa 37%, #eef1f5 63%);
+    background-size: 400% 100%; animation: assignuserperms-shimmer 1.3s linear infinite;
+}
+@keyframes assignuserperms-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+
+/* ---------- toasts ---------- */
+.assignuserperms-toasts {
+    position: fixed; right: 18px; bottom: 66px; z-index: 2147483010;
+    display: flex; flex-direction: column; gap: 10px; max-width: min(380px, calc(100vw - 36px));
+}
+.assignuserperms-toast {
+    display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px;
+    background: #fff; border: 1px solid var(--assignuserperms-line); border-left: 3px solid var(--assignuserperms-green);
+    border-radius: 9px; box-shadow: 0 14px 34px -14px rgba(16, 27, 46, .4);
+    font-size: 12.5px; line-height: 1.5;
+}
+.assignuserperms-toast.assignuserperms-bad { border-left-color: var(--assignuserperms-red); }
+.assignuserperms-toast svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 1px; color: var(--assignuserperms-green); }
+.assignuserperms-toast.assignuserperms-bad svg { color: var(--assignuserperms-red); }
+.assignuserperms-toast span { flex: 1; min-width: 0; color: var(--assignuserperms-ink-2); }
+.assignuserperms-toast b { font-weight: 600; color: var(--assignuserperms-text); }
+.assignuserperms-toast button { border: 0; background: none; color: var(--assignuserperms-faint); width: 22px; height: 22px; border-radius: 5px; font-size: 15px; line-height: 1; cursor: pointer; }
+.assignuserperms-toast button:hover { background: var(--assignuserperms-soft); color: var(--assignuserperms-text); }
+
+/* ---------- responsive ---------- */
+@media screen and (max-width: 1100px) {
+    .assignuserperms-root { --assignuserperms-gutter: 20px; }
+}
+@media screen and (max-width: 900px) {
+    .assignuserperms-grid, .assignuserperms-sk-grid { grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); }
+}
+@media screen and (max-width: 720px) {
+    .assignuserperms-root { --assignuserperms-gutter: 14px; padding: 14px var(--assignuserperms-gutter) 0; }
+    .assignuserperms-head-actions { width: 100%; }
+    .assignuserperms-filterwrap, .assignuserperms-filter { width: 100%; }
+    .assignuserperms-head-actions > .assignuserperms-filterwrap { flex: 1 1 100%; }
+    .assignuserperms-bar-row { flex-direction: column; align-items: stretch; }
+    .assignuserperms-barbtns { align-self: flex-start; }
+    .assignuserperms-grid, .assignuserperms-sk-grid { grid-template-columns: 1fr; }
+    .assignuserperms-savebar { flex-direction: column; align-items: stretch; }
+    .assignuserperms-savebar-actions .assignuserperms-btn,
+    .assignuserperms-savebar-actions .assignuserperms-btn-ghost { flex: 1; }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+    .assignuserperms-root *, .assignuserperms-toasts * { transition: none !important; animation: none !important; }
+}
+
+/* ---------- added for the MVC module ---------- */
+/* the wrapper the Cards action fills, and the <div> the partial view puts
+   inside it; the cards keep their own spacing */
+.assignuserperms-cards, .assignuserperms-cardset { display: block; }
+
+/* the Save button while the post is in flight */
+.assignuserperms-btn.assignuserperms-is-busy { opacity: .75; cursor: progress; }
+/* holds the antiforgery field; never shown */
+.assignuserperms-token { display: none; }
+
+/* =========================================================
+   Added for AssignUserActionPermissions  -  the three things
+   this page has that its hotel-side twin does not.
+   ========================================================= */
+
+/* the legacy page's green + and red x beside the user picker */
+.assignuserperms-ico {
+    width: 34px; height: 34px; flex: 0 0 auto;
+    display: inline-grid; place-items: center;
+    border: 1px solid transparent; border-radius: 6px;
+    transition: background-color .15s, box-shadow .15s, border-color .15s;
+}
+.assignuserperms-ico svg { width: 14px; height: 14px; }
+.assignuserperms-ico-add { background: var(--assignuserperms-green-soft); border-color: var(--assignuserperms-green-line); color: var(--assignuserperms-green); }
+.assignuserperms-ico-add:hover { background: #d9efe7; }
+.assignuserperms-ico-clear { background: var(--assignuserperms-red-soft); border-color: var(--assignuserperms-red-line); color: var(--assignuserperms-red); }
+.assignuserperms-ico-clear:hover { background: #fbe0e0; }
+.assignuserperms-ico[disabled] { opacity: .5; cursor: not-allowed; }
+
+/* the selected users, named under the picker - on a page that writes to
+   several accounts at once, "3 users" is not enough to save against */
+.assignuserperms-who { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.assignuserperms-who-label { font-size: 11.5px; color: var(--assignuserperms-muted); }
+.assignuserperms-who b { color: var(--assignuserperms-ink-2); font-weight: 600; }
+
+/* the common-pages note: only pages assigned to EVERY selected user appear,
+   which surprises people the first time */
+.assignuserperms-note {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 9px 11px; border-radius: 8px;
+    background: var(--assignuserperms-blue-soft); border: 1px solid var(--assignuserperms-blue-line);
+    color: var(--assignuserperms-blue); font-size: 11.5px; line-height: 1.55;
+    margin-bottom: 12px;
+}
+.assignuserperms-note svg { width: 14px; height: 14px; flex: 0 0 auto; margin-top: 1px; }
+
+/* the + / x pair beside the picker - its own class, not div:last-child,
+   so the markup can move without the layout following it */
+.assignuserperms-barbtns { display: flex; gap: 8px; flex: 0 0 auto; }
+
+/* =========================================================
+   Enhancements - same page, nothing new to save, just easier
+   to steer when a category has thirty permissions in it.
+   ========================================================= */
+
+/* ---- toolbar: which permissions to show + expand/collapse ---- */
+.assignuserperms-tools {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.assignuserperms-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.assignuserperms-chip-f {
+    display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px;
+    border: 1px solid var(--assignuserperms-line); border-radius: 999px; background: #fff;
+    font-size: 11.5px; font-weight: 600; color: var(--assignuserperms-ink-2);
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+.assignuserperms-chip-f:hover { border-color: #cfd7e2; background: var(--assignuserperms-soft); }
+.assignuserperms-chip-f b {
+    font-weight: 700; font-size: 11px; min-width: 18px; padding: 0 5px; border-radius: 999px;
+    background: var(--assignuserperms-soft); color: var(--assignuserperms-muted);
+    font-variant-numeric: tabular-nums; text-align: center;
+}
+.assignuserperms-chip-f.assignuserperms-is-sel {
+    background: var(--assignuserperms-navy); border-color: var(--assignuserperms-navy); color: #fff;
+}
+.assignuserperms-chip-f.assignuserperms-is-sel b { background: rgba(255, 255, 255, .18); color: #fff; }
+.assignuserperms-chip-f[disabled] { opacity: .45; cursor: not-allowed; }
+.assignuserperms-chip-changed.assignuserperms-is-sel {
+    background: var(--assignuserperms-amber); border-color: var(--assignuserperms-amber);
+}
+.assignuserperms-tools-right { display: flex; gap: 6px; }
+
+/* ---- how much of a category is switched on, at a glance ---- */
+.assignuserperms-prog {
+    width: 86px; height: 5px; flex: 0 0 auto; border-radius: 999px;
+    background: var(--assignuserperms-line); overflow: hidden;
+}
+.assignuserperms-prog i {
+    display: block; height: 100%; width: 0; border-radius: 999px;
+    background: var(--assignuserperms-blue); transition: width .25s ease;
+}
+.assignuserperms-prog-n {
+    font-size: 11px; color: var(--assignuserperms-muted);
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* ---- the category header stays put while you scroll its pages ----
+   The offset is the master header's own height. That bar is position:fixed at
+   the top of the viewport, so a plain top:0 would park the stuck category header
+   behind it and the operator would see nothing. --pms-master-header is only READ
+   here, with a literal fallback for the preview and for any page that does not
+   define it; this module declares no pms- name of its own. */
+.assignuserperms-root { --assignuserperms-stick: var(--pms-master-header, 64px); }
+.assignuserperms-cat-head { position: sticky; top: var(--assignuserperms-stick); z-index: 3; }
+
+/* ---- the page you are pointing at ---- */
+.assignuserperms-page { transition: background-color .14s, box-shadow .14s; }
+.assignuserperms-page:hover {
+    background: var(--assignuserperms-soft);
+    box-shadow: inset 3px 0 0 var(--assignuserperms-navy);
+}
+
+/* ---- what the search matched ---- */
+.assignuserperms-hit {
+    background: #fde9a9; color: inherit; border-radius: 3px; padding: 0 1px;
+    font-weight: 700; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+
+/* ---- the unsaved counter is a button: click to review the changes ---- */
+.assignuserperms-dirty {
+    border: 1px solid var(--assignuserperms-amber); border-radius: 999px;
+    height: 26px; padding: 0 11px; background: #fdf6e9;
+    transition: background-color .15s;
+}
+.assignuserperms-dirty:hover { background: #fbeed3; }
+
+/* ---- a page whose permissions are all hidden by the view chip ---- */
+.assignuserperms-grid-none {
+    padding: 7px 10px; border: 1px dashed var(--assignuserperms-line); border-radius: 6px;
+    background: var(--assignuserperms-soft); color: var(--assignuserperms-muted); font-size: 11px;
+}
+
+@media screen and (max-width: 720px) {
+    .assignuserperms-tools { align-items: stretch; }
+    .assignuserperms-tools-right > * { flex: 1; }
+    .assignuserperms-prog { display: none; }
+}

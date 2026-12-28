@@ -1,0 +1,516 @@
+/* PagesToUsers (MVC) - page styles, scoped under .ptu-page (same design as the approved Web Forms redesign) */
+/* =========================================================
+   Pages Allocate To Users - UI only (scoped to .ptu-page)
+   Tokens are scoped to this page, not :root, so they
+   never override Site.Master variables.
+   ========================================================= */
+.ptu-page {
+    --ptu-primary: #3c66a1;        /* Allocate button colour - unchanged */
+    --ptu-primary-dark: #204983;
+    --ptu-ink: #1f2937;
+    --ptu-ink-soft: #4b5563;
+    --ptu-muted: #6b7280;
+    --ptu-line: #e3e7ee;
+    --ptu-line-strong: #cfd6e0;
+    --ptu-tile: #f7f8fb;
+    --ptu-surface: #ffffff;
+    --ptu-radius: 10px;
+    --ptu-radius-sm: 6px;
+
+    padding: 4px;
+    min-height: calc(100vh - 80px);
+    color: var(--ptu-ink);
+}
+
+.ptu-page *,
+.ptu-page *::before,
+.ptu-page *::after {
+    box-sizing: border-box;
+}
+
+/* ---------- Page header ---------- */
+.ptu-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.ptu-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ptu-title-icon {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    background: transparent;
+    color: var(--ptu-primary-dark);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ptu-title-icon svg {
+    width: 30px;
+    height: 30px;
+}
+
+.ptu-title h4 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--ptu-ink);
+}
+
+.ptu-title p {
+    margin: 3px 0 0;
+    font-size: 12.5px;
+    color: var(--ptu-muted);
+}
+
+/* ---------- Layout shell ---------- */
+.ptu-card {
+    height: calc(100vh - 170px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: transparent;
+}
+
+/* ---------- Toolbar ---------- */
+.ptu-toolbar {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding: 12px 14px;
+    background: var(--ptu-surface);
+    border: 1px solid var(--ptu-line);
+    border-radius: var(--ptu-radius);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+}
+
+.ptu-user-box {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px 22px;
+    flex: 1 1 520px;
+    min-width: 0;
+}
+
+.ptu-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ptu-field-user   { flex: 0 1 330px; }
+.ptu-field-search { flex: 0 1 380px; }
+
+.ptu-label {
+    margin: 0 !important;
+    font-size: 13px;
+    font-weight: 700;
+    color: #374151;
+    white-space: nowrap;
+}
+
+/* Dropdown (keeps Bootstrap .form-control, adds custom chevron) */
+.ptu-page .ptu-ddl {
+    flex: 1 1 auto;
+    width: 100% !important;
+    min-width: 0;
+    height: 40px !important;
+    padding: 0 36px 0 12px !important;
+    border: 1px solid var(--ptu-line-strong) !important;
+    border-radius: var(--ptu-radius-sm) !important;
+    background-color: #fff !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important;
+    background-position: right 12px center !important;
+    background-size: 16px 16px !important;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    font-size: 13px !important;
+    color: var(--ptu-ink) !important;
+    box-shadow: none !important;
+    cursor: pointer;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.ptu-page .ptu-ddl:focus {
+    border-color: var(--ptu-primary) !important;
+    box-shadow: 0 0 0 3px rgba(60, 102, 161, .15) !important;
+    outline: none;
+}
+
+/* Search */
+.ptu-search-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ptu-search-wrap svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    transform: translateY(-50%);
+    color: var(--ptu-muted);
+    pointer-events: none;
+}
+
+.ptu-search {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px 0 36px;
+    border: 1px solid var(--ptu-line-strong);
+    border-radius: var(--ptu-radius-sm);
+    background: #fff;
+    font-size: 13px;
+    color: var(--ptu-ink);
+    outline: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.ptu-search::placeholder { color: #9aa3af; }
+
+.ptu-search:focus {
+    border-color: var(--ptu-primary);
+    box-shadow: 0 0 0 3px rgba(60, 102, 161, .15);
+}
+
+/* Actions */
+.ptu-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.ptu-selectall {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 !important;
+    padding: 0;
+    font-size: 13px;
+    font-weight: 600 !important;
+    color: #374151;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+
+.ptu-btn {
+    border: 0;
+    border-radius: var(--ptu-radius-sm);
+    padding: 0 22px;
+    height: 42px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+.ptu-btn-allocate {
+    background: #3c66a1;
+    color: white;
+}
+
+.ptu-btn-allocate:hover {
+    background: #34598d;
+    box-shadow: 0 4px 12px rgba(60, 102, 161, .28);
+}
+
+.ptu-btn-allocate[disabled] {
+    opacity: .75;
+    cursor: wait;
+    box-shadow: none;
+}
+
+.ptu-btn-allocate:focus-visible {
+    outline: 2px solid var(--ptu-primary-dark);
+    outline-offset: 2px;
+}
+
+/* ---------- Scroll body ---------- */
+.ptu-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 4px 4px 0;
+}
+
+/* ---------- Category cards ---------- */
+.ptu-category {
+    margin-bottom: 12px;
+    background: var(--ptu-surface);
+    border: 1px solid var(--ptu-line);
+    border-radius: var(--ptu-radius);
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .04);
+    overflow: hidden;
+}
+
+.ptu-category:last-of-type { margin-bottom: 0; }
+
+.ptu-category-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--ptu-surface);
+    border-bottom: 1px solid var(--ptu-line);
+}
+
+.ptu-category.is-collapsed .ptu-category-head { border-bottom-color: transparent; }
+
+.ptu-cat-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ptu-cat-icon {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ptu-primary-dark);
+    background: #ffffff;
+}
+
+.ptu-cat-icon svg {
+    width: 20px;
+    height: 20px;
+}
+
+.ptu-cat-name {
+    font-size: 15px;
+    font-weight: 800;
+    color: #111827;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ptu-cat-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.ptu-cat-select {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 !important;
+    font-size: 13px;
+    color: #374151;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+
+.ptu-cat-toggle {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ptu-radius-sm);
+    background: transparent;
+    color: var(--ptu-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background-color .15s ease;
+}
+
+.ptu-cat-toggle:hover { background: #eef3fa; }
+
+.ptu-cat-toggle:focus-visible {
+    outline: 2px solid var(--ptu-primary);
+    outline-offset: 1px;
+}
+
+.ptu-cat-toggle svg {
+    width: 18px;
+    height: 18px;
+    transition: transform .2s ease;
+}
+
+.ptu-category.is-collapsed .ptu-cat-toggle svg { transform: rotate(180deg); }
+.ptu-category.is-collapsed .ptu-grid { display: none; }
+
+/* ---------- Page tiles ---------- */
+.ptu-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px 14px 14px;
+}
+
+.ptu-page-card {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 7px 10px;
+    border: 1px solid var(--ptu-line);
+    border-radius: var(--ptu-radius-sm);
+    background: var(--ptu-tile);
+    cursor: pointer;
+    transition: border-color .15s ease, background-color .15s ease;
+}
+
+.ptu-page-card:hover { border-color: var(--ptu-line-strong); background: #f1f4f8; }
+
+/* Restaurant / hotel keep their class hooks; same neutral tile per new design */
+.ptu-page-card.restaurant,
+.ptu-page-card.hotel { background: var(--ptu-tile); }
+
+/* Selected tile */
+.ptu-page-card.is-checked,
+.ptu-page-card:has(input[type="checkbox"]:checked) {
+    background: #eef3fa;
+    border-color: #b9cbe4;
+}
+
+.ptu-page-check { display: inline-flex; flex: 0 0 auto; }
+
+.ptu-page-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 12.5px;
+    font-weight: normal;
+    color: var(--ptu-ink);
+    line-height: 1.25;
+    overflow-wrap: break-word;
+}
+
+/* ---------- Checkboxes (scoped to this page only) ---------- */
+.ptu-page input[type="checkbox"] {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    border: 1.5px solid #b8c1ce;
+    border-radius: 4px;
+    background: #fff center / 11px 11px no-repeat;
+    cursor: pointer;
+    vertical-align: middle;
+    transition: background-color .12s ease, border-color .12s ease;
+}
+
+.ptu-page input[type="checkbox"]:hover { border-color: var(--ptu-primary); }
+
+.ptu-page input[type="checkbox"]:checked {
+    background-color: var(--ptu-primary);
+    border-color: var(--ptu-primary);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+.ptu-page input[type="checkbox"]:focus-visible {
+    outline: 2px solid var(--ptu-primary);
+    outline-offset: 2px;
+}
+
+/* ---------- Empty / no-result ---------- */
+.ptu-empty,
+.ptu-no-result {
+    padding: 28px 18px;
+    text-align: center;
+    color: var(--ptu-muted);
+    font-weight: 600;
+    background: var(--ptu-surface);
+    border: 1px dashed var(--ptu-line-strong);
+    border-radius: var(--ptu-radius);
+}
+
+.ptu-no-result { display: none; }
+
+/* ---------- Scrollbar ---------- */
+.ptu-body::-webkit-scrollbar { width: 8px; }
+.ptu-body::-webkit-scrollbar-track { background: transparent; }
+.ptu-body::-webkit-scrollbar-thumb { background: #c3c8d0; border-radius: 8px; }
+.ptu-body::-webkit-scrollbar-thumb:hover { background: #8e949f; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1400px) {
+    .ptu-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1100px) {
+    .ptu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ptu-user-box { flex-basis: 100%; }
+    .ptu-field-user, .ptu-field-search { flex: 1 1 280px; }
+    .ptu-actions { width: 100%; justify-content: flex-end; }
+}
+
+/* Tablet & mobile: page scrolls naturally instead of an inner scroll box */
+@media (max-width: 768px) {
+    .ptu-card { height: auto; }
+    .ptu-body { overflow: visible; padding: 0; }
+    .ptu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px 12px 12px; }
+    .ptu-toolbar { padding: 12px; }
+    .ptu-user-box { gap: 12px; }
+    .ptu-field { flex: 1 1 100% !important; flex-direction: column; align-items: stretch; gap: 6px; }
+    .ptu-field .ptu-ddl, .ptu-search-wrap { width: 100%; }
+    .ptu-actions { justify-content: space-between; gap: 12px; }
+    .ptu-category-head { padding: 10px 12px; }
+}
+
+@media (max-width: 480px) {
+    .ptu-grid { grid-template-columns: 1fr; gap: 8px; }
+    .ptu-header { align-items: flex-start; }
+    .ptu-title h4 { font-size: 17px; }
+    .ptu-title-icon { width: 40px; height: 40px; }
+    .ptu-actions { flex-direction: column; align-items: stretch; }
+    .ptu-selectall { justify-content: flex-start; }
+    .ptu-btn { width: 100%; }
+    .ptu-cat-icon { width: 28px; height: 28px; }
+    .ptu-cat-icon svg { width: 18px; height: 18px; }
+    .ptu-cat-left { gap: 8px; }
+    .ptu-cat-name { font-size: 14px; }
+    .ptu-cat-select-text { display: none; }   /* checkbox + chevron only on small phones */
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ptu-page * { transition: none !important; }
+}
+
+/* ---------- MVC additions ---------- */
+.ptu-page { padding:14px 18px 40px; }
+.ptu-page .ptu-alert { display:flex; align-items:center; gap:10px; margin:0 0 14px; padding:10px 12px; border-radius:9px; border:1px solid; font-weight:600; font-size:12.5px; }
+.ptu-page .ptu-alert.ok { background:#e8f6f1; border-color:#cfe9e0; color:#127a63; }
+.ptu-page .ptu-alert.err { background:#fdf0f0; border-color:#f2d8d8; color:#b43f3f; }
+.ptu-page .ptu-alert span { flex:1; }
+.ptu-page .ptu-alert button { width:26px; height:26px; border:0; border-radius:6px; background:none; color:inherit; font-size:17px; line-height:1; cursor:pointer; }
+.ptu-page .ptu-loading { opacity:.55; pointer-events:none; transition:opacity .15s; }
+.ptu-page form.ptu-form { margin:0; }

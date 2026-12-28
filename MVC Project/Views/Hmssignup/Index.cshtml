@@ -1,0 +1,152 @@
+@model StaffWorkspacePageViewModel
+@{
+    ViewData["Title"] = "User Management";
+
+    // User Management as one workspace: the users on the left, the selected user's Details and
+    // Pages & Permissions on the right. It joins three pages - User Management (hmssignup),
+    // Pages Allocate To Users (PagesToUsers) and Assign User Action Permissions. Every add / edit /
+    // delete / allocate / permission save still goes to the address it always went to.
+    // The build number is on the page root as data-build: F12 shows in two seconds whether the new
+    // files are live.
+
+    // Worked out here, never inline: a chained call in an implicit expression can be emitted as text.
+    string staffwsBuild = StaffWorkspaceInfo.Build;
+    string staffwsHmssignup = Url.Content("~/hmssignup");
+    string staffwsPages = Url.Content("~/PagesToUsers");
+    string staffwsPermissions = Url.Content("~/AssignUserActionPermissions");
+
+    // The data island. System.Text.Json's default encoder escapes <, > and &, so a name holding
+    // "</script>" cannot close the block. Do NOT switch to UnsafeRelaxedJsonEscaping.
+    var staffwsData = new
+    {
+        me = Model.CurrentUserId,
+        hotel = Model.HotelName,
+        passMax = Model.PasswordMaxLength,
+        canEdit = Model.CanEdit,
+        loadFailed = Model.LoadFailed,
+        tab = Model.Tab,
+        focus = Model.FocusUser,
+        roles = Model.Roles,
+        homes = Model.RoleHomes,
+        homePages = Model.HomePages.Select(p => new { pageName = p.PageName, menu = p.Menu }),
+        users = Model.Users.Select(u => new
+        {
+            id = u.Id,
+            userId = u.UserId,
+            fullName = u.FullName,
+            userName = u.UserName,
+            email = u.Email,
+            role = u.Role,
+            active = u.IsActive,
+            created = u.CreatedDateTimeText,
+            createdBy = u.CreatedBy,
+            dup = u.IsDuplicateName
+        })
+    };
+    string staffwsJson = System.Text.Json.JsonSerializer.Serialize(staffwsData);
+}
+
+@section Styles {
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700&display=swap" />
+    <link rel="stylesheet" href="~/css/staff-workspace.css?v=@staffwsBuild" />
+}
+
+<div class="staffws-root" id="staffwsRoot"
+     data-build="@staffwsBuild"
+     data-url-users="@staffwsHmssignup/Users"
+     data-url-create="@staffwsHmssignup/Create"
+     data-url-update="@staffwsHmssignup/UpdatePassword"
+     data-url-delete="@staffwsHmssignup/Delete"
+     data-url-status="@staffwsHmssignup/SetStatus"
+     data-url-details="@staffwsHmssignup/UpdateDetails"
+     data-url-addrole="@staffwsHmssignup/AddRole"
+     data-url-editrole="@staffwsHmssignup/EditRole"
+     data-url-catalog="@staffwsPages/Catalog"
+     data-url-userpages="@staffwsPages/UserPages"
+     data-url-allocate="@staffwsPages/AllocateJson"
+     data-url-access="@staffwsPermissions/Access"
+     data-url-saveperms="@staffwsPermissions/Save">
+
+  <svg class="staffws-sprite" aria-hidden="true" focusable="false">
+    <symbol id="staffws-i-users" viewBox="0 0 24 24"><path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20"/><circle cx="9.5" cy="7.5" r="3.5"/><path d="M21 20v-1.5a4 4 0 0 0-3-3.85M15.5 4.2a3.5 3.5 0 0 1 0 6.6"/></symbol>
+    <symbol id="staffws-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="staffws-i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="staffws-i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.4"/></symbol>
+    <symbol id="staffws-i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="staffws-i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/></symbol>
+    <symbol id="staffws-i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+    <symbol id="staffws-i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+    <symbol id="staffws-i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></symbol>
+    <symbol id="staffws-i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="staffws-i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="staffws-i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m5.7 5.7 12.6 12.6"/></symbol>
+    <symbol id="staffws-i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="staffws-i-eyeoff" viewBox="0 0 24 24"><path d="M9.9 5.2A9.6 9.6 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.1 3.9M6.2 6.3A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.2-1M3 3l18 18M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
+    <symbol id="staffws-i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="staffws-i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></symbol>
+    <symbol id="staffws-i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20.5v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+    <symbol id="staffws-i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5.5a2.5 2.5 0 0 0 5 0V12a9 9 0 1 0-3.6 7.2"/></symbol>
+    <symbol id="staffws-i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="staffws-i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.3 2.9 7.6 7 9.5 4.1-1.9 7-5.2 7-9.5V6z"/><path d="m9 12 2.2 2.2L15 10.5"/></symbol>
+    <symbol id="staffws-i-warn" viewBox="0 0 24 24"><path d="M12 4 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
+  </svg>
+
+  @* the token every POST sends in the RequestVerificationToken header *@
+  <form id="staffwsToken" class="staffws-sprite" aria-hidden="true">@Html.AntiForgeryToken()</form>
+
+  <header class="staffws-page">
+    <span class="staffws-page-ic"><svg class="staffws-ic" aria-hidden="true"><use href="#staffws-i-users"></use></svg></span>
+    <div>
+      <h1>User Management</h1>
+      <p>Select a user once. Their details, pages and permissions open on the right.</p>
+    </div>
+    <button type="button" class="staffws-btn is-primary staffws-page-act" id="staffwsAdd"><svg class="staffws-ic" aria-hidden="true"><use href="#staffws-i-plus"></use></svg>Add user</button>
+  </header>
+
+  @if (Model.LoadFailed)
+  {
+    <p class="staffws-warn is-error" role="alert"><svg class="staffws-ic" aria-hidden="true"><use href="#staffws-i-warn"></use></svg><span>Something went wrong while loading the users. Please try again later.</span></p>
+  }
+
+  <div class="staffws-layout">
+    <aside class="staffws-card staffws-rail" aria-label="Users">
+      <div class="staffws-rail-top">
+        <div class="staffws-rail-title"><span>Users</span><span class="staffws-count" id="staffwsCount"></span></div>
+        <label class="staffws-search">
+          <svg class="staffws-ic" aria-hidden="true"><use href="#staffws-i-search"></use></svg>
+          <input class="staffws-input" type="search" id="staffwsSearch" placeholder="Name / username / email / role" autocomplete="off" aria-label="Search users" />
+        </label>
+        <div class="staffws-seg" id="staffwsFilters"></div>
+        <div class="staffws-railrow">
+          <select class="staffws-select" id="staffwsRoleFilter" aria-label="Role"></select>
+          <select class="staffws-select" id="staffwsGroupBy" aria-label="Arrange">
+            <option value="">A to Z</option>
+            <option value="role">Group by role</option>
+          </select>
+        </div>
+      </div>
+      <div class="staffws-list" id="staffwsList"></div>
+      <div class="staffws-rail-foot">
+        <p class="staffws-legend"><span><i class="staffws-dot"></i>Active</span><span><i class="staffws-dot is-off"></i>Inactive</span><span>"12 pages" = pages given</span></p>
+      </div>
+    </aside>
+
+    <div class="staffws-main" id="staffwsMain" aria-live="off">
+      <p class="staffws-note">Loading&hellip;</p>
+    </div>
+  </div>
+
+  @* a second, small dialog: delete confirmation and "leave without saving?" *@
+  <div id="staffwsAsk"></div>
+
+  <p class="staffws-ver">User Management v@(StaffWorkspaceInfo.Version), build @StaffWorkspaceInfo.BuildDate (@staffwsBuild)</p>
+  <div class="staffws-toast" id="staffwsToast" role="status" aria-live="polite" hidden></div>
+
+  <script type="application/json" id="staffwsData">@Html.Raw(staffwsJson)</script>
+</div>
+
+@section Scripts {
+    <script src="~/js/staff-workspace.js?v=@staffwsBuild"></script>
+}

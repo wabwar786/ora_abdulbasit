@@ -282,11 +282,11 @@ public static class CreateUserAutoAccess
 
 public static class CreateUserTabs
 {
-    public const string Build = "20261224u3";
+    public const string Build = "20261228u4";
 
     /// <summary>Shown on the page with the build date.</summary>
-    public const string Version = "2.2";
-    public const string BuildDate = "24 Dec 2026";
+    public const string Version = "2.3";
+    public const string BuildDate = "28 Dec 2026";
     public const string Users = "users";
     public const string Access = "access";
 

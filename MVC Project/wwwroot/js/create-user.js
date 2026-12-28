@@ -505,7 +505,7 @@
     editPill.hidden = true;
     sheetTtl.textContent = "Add user";
     sheetSub.textContent = "Create a login and give it a role.";
-    sheetHint.textContent = "Username and email cannot be changed once the user exists.";
+    sheetHint.textContent = "The username cannot be changed once the user exists.";
     render();
   }
 
@@ -517,7 +517,7 @@
       if (!loaded) { return false; }
       // Full Name, Role and the permission are editable too - the first version only
       // watched the password and silently threw the rest away on Cancel
-      return fFull.value !== loaded.full || fRole.value !== loaded.role || allowOn !== (loaded.allow === true) ||
+      return fFull.value !== loaded.full || fMail.value !== loaded.mail || fRole.value !== loaded.role || allowOn !== (loaded.allow === true) ||
              (hotelsOn && hotelsKnown && !sameHotels(pickedList(), loaded.hotels));
     }
     return fFull.value !== "" || fUser.value !== "" || fMail.value !== "" ||
@@ -609,7 +609,8 @@
     if (fRole.value !== u.role) { fRole.value = ""; }
     fPass.value = ""; fConf.value = "";
     fPass.type = "password"; fConf.type = "password";
-    fUser.readOnly = true; fMail.readOnly = true;
+    // v2.3: the email / phone can be changed on an edit; only the username is fixed
+    fUser.readOnly = true; fMail.readOnly = false;
     allowOn = u.allow === true;
     paintAllow(); paintRules(); clearErrors();
 

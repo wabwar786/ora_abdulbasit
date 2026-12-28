@@ -1,0 +1,639 @@
+/* =============================================================
+   ORA PMS — User Management (hmssignup) — MVC
+   -------------------------------------------------------------
+   UI ONLY. Every runat="server" control keeps its ID, its event
+   and its behaviour; only the markup around them changed.
+
+   THREE RULES THIS FILE FOLLOWS
+   1. Classes only, never ids. Inside a master page ASP.NET
+      rewrites ids to ctl00_ContentPlaceHolder2_xxx, so an id
+      selector would break on the first deploy.
+   2. Popups keep display:none here. The code-behind sets
+      Style["display"]="block" on #popup, #categorypopup,
+      #EditRole, #alertpopup and #overlay, and an inline style
+      beats the stylesheet - so nothing here may be display:flex.
+   3. No overflow:hidden on a popup, or a dropdown opened inside
+      it gets clipped.
+
+   ICONS are inline SVG, referenced with <use>. No icon font and
+   no CDN, so they cannot fail to load.
+   ============================================================= */
+
+.sg-root {
+    --ink: #16233A;
+    --ink-2: #33425C;
+    --muted: #6B7A93;
+    --soft: #93A1B5;
+    --line: #E7ECF4;
+    --line-2: #F1F5FA;
+    --bg: #F4F7FC;
+    --blue: #2F5078;
+    --blue-2: #24405F;
+    --blue-3: #3E6592;
+    --blue-soft: #EBF1F8;
+    --icon-blue: #2563EB;
+    --icon-blue-soft: #EAF1FE;
+    --red: #D63B3B;
+    --red-soft: #FBEDED;
+    --green: #15803D;
+    --amber: #A16207;
+    --r: 14px;
+    --ease: cubic-bezier(.4, 0, .2, 1);
+}
+
+.sg-root * { box-sizing: border-box; }
+
+.ic { width: 17px; height: 17px; flex: none; display: block; }
+.ic-sm { width: 14px; height: 14px; }
+.ic-lg { width: 20px; height: 20px; }
+
+/* =============================================================
+   PAGE
+   ============================================================= */
+.signup-page {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 16px clamp(12px, 2vw, 26px) 30px;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, system-ui, Arial, sans-serif;
+    color: var(--ink);
+}
+
+.page-title {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    margin-bottom: 14px;
+}
+
+.pt-mark {
+    width: 26px; height: 26px; flex: none;
+    color: var(--blue);
+    display: grid; place-items: center;
+}
+
+.page-title h4 {
+    margin: 0;
+    font-size: clamp(19px, 1.9vw, 25px);
+    font-weight: 800; letter-spacing: -.6px; color: var(--ink);
+}
+
+.signup-grid { display: block; }
+
+.signup-card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    padding: 20px;
+    margin-bottom: 18px;
+}
+
+/* ---------- card header ---------- */
+.section-title {
+    display: flex; align-items: center; gap: 13px;
+    margin: 0 0 18px;
+    font-size: 17px; font-weight: 800; letter-spacing: -.4px;
+    color: var(--ink);
+}
+
+.st-mark {
+    width: 22px; height: 22px; flex: none;
+    color: var(--muted);
+    display: grid; place-items: center;
+}
+
+.st-sub {
+    display: block; margin-top: 2px;
+    font-size: 12px; font-weight: 500; color: var(--muted);
+}
+
+/* The title block must be allowed to shrink, or it squeezes the search field
+   down to a few characters. */
+.section-title > div:not(.st-right) { min-width: 0; }
+
+.st-right {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 10px;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    min-width: 0;
+}
+
+.search-wrap {
+    position: relative;
+    flex: 1 1 340px;
+    min-width: 240px;
+    max-width: 440px;
+}
+
+.search-wrap .ic {
+    position: absolute; left: 14px; top: 50%; transform: translateY(-50%);
+    color: var(--soft); pointer-events: none;
+}
+
+.search-wrap input {
+    width: 100%; height: 40px;
+    padding: 0 14px 0 38px;
+    font: inherit; font-size: 13px; font-weight: 400;
+    border: 1px solid var(--line); border-radius: 9px;
+    background: #fff; color: var(--ink-2); outline: 0;
+    transition: border-color .18s var(--ease), box-shadow .18s var(--ease);
+}
+.search-wrap input::placeholder { color: #A9B6C8; font-weight: 400; }
+.search-wrap input:focus { border-color: var(--blue-3); box-shadow: 0 0 0 3px rgba(47,80,120,.12); }
+
+.search-wrap .search-clear {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 26px; height: 26px;
+    border: 0; border-radius: 7px;
+    background: transparent; color: var(--soft);
+    display: none; place-items: center; cursor: pointer;
+}
+.search-wrap.has-value .search-clear { display: grid; }
+.search-wrap .search-clear:hover { background: var(--line-2); color: var(--ink); }
+.search-wrap.has-value input { padding-right: 34px; }
+
+.btn-add-user {
+    height: 40px; padding: 0 17px;
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 0; border-radius: 9px;
+    background: var(--blue); color: #fff;
+    font: inherit; font-size: 13px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+    transition: background .15s var(--ease), transform .12s var(--ease);
+}
+.btn-add-user:hover { background: var(--blue-2); transform: translateY(-1px); }
+.btn-add-user:active { background: #1D3752; transform: translateY(0); }
+.btn-add-user:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.btn-add-user .ic { color: currentColor; }
+
+/* =============================================================
+   TABLE
+   The card already draws a border; a second box inside it made
+   the page read as two stacked tables, so the table sits flush.
+   ============================================================= */
+.table-box {
+    overflow: auto;
+    max-height: 520px;
+    background: #fff;
+    margin: 0 -20px -20px;
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 var(--r) var(--r);
+    -webkit-overflow-scrolling: touch;
+}
+
+.users-table {
+    width: 100%;
+    border-collapse: separate; border-spacing: 0;
+    font-size: 13px;
+    min-width: 620px;
+}
+
+.users-table thead th {
+    position: sticky; top: 0; z-index: 2;
+    background: #fff;
+    text-align: left; padding: 13px 20px;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: .8px; text-transform: uppercase;
+    color: var(--soft);
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+}
+
+.users-table thead th.is-sortable { cursor: pointer; user-select: none; }
+.users-table thead th.is-sortable:hover { color: var(--blue); }
+.th-inner { display: inline-flex; align-items: center; gap: 6px; }
+.th-arrow { opacity: 0; color: var(--blue); transition: opacity .15s var(--ease), transform .15s var(--ease); }
+.users-table thead th.is-sortable:hover .th-arrow { opacity: .4; }
+.users-table thead th.sort-asc .th-arrow,
+.users-table thead th.sort-desc .th-arrow { opacity: 1; }
+.users-table thead th.sort-desc .th-arrow { transform: rotate(180deg); }
+
+/* Horizontal rules only. Vertical lines turned a user list into a spreadsheet;
+   without them the eye reads across a row far more easily. */
+.users-table tbody td {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line-2);
+    color: var(--ink-2);
+    vertical-align: middle;
+}
+.users-table tbody tr:last-child td { border-bottom: 0; }
+.users-table tbody tr { transition: background .13s var(--ease); }
+.users-table tbody tr:hover { background: #F8FAFE; }
+
+.users-table tbody td:first-child { position: relative; }
+
+.cell-sr { width: 62px; color: var(--soft); font-weight: 600; }
+.cell-act { width: 116px; text-align: center; }
+
+.role-chip {
+    display: inline-block; padding: 4px 12px; border-radius: 7px;
+    font-size: 12px; font-weight: 600; white-space: nowrap;
+    background: #EBF1F8; color: var(--blue);
+}
+
+/* Actions stay quiet until the row is pointed at. */
+.icon-group { display: inline-flex; gap: 8px; justify-content: center; opacity: .45; transition: opacity .13s var(--ease); }
+.users-table tbody tr:hover .icon-group,
+.users-table tbody tr:focus-within .icon-group { opacity: 1; }
+
+.icon-btn {
+    width: 30px; height: 30px;
+    border: 0; border-radius: 7px;
+    background: transparent;
+    display: grid; place-items: center;
+    cursor: pointer; text-decoration: none;
+    transition: background .14s var(--ease);
+}
+.icon-btn.edit { color: var(--icon-blue); }
+.icon-btn.edit:hover { background: var(--icon-blue-soft); }
+.icon-btn.delete { color: var(--red); }
+.icon-btn.delete:hover { background: var(--red-soft); }
+.icon-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.table-empty { display: none; padding: 42px 14px; text-align: center; }
+.table-empty.is-on { display: block; }
+.table-empty .ic { width: 30px; height: 30px; margin: 0 auto 10px; color: #C3D0E2; }
+.table-empty p { margin: 0; font-size: 13px; color: var(--soft); }
+
+/* =============================================================
+   FORM CONTROLS
+   ============================================================= */
+.signup-label {
+    display: block; font-size: 12.5px; font-weight: 600;
+    color: var(--ink); margin: 0 0 7px;
+}
+
+.form-control.signup-input,
+.signup-input {
+    width: 100%; height: 44px; padding: 0 14px;
+    font: inherit; font-size: 13.5px; color: var(--ink);
+    background: #fff;
+    border: 1px solid var(--line); border-radius: 10px;
+    outline: 0;
+    transition: border-color .18s var(--ease), box-shadow .18s var(--ease);
+}
+.signup-input::placeholder { color: #A9B6C8; }
+.signup-input:hover { border-color: #D2DDEC; }
+.signup-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(47,80,120,.13); }
+.signup-input[readonly] { background: #F5F8FB; color: var(--muted); cursor: not-allowed; }
+
+/* The browser paints its own arrow and highlight on a <select>, which is where
+   the stray blue came from. appearance:none removes it so the control matches
+   the text inputs; the chevron is a background image instead. */
+select.signup-input {
+    cursor: pointer;
+    appearance: none; -webkit-appearance: none; -moz-appearance: none;
+    padding-right: 38px;
+    background-color: #fff;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236B7A93' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 13px center;
+    background-size: 15px 15px;
+}
+select.signup-input::-ms-expand { display: none; }
+
+.role-row { display: flex; align-items: center; gap: 8px; }
+.role-row .signup-input { flex: 1; min-width: 0; }
+.role-tools { display: flex; gap: 6px; flex: none; }
+
+.mini-icon-btn {
+    width: 44px; height: 44px;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: #fff; color: var(--muted);
+    display: grid; place-items: center; cursor: pointer; text-decoration: none;
+    transition: background .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease);
+}
+.mini-icon-btn:hover { background: var(--blue-soft); border-color: #C6D6E8; color: var(--blue-2); }
+.mini-icon-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+.password-container { position: relative; }
+.password-container .signup-input { padding-right: 46px; }
+
+.password-eye {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 34px; height: 34px;
+    border: 0; border-radius: 9px;
+    background: transparent; color: var(--soft);
+    display: grid; place-items: center; cursor: pointer;
+    transition: background .14s var(--ease), color .14s var(--ease);
+}
+.password-eye:hover { background: var(--line-2); color: var(--ink-2); }
+.password-eye.is-on { color: var(--blue); background: var(--blue-soft); }
+
+.caps-warn {
+    display: none; align-items: center; gap: 6px;
+    margin-top: 7px; padding: 6px 10px; border-radius: 8px;
+    background: #FFF9E9; border: 1px solid #F2E2B4;
+    font-size: 11.5px; font-weight: 600; color: var(--amber);
+}
+.caps-warn.is-on { display: flex; }
+
+.password-meter { display: none; gap: 3px; margin-top: 7px; }
+.password-meter.is-on { display: flex; }
+.password-meter span {
+    height: 3px; flex: 1; border-radius: 2px;
+    background: var(--line);
+    transition: background .22s var(--ease);
+}
+
+.password-strength { display: none; margin-top: 5px; font-size: 11px; font-weight: 500; color: var(--soft); }
+.password-strength.is-on { display: block; }
+.password-strength.weak { color: var(--red); }
+.password-strength.medium { color: var(--amber); }
+.password-strength.strong { color: var(--green); }
+
+.validator-text {
+    display: block; margin-top: 6px;
+    font-size: 11.5px; font-weight: 600; color: var(--red);
+}
+
+/* =============================================================
+   POPUPS
+   ============================================================= */
+.screenblur {
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(16, 27, 46, .55);
+}
+
+.popup, .popuprole {
+    display: none;
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 1001;
+    width: min(460px, 92vw);
+    max-height: 92vh;
+    overflow-y: auto;
+    background: #fff; border-radius: 16px;
+    border: 1px solid var(--line);
+    box-shadow: 0 30px 70px -18px rgba(16,27,46,.5);
+    animation: sgPop .18s var(--ease);
+}
+
+@keyframes sgPop {
+    from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)) scale(.985); }
+    to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+
+.popup-wide { width: min(700px, 94vw); }
+
+.popup-header {
+    position: relative;
+    display: flex; align-items: center; gap: 14px;
+    padding: 18px 52px 18px 20px;
+    border-bottom: 1px solid var(--line-2);
+}
+
+.popup-icon-wrap {
+    width: 22px; height: 22px; flex: none;
+    display: grid; place-items: center;
+    color: var(--blue);
+}
+.popup .popup-icon-wrap { color: var(--red); }
+
+.popup-heading-wrap { min-width: 0; }
+.popup-header-text { font-size: 16px; font-weight: 800; color: var(--ink); letter-spacing: -.3px; }
+.popup-subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+.popup-x {
+    position: absolute; top: 14px; right: 14px;
+    width: 30px; height: 30px;
+    border: 0; border-radius: 8px;
+    background: transparent; color: var(--soft);
+    display: grid; place-items: center; cursor: pointer;
+    transition: background .14s var(--ease), color .14s var(--ease);
+}
+.popup-x:hover { background: var(--line-2); color: var(--ink); }
+
+.popup-body { padding: 20px; font-size: 13.5px; color: var(--ink-2); line-height: 1.65; }
+.popup-field { margin-bottom: 15px; }
+.popup-field:last-child { margin-bottom: 0; }
+
+.modal-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+
+.popup-note {
+    margin-top: 12px; padding: 11px 13px;
+    background: #FBFCFE; border: 1px solid var(--line);
+    border-left: 3px solid var(--red);
+    border-radius: 9px;
+    font-size: 12.5px; color: var(--muted);
+}
+
+.delete-name { display: block; margin-top: 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+
+.popup-footer {
+    display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+    padding: 15px 20px;
+    background: #FAFBFE; border-top: 1px solid var(--line-2);
+    border-radius: 0 0 16px 16px;
+}
+
+.popupno, .popupclose {
+    height: 40px; padding: 0 17px;
+    border: 1px solid var(--line); border-radius: 10px;
+    background: #fff; color: var(--ink-2);
+    font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.popupno:hover, .popupclose:hover { background: var(--line-2); }
+
+.popupyes {
+    height: 40px; padding: 0 17px; border: 0; border-radius: 10px;
+    background: var(--red); color: #fff;
+    font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.popupyes:hover { filter: brightness(.95); }
+
+.popup-sync, .btn-save, .btn-update {
+    height: 40px; padding: 0 17px; border: 0; border-radius: 10px;
+    background: var(--blue); color: #fff;
+    font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    transition: background .15s var(--ease);
+}
+.popup-sync:hover, .btn-save:hover, .btn-update:hover { background: var(--blue-2); }
+
+/* =============================================================
+   RESPONSIVE
+   ============================================================= */
+@media (max-width: 1050px) {
+    .section-title { flex-wrap: wrap; }
+    .st-right {
+        width: 100%; flex-basis: 100%;
+        margin-left: 0; margin-top: 4px;
+        justify-content: flex-start;
+    }
+    .search-wrap { max-width: none; }
+}
+
+@media (max-width: 760px) {
+    .modal-grid { grid-template-columns: 1fr; }
+    .popup-wide { width: 94vw; }
+}
+
+@media (max-width: 700px) {
+    .signup-page { padding: 14px 10px 26px; }
+    .signup-card { padding: 15px 14px 17px; }
+    .table-box { margin: 0 -14px -17px; max-height: none; }
+    .users-table thead th, .users-table tbody td { padding: 12px 14px; }
+    .icon-group { opacity: 1; }
+    .popup-footer > * { flex: 1 1 auto; }
+
+    /* 16px keeps iOS from zooming the page when a field takes focus. */
+    .signup-input, .search-wrap input { font-size: 16px; }
+}
+
+@media (hover: none) {
+    .icon-group { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sg-root * { transition: none !important; animation: none !important; }
+}
+
+
+/* =============================================================
+   ADDED FOR THE MVC PAGE (User Management)
+   Only what the design above did not have. Everything is scoped
+   under .sg-root, so nothing leaks into _PmsLayout.
+   ============================================================= */
+
+/* Heading description */
+.sg-root .page-title { flex-wrap: wrap; }
+.sg-root .pt-sub { flex-basis: 100%; margin: 2px 0 0 34px; font-size: 13px; color: var(--muted); font-weight: 500; }
+
+/* ONE overlay for every dialog (replaces .screenblur). Shown with .is-visible. */
+.sg-root .pms-dialog-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    background: rgba(16, 27, 46, .55);
+    display: none;
+}
+.sg-root .pms-dialog-overlay.is-visible { display: block; }
+
+/* Extra grid cells */
+.sg-root .cell-uid { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.sg-root .cell-date { white-space: nowrap; color: var(--ink-2); }
+.sg-root .cell-user small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+.sg-root .status-chip { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.sg-root .status-chip.is-active { background: #E8F6EE; color: var(--green); }
+.sg-root .status-chip.is-inactive { background: var(--line-2); color: var(--muted); }
+.sg-root .role-chip[data-tone="1"] { background: #EBF1F8; color: #2F5078; }
+.sg-root .role-chip[data-tone="2"] { background: #F1ECFD; color: #6D3FC0; }
+.sg-root .role-chip[data-tone="3"] { background: #E6F6F5; color: #0F766E; }
+.sg-root .role-chip[data-tone="4"] { background: #EEF2F7; color: #334155; }
+.sg-root .role-chip[data-tone="5"] { background: #FDF2E7; color: #9A5B13; }
+.sg-root .users-table tbody tr.is-removing { opacity: .35; transition: opacity .2s; }
+
+/* Loading state for the grid */
+.sg-root .table-box.is-loading { opacity: .55; pointer-events: none; transition: opacity .15s; }
+
+/* Delete confirmation: the exact account */
+.sg-root .delete-details {
+    display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 7px 12px;
+    margin-top: 12px; padding: 12px 14px;
+    background: #FBFCFE; border: 1px solid var(--line); border-radius: 10px;
+    font-size: 13px;
+}
+.sg-root .delete-details dt { color: var(--muted); font-weight: 500; margin: 0; }
+.sg-root .delete-details dd { margin: 0; color: var(--ink); font-weight: 600; word-break: break-word; }
+.sg-root .delete-details dd.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
+
+/* Inline field / dialog messages */
+.sg-root .field-error { display: none; margin-top: 5px; font-size: 11.5px; font-weight: 600; color: var(--red); }
+.sg-root .field-error.is-on { display: block; }
+.sg-root .signup-input.is-invalid { border-color: var(--red); box-shadow: 0 0 0 3px rgba(214,59,59,.10); }
+.sg-root .popup-status { display: none; margin-top: 12px; padding: 8px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+.sg-root .popup-status.is-ok { display: block; background: #E8F6EE; color: var(--green); }
+.sg-root .popup-status.is-err { display: block; background: var(--red-soft); color: var(--red); }
+.sg-root .readonly-note { display: none; margin-top: 5px; font-size: 11px; color: var(--soft); }
+.sg-root .is-edit .readonly-note { display: block; }
+
+/* Busy buttons */
+.sg-root .is-busy { opacity: .7; pointer-events: none; }
+
+/* Toasts */
+.sg-root .sg-toasts { position: fixed; right: 18px; bottom: 18px; z-index: 1100; display: flex; flex-direction: column; gap: 10px; max-width: min(380px, calc(100vw - 36px)); }
+.sg-root .sg-toast {
+    display: flex; align-items: flex-start; gap: 10px; padding: 12px 12px 12px 14px;
+    background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 12px;
+    box-shadow: 0 18px 40px -12px rgba(16,27,46,.35); font-size: 13px; color: var(--ink-2);
+    animation: sgToastIn .18s var(--ease);
+}
+.sg-root .sg-toast.is-error { border-left-color: var(--red); }
+.sg-root .sg-toast .ic { margin-top: 1px; color: var(--green); }
+.sg-root .sg-toast.is-error .ic { color: var(--red); }
+.sg-root .sg-toast b { display: block; color: var(--ink); font-size: 13px; }
+.sg-root .sg-toast span { flex: 1; min-width: 0; }
+.sg-root .sg-toast button { border: 0; background: transparent; color: var(--soft); width: 26px; height: 26px; border-radius: 7px; cursor: pointer; display: grid; place-items: center; }
+.sg-root .sg-toast button:hover { background: var(--line-2); color: var(--ink); }
+@keyframes sgToastIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.sg-root .table-box { overflow-x: auto; }
+.sg-root .cell-user small.cell-uid { font-size: 11px; }
+
+@media (max-width: 700px) {
+    .sg-root .col-status { display: none; }
+    .sg-root .delete-details { grid-template-columns: 1fr; }
+    .sg-root .pt-sub { margin-left: 0; }
+}
+.sg-root .sg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.sg-root .sg-toast .sg-toast-msg { display: block; font-style: normal; margin-top: 2px; color: var(--ink-2); }
+
+/* ---- Created date / time / by columns ---- */
+.sg-root .cell-date, .sg-root .cell-time { white-space: nowrap; color: var(--ink-2); }
+.sg-root .cell-time { font-variant-numeric: tabular-nums; }
+.sg-root .cell-by { white-space: nowrap; color: var(--ink-2); }
+.sg-root .cell-by .by-none { color: var(--soft); }
+/* More columns now, so the row breathes a little less and Action always stays in view. */
+.sg-root .users-table thead th, .sg-root .users-table tbody td { padding-left: 14px; padding-right: 14px; }
+.sg-root .users-table thead th:first-child, .sg-root .users-table tbody td:first-child { padding-left: 20px; }
+
+/* Created date / time / by always stay in the table. The three date columns are compact so the
+   whole row fits on a normal laptop; a smaller screen scrolls sideways instead of dropping them. */
+/* Compact rows: less height and less side padding, so the table reads like a list, not a grid. */
+.sg-root .users-table { min-width: 920px; font-size: 12.5px; }
+.sg-root .users-table thead th { padding: 8px 10px; font-size: 10px; letter-spacing: .4px; }
+.sg-root .users-table tbody td { padding: 8px 10px; }
+.sg-root .users-table thead th:first-child, .sg-root .users-table tbody td:first-child { padding-left: 16px; }
+.sg-root .users-table thead th:last-child, .sg-root .users-table tbody td:last-child { padding-right: 16px; }
+.sg-root .cell-date, .sg-root .cell-by { font-size: 12px; white-space: nowrap; }
+.sg-root .cell-act { width: 78px; }
+.sg-root .cell-sr { width: 38px; }
+.sg-root .users-table thead th.col-date { width: 150px; }
+.sg-root .users-table thead th.col-by { width: 110px; }
+.sg-root .icon-btn { width: 26px; height: 26px; }
+.sg-root .icon-group { gap: 4px; }
+.sg-root .users-table thead th:nth-child(4) { max-width: 190px; }
+/* username / role / status kept compact so the three Created columns fit on a laptop */
+.sg-root .users-table tbody td:nth-child(3) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-root .users-table thead th:nth-child(6), .sg-root .users-table tbody td:nth-child(6) { width: 88px; }
+.sg-root .role-chip { padding: 4px 9px; font-size: 11.5px; }
+.sg-root .status-chip { padding: 3px 8px; font-size: 11px; }
+/* keep long e-mails from pushing the date columns out of view */
+.sg-root .users-table tbody td:nth-child(4) { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-root .users-table tbody td:nth-child(2) { max-width: 170px; }
+
+/* ---- Users List header bar: same look, less height ---- */
+.sg-root .signup-card { padding: 12px 14px 0; }
+.sg-root .section-title { margin: 0 0 10px; font-size: 15px; gap: 10px; }
+.sg-root .st-right { gap: 8px; }
+.sg-root .search-wrap { flex: 1 1 300px; min-width: 200px; max-width: 360px; }
+.sg-root .search-wrap input { height: 32px; padding: 0 12px 0 32px; font-size: 12.5px; border-radius: 7px; }
+.sg-root .search-wrap .ic { left: 11px; }
+.sg-root .search-wrap .search-clear { right: 4px; width: 24px; height: 24px; }
+.sg-root .btn-add-user { height: 32px; padding: 0 13px; font-size: 12.5px; border-radius: 7px; gap: 6px; }
+.sg-root .table-box { margin: 0 -14px; border-radius: 0 0 var(--r) var(--r); }
+/* the browser adds its own clear (x) to type="search" - hide it, the page has its own */
+.sg-root .search-wrap input::-webkit-search-cancel-button,
+.sg-root .search-wrap input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+.sg-root .search-wrap input { appearance: none; }
+
+/* ---- "please wait" line shown while the server is working ---- */
+.sg-root .popup-status.is-wait {
+    display: flex; align-items: center; gap: 9px;
+    background: var(--blue-soft); color: var(--blue);
+}
+.sg-root .sg-spin {
+    width: 14px; height: 14px; flex: 0 0 auto;
+    border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+    animation: sgSpin .7s linear infinite;
+}
+@keyframes sgSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sg-root .sg-spin { animation: none; } }

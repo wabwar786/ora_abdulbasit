@@ -498,6 +498,7 @@ VALUES
     {
         var hid = (request.Hid ?? string.Empty).Trim();
         var fullName = (request.FullName ?? string.Empty).Trim();
+        var email = (request.Email ?? string.Empty).Trim();
         var role = (request.Role ?? string.Empty).Trim();
         var password = request.Password ?? string.Empty;
         var changePassword = password.Length > 0;
@@ -507,6 +508,11 @@ VALUES
             return Fail("Password must be at least 8 characters and include a letter, a number and a symbol.", "Password");
         }
 
+        // v2.3: the email / phone can be changed on an edit. Same rules as a new user:
+        // it is required, and no other login of this page may already have it.
+        if (email.Length == 0) { return Fail("Email or phone is required.", "Email"); }
+        if (email.Length > CreateUserOptions.MaxEmailLength) { return Fail("Email is too long.", "Email"); }
+
         await using var connection = await OpenAsync(ct).ConfigureAwait(false);
 
         if (!await RoleExistsAsync(connection, null, role, audit.HotelId, ct).ConfigureAwait(false))
@@ -514,51 +520,125 @@ VALUES
             return Fail("That role cannot be assigned from this page. Reload the page.", "Role");
         }
 
-        // the legacy update matched on Email, which is not a key on this page and could
-        // hit more than one row. It also required ?rl= to decode to "hotel", which any
-        // caller could forge. Both are gone: the key is hid, scoped to this population.
-        var sql = @"
+        var scope = CreateUserOptions.ScopeWritesToHotel
+            ? "\n   AND hotel_id = @HotelId\n   AND ISNULL([role], '') <> @HiddenRole"
+            : string.Empty;
+
+        // the duplicate check and the update are in ONE transaction, as they are for a new user
+        await using var transaction = (SqlTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+        var committed = false;
+        var emailChanged = false;
+
+        try
+        {
+            // the email this user has now. No row = not a user of this page (or deleted meanwhile).
+            var currentSql = @"
+SELECT ISNULL(Email, '')
+  FROM Hms_accounts WITH (UPDLOCK, HOLDLOCK)
+ WHERE hid = @hid" + scope;
+
+            object? current;
+            await using (var read = new SqlCommand(currentSql, connection, transaction) { CommandTimeout = CommandTimeoutSeconds })
+            {
+                read.Parameters.Add(Id("@hid", hid));
+                if (CreateUserOptions.ScopeWritesToHotel)
+                {
+                    read.Parameters.Add(Key("@HotelId", CreateUserOptions.AccountsHotelId));
+                    read.Parameters.Add(Key("@HiddenRole", CreateUserOptions.HiddenRole));
+                }
+                current = await read.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            }
+
+            if (current == null || current == DBNull.Value)
+            {
+                return Fail("That user no longer exists. Reload the page.", string.Empty);
+            }
+
+            // only a CHANGED email is checked: an old row that already shares its email with
+            // another one can still have its name, role or password saved
+            emailChanged = !string.Equals((Convert.ToString(current, CultureInfo.InvariantCulture) ?? string.Empty).Trim(), email, StringComparison.Ordinal);
+
+            if (emailChanged)
+            {
+                const string duplicateSql = @"
+SELECT COUNT(*)
+  FROM Hms_accounts WITH (UPDLOCK, HOLDLOCK)
+ WHERE Email = @email
+   AND hotel_id = @HotelId
+   AND hid <> @hid";
+
+                await using var check = new SqlCommand(duplicateSql, connection, transaction) { CommandTimeout = CommandTimeoutSeconds };
+                check.Parameters.Add(Key("@email", email));
+                check.Parameters.Add(Key("@HotelId", CreateUserOptions.AccountsHotelId));
+                check.Parameters.Add(Id("@hid", hid));
+
+                var count = Convert.ToInt32(await check.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
+                if (count > 0)
+                {
+                    return Fail("This email is already in use.", "Email");
+                }
+            }
+
+            // the legacy update matched on Email, which is not a key on this page and could
+            // hit more than one row. It also required ?rl= to decode to "hotel", which any
+            // caller could forge. Both are gone: the key is hid, scoped to this population.
+            var sql = @"
 UPDATE Hms_accounts
    SET fullname = @fullname,
        [role] = @role,
        allow_hotel_pages = @allow_hotel_pages"
-       + (changePassword ? ",\n       [password] = @password" : string.Empty) + @"
- WHERE hid = @hid"
-       + (CreateUserOptions.ScopeWritesToHotel
-            ? "\n   AND hotel_id = @HotelId\n   AND ISNULL([role], '') <> @HiddenRole"
-            : string.Empty);
+           + (emailChanged ? ",\n       Email = @email" : string.Empty)
+           + (changePassword ? ",\n       [password] = @password" : string.Empty) + @"
+ WHERE hid = @hid" + scope;
 
-        int affected;
+            int affected;
 
-        await using (var command = new SqlCommand(sql, connection) { CommandTimeout = CommandTimeoutSeconds })
-        {
-            command.Parameters.Add(Text("@fullname", fullName));
-            command.Parameters.Add(Text("@role", role));
-            command.Parameters.Add(Flag("@allow_hotel_pages", request.AllowHotelPages));
-            command.Parameters.Add(Id("@hid", hid));
-
-            if (changePassword)
+            await using (var command = new SqlCommand(sql, connection, transaction) { CommandTimeout = CommandTimeoutSeconds })
             {
-                command.Parameters.Add(Text("@password",
-                    CreateUserPasswordHasher.Create(password, CreateUserOptions.UsePasswordHashing)));
-            }
-            if (CreateUserOptions.ScopeWritesToHotel)
-            {
-                command.Parameters.Add(Key("@HotelId", CreateUserOptions.AccountsHotelId));
-                command.Parameters.Add(Key("@HiddenRole", CreateUserOptions.HiddenRole));
+                command.Parameters.Add(Text("@fullname", fullName));
+                command.Parameters.Add(Text("@role", role));
+                command.Parameters.Add(Flag("@allow_hotel_pages", request.AllowHotelPages));
+                command.Parameters.Add(Id("@hid", hid));
+
+                if (emailChanged)
+                {
+                    command.Parameters.Add(Text("@email", email));
+                }
+                if (changePassword)
+                {
+                    command.Parameters.Add(Text("@password",
+                        CreateUserPasswordHasher.Create(password, CreateUserOptions.UsePasswordHashing)));
+                }
+                if (CreateUserOptions.ScopeWritesToHotel)
+                {
+                    command.Parameters.Add(Key("@HotelId", CreateUserOptions.AccountsHotelId));
+                    command.Parameters.Add(Key("@HiddenRole", CreateUserOptions.HiddenRole));
+                }
+
+                affected = await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            affected = await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            if (affected <= 0)
+            {
+                return Fail("That user no longer exists. Reload the page.", string.Empty);
+            }
+
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+            committed = true;
         }
-
-        if (affected <= 0)
+        finally
         {
-            return Fail("That user no longer exists. Reload the page.", string.Empty);
+            if (!committed)
+            {
+                try { await transaction.RollbackAsync(CancellationToken.None).ConfigureAwait(false); }
+                catch (Exception rollbackError) { _logger.LogWarning(rollbackError, "CreateUser: rollback failed on update."); }
+            }
         }
 
         await WriteLogAsync(
             "(Update Property User Data)," + hid + "," + role
             + ",AllowHotelPages=" + (request.AllowHotelPages ? "True" : "False")
+            + (emailChanged ? ",Email=" + email : string.Empty)
             + (changePassword ? ",PasswordChanged=True" : string.Empty),
             audit, CancellationToken.None).ConfigureAwait(false);
 
