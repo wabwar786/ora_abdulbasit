@@ -1,0 +1,74 @@
+@model EmailTemplatePageViewModel
+@{
+    ViewData["Title"] = "Email Templates";
+
+    // Email Templates: the emails ORA PMS sends by itself for this hotel, on one screen -
+    // the list of emails, the editor of the chosen one, and a live preview built by the server
+    // with the same code that builds the real emails. The page itself is drawn by
+    // wwwroot/js/email-templates.js from the data island below; every change is a POST to
+    // EmailTemplatesController with the anti-forgery token.
+    // The build number is on the page root as data-build: F12 shows in two seconds whether the
+    // new files are live.
+
+    // Worked out here, never inline: a chained call in an implicit expression can be emitted as text.
+    string emailtplBuild = EmailTemplateInfo.Build;
+    string emailtplBase = Url.Content("~/EmailTemplates");
+    string emailtplSite = Url.Content("~/");
+    bool emailtplReady = Model.CanEdit && !Model.LoadFailed;
+
+    // The data island. The default encoder of System.Text.Json escapes <, > and &, so a hotel name
+    // holding "</script>" cannot close the block. Do NOT switch to UnsafeRelaxedJsonEscaping.
+    string emailtplJson = emailtplReady
+        ? System.Text.Json.JsonSerializer.Serialize(Model.Data, Orapmshms.Controllers.EmailTemplatesController.JsonSettings)
+        : "null";
+}
+
+@section Styles {
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" />
+    <link rel="stylesheet" href="~/css/email-templates.css?v=@emailtplBuild" />
+}
+
+<div class="emailtpl-root" id="emailtplRoot"
+     data-build="@emailtplBuild"
+     data-base="@emailtplBase"
+     data-site="@emailtplSite">
+
+  @if (!Model.CanEdit)
+  {
+    <div class="emailtpl-fail" role="alert">
+      <h1>Choose a hotel first</h1>
+      <p>Email templates belong to one hotel. Open a hotel, then come back to this page.</p>
+    </div>
+  }
+  else if (Model.LoadFailed)
+  {
+    <div class="emailtpl-fail" role="alert">
+      <h1>Email templates could not be loaded</h1>
+      <p>Reload the page. If this keeps happening, tell your administrator.</p>
+    </div>
+  }
+  else
+  {
+    <div class="emailtpl-title" id="emailtplTitle"></div>
+    <div class="emailtpl-strip" id="emailtplStrip" role="status" hidden></div>
+    <div class="emailtpl-work">
+      <section class="emailtpl-card emailtpl-list" id="emailtplList" aria-label="Emails"></section>
+      <section class="emailtpl-card emailtpl-editor" id="emailtplEditor" aria-label="Edit this email"></section>
+      <section class="emailtpl-card emailtpl-preview" id="emailtplPreview" aria-label="Live preview"></section>
+    </div>
+  }
+
+  <p class="emailtpl-ver">Email Templates v@(EmailTemplateInfo.Version), build @EmailTemplateInfo.BuildDate (@emailtplBuild)</p>
+
+  <dialog class="emailtpl-dialog" id="emailtplDlg" aria-labelledby="emailtplDlgTitle"></dialog>
+  <div class="emailtpl-toast" id="emailtplToast" role="status" aria-live="polite" hidden></div>
+  <input type="file" id="emailtplUpload" accept="image/png,image/jpeg" hidden />
+  <form id="emailtplToken" hidden>@Html.AntiForgeryToken()</form>
+  <script type="application/json" id="emailtplData">@Html.Raw(emailtplJson)</script>
+</div>
+
+@section Scripts {
+    <script src="~/js/email-templates.js?v=@emailtplBuild"></script>
+}

@@ -1,0 +1,278 @@
+/* ORA PMS - Email Templates (EmailTemplates page).
+   Every class starts with emailtpl- and every custom property with --emailtpl-, so nothing here reaches
+   another page; state words (is-...) are only ever chained onto an emailtpl- class. No :root, no pms- class.
+   The custom properties are declared on .emailtpl-root; the dialog and the toast sit inside that element.
+   The email shown in the preview is built by the server with inline styles of its own (classes et-...). */
+.emailtpl-root {
+  --emailtpl-ink: #192e47; --emailtpl-blue: #1d589e; --emailtpl-primary: #19569b; --emailtpl-primary-dark: #144986;
+  --emailtpl-muted: #60748c; --emailtpl-line: #dfe6ef; --emailtpl-field: #d4dfea; --emailtpl-fade: #f4f7fb; --emailtpl-pale: #ecf4ff;
+  --emailtpl-green: #12745a; --emailtpl-red: #ab352c;
+  display: flex; flex-direction: column; box-sizing: border-box; height: calc(100vh - var(--emailtpl-top, 76px)); min-height: 640px; max-width: 1810px; padding: 16px 24px 10px;
+  color: var(--emailtpl-ink); font: 13px/1.5 Inter, "Segoe UI", system-ui, Arial, sans-serif; text-align: left;
+}
+.emailtpl-root *, .emailtpl-root *::before, .emailtpl-root *::after { box-sizing: border-box; }
+.emailtpl-root [hidden] { display: none !important; }
+.emailtpl-root :where(button, input, select, textarea) { font: inherit; color: inherit; }
+.emailtpl-root :where(h1, h2, h3, p, fieldset, legend) { margin: 0; padding: 0; border: 0; font-family: inherit; color: inherit; }
+.emailtpl-root :where(h1, h2, h3) { font-weight: 700; }
+.emailtpl-root :where(label) { margin: 0; font-weight: inherit; }
+.emailtpl-root :where(button) { text-transform: none; letter-spacing: normal; }
+.emailtpl-root :where(button, input, select, textarea, summary, [contenteditable]):focus-visible { outline: 2px solid #81a9e8; outline-offset: 2px; }
+.emailtpl-ic { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+
+/* buttons */
+.emailtpl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 8px 12px; border: 1px solid var(--emailtpl-field); border-radius: 7px; background: #fff; font-weight: 600; font-size: 12.5px; line-height: 1.5; white-space: nowrap; cursor: pointer; }
+.emailtpl-btn:hover { border-color: #bfcfe3; background: #f3f7fc; color: var(--emailtpl-blue); }
+.emailtpl-btn:disabled { opacity: .45; cursor: default; }
+.emailtpl-btn.is-busy { cursor: progress; }
+.emailtpl-btn:disabled:hover { border-color: var(--emailtpl-field); background: #fff; color: inherit; }
+.emailtpl-btn.is-primary { padding: 8px 16px; border-color: var(--emailtpl-primary); background: var(--emailtpl-primary); color: #fff; box-shadow: 0 2px 3px #183d6410; }
+.emailtpl-btn.is-primary:hover { border-color: var(--emailtpl-primary-dark); background: var(--emailtpl-primary-dark); color: #fff; }
+.emailtpl-btn.is-primary:disabled:hover { border-color: var(--emailtpl-primary); background: var(--emailtpl-primary); }
+.emailtpl-btn.is-small { min-height: 31px; padding: 5px 10px; font-size: 12px; }
+.emailtpl-btn.is-link, .emailtpl-btn.is-bare { min-height: 30px; padding: 5px 7px; border-color: transparent; background: none; color: var(--emailtpl-blue); }
+.emailtpl-btn.is-bare { color: var(--emailtpl-muted); }
+.emailtpl-btn.is-link:hover, .emailtpl-btn.is-bare:hover { border-color: transparent; background: #eef4fb; color: var(--emailtpl-blue); }
+.emailtpl-btn.is-bare:disabled:hover { background: none; color: var(--emailtpl-muted); }
+.emailtpl-btn.is-warn { border-color: #ad3540; background: #ad3540; color: #fff; }
+.emailtpl-btn.is-warn:hover { border-color: #972b36; background: #972b36; color: #fff; }
+.emailtpl-iconbtn { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 33px; height: 33px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--emailtpl-muted); cursor: pointer; }
+.emailtpl-iconbtn:hover { background: #eef4fb; color: var(--emailtpl-blue); }
+
+/* page */
+.emailtpl-title { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex: none; margin-bottom: 13px; }
+.emailtpl-title h1 { font-size: 22px; line-height: 1.3; letter-spacing: -.65px; }
+.emailtpl-title p { margin-top: 2px; font-size: 12.5px; color: var(--emailtpl-muted); }
+.emailtpl-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.emailtpl-spacer { flex: 1; }
+.emailtpl-work { display: grid; flex: 1; min-height: 0; grid-template-columns: 244px minmax(0, 1fr) minmax(0, 1.14fr); gap: 16px; }
+.emailtpl-card { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--emailtpl-line); border-radius: 12px; background: #fff; box-shadow: 0 2px 4px #13283f04; }
+.emailtpl-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #c5d1de transparent; }
+.emailtpl-ver { flex: none; margin-top: 8px; text-align: right; font-size: 11.3px; color: #5f7189; }
+
+/* one line above the work area: not in use yet / setup not finished */
+.emailtpl-strip { display: flex; align-items: center; gap: 10px; flex: none; margin-bottom: 12px; padding: 8px 10px 8px 14px; border: 1px solid #d3e4fb; border-radius: 9px; background: #edf5ff; font-size: 12.5px; color: #1b4a85; }
+.emailtpl-strip > span { flex: 1; min-width: 0; }
+.emailtpl-strip.is-warn { border-color: #f0dcb4; background: #fff6e2; color: #7a4d00; }
+.emailtpl-fail { margin: 40px auto; max-width: 460px; padding: 26px 28px; border: 1px solid var(--emailtpl-line); border-radius: 12px; background: #fff; text-align: center; }
+.emailtpl-fail h1 { font-size: 18px; letter-spacing: -.3px; }
+.emailtpl-fail p { margin-top: 6px; color: var(--emailtpl-muted); }
+
+/* 1. the emails */
+.emailtpl-listhead { display: flex; align-items: center; justify-content: space-between; flex: none; padding: 14px 16px 2px; }
+.emailtpl-listhead h2 { font-size: 15px; letter-spacing: -.3px; }
+.emailtpl-pill { padding: 2px 8px; border-radius: 5px; background: #edf2f8; font-size: 11px; font-weight: 600; color: #475e78; }
+.emailtpl-items { padding-bottom: 8px; }
+.emailtpl-group { padding: 14px 18px 6px; font-size: 10.2px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #5d6f87; }
+.emailtpl-item { display: flex; align-items: center; width: calc(100% - 16px); margin: 2px 8px; padding: 9px 9px; border: 1px solid transparent; border-radius: 8px; background: none; text-align: left; font-size: 12.6px; font-weight: 600; cursor: pointer; }
+.emailtpl-item:hover { background: #f3f7fc; }
+.emailtpl-item.is-selected { border-color: #d3e4fb; background: #edf5ff; color: #174f93; }
+.emailtpl-symbol { display: flex; align-items: center; justify-content: center; flex: none; width: 32px; height: 32px; margin-right: 10px; border-radius: 8px; background: #f1f5f9; color: #506782; }
+.emailtpl-item.is-selected .emailtpl-symbol, .emailtpl-symbol.is-big { background: #dbeaff; color: #155498; }
+.emailtpl-symbol.is-big { width: 40px; height: 40px; margin-right: 0; border-radius: 10px; }
+.emailtpl-item-text { flex: 1; min-width: 0; }
+.emailtpl-item-text small { display: block; margin-top: 1px; font-size: 11.4px; font-weight: 400; color: var(--emailtpl-muted); }
+.emailtpl-item-text small.is-own { color: var(--emailtpl-green); }
+.emailtpl-item-text small.is-unsaved { font-weight: 600; color: #8a5a00; }
+.emailtpl-item-text small.is-off { font-weight: 600; color: #a2452f; }
+
+/* 2. the editor */
+.emailtpl-edhead { display: flex; align-items: center; gap: 12px; flex: none; padding: 12px 18px; border-bottom: 1px solid var(--emailtpl-line); }
+.emailtpl-edhead-text { min-width: 0; }
+.emailtpl-edhead h2 { font-size: 16.5px; letter-spacing: -.35px; }
+.emailtpl-edhead p { margin-top: 1px; font-size: 12px; color: var(--emailtpl-muted); }
+.emailtpl-badge { padding: 3px 8px; border-radius: 5px; background: #eef2f8; font-size: 11px; font-weight: 600; color: #526883; white-space: nowrap; }
+.emailtpl-badge.is-on { background: #e3f5ed; color: #147456; }
+.emailtpl-badge.is-warn { background: #fff1d8; color: #8a5a00; }
+.emailtpl-form { padding: 15px 18px 18px; }
+.emailtpl-field { position: relative; margin-top: 13px; }
+.emailtpl-form > .emailtpl-field:first-child, .emailtpl-db > .emailtpl-field:first-child { margin-top: 0; }
+.emailtpl-labelrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; margin-bottom: 3px; }
+.emailtpl-label { font-size: 12.3px; font-weight: 600; }
+.emailtpl-labelrow .emailtpl-btn { min-height: 26px; padding-block: 2px; }
+.emailtpl-input { display: block; width: 100%; min-width: 0; padding: 8px 11px; border: 1px solid var(--emailtpl-field); border-radius: 7px; background: #fff; font-size: 13px; line-height: 1.5; }
+.emailtpl-input::placeholder { color: #66778d; }
+.emailtpl-field.is-bad .emailtpl-input, .emailtpl-field.is-bad .emailtpl-rich { border-color: #d5786e; background: #fffafa; }
+.emailtpl-hint { margin-top: 6px; font-size: 11.4px; color: var(--emailtpl-muted); }
+.emailtpl-err { margin-top: 5px; font-size: 11.8px; color: var(--emailtpl-red); }
+.emailtpl-err:empty { display: none; }
+.emailtpl-rich { overflow: hidden; border: 1px solid var(--emailtpl-field); border-radius: 8px; background: #fff; }
+.emailtpl-rich:focus-within { border-color: #7aa7e0; box-shadow: 0 0 0 3px #2e66ad1a; }
+.emailtpl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 5px 7px; border-bottom: 1px solid var(--emailtpl-line); background: #f6f8fb; }
+.emailtpl-tools .emailtpl-iconbtn { width: 29px; height: 28px; border-radius: 5px; color: #374960; }
+.emailtpl-tools .emailtpl-iconbtn:hover, .emailtpl-tools .emailtpl-iconbtn.is-active { background: #dceaff; color: #194374; }
+.emailtpl-sep { width: 1px; height: 18px; margin: 0 4px; background: #d3dde6; }
+.emailtpl-tools .emailtpl-btn { min-height: 28px; margin-left: auto; padding-block: 3px; }
+.emailtpl-body { min-height: 176px; padding: 13px 15px; font-size: 13.5px; line-height: 1.65; outline: none; overflow-wrap: anywhere; }
+.emailtpl-body:empty::before { content: attr(data-placeholder); color: #66778d; }
+.emailtpl-body p { margin: 0 0 12px; }
+.emailtpl-body ul, .emailtpl-body ol { margin: 0 0 12px; padding-left: 22px; }
+.emailtpl-body > :last-child { margin-bottom: 0; }
+/* two classes on purpose: the ORA PMS layout takes the underline and colour off every link on the page */
+.emailtpl-root .emailtpl-body a { color: var(--emailtpl-blue); text-decoration: underline; }
+.emailtpl-also { min-width: 0; margin-top: 16px; }
+.emailtpl-choice { display: flex; align-items: center; gap: 9px; margin-top: 9px; font-size: 12.5px; cursor: pointer; }
+.emailtpl-choice input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--emailtpl-blue); cursor: pointer; }
+.emailtpl-auto { display: flex; gap: 7px; margin-top: 9px; font-size: 11.6px; color: var(--emailtpl-muted); }
+.emailtpl-auto .emailtpl-ic { margin-top: 2px; }
+.emailtpl-more { margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--emailtpl-line); }
+.emailtpl-more summary { font-size: 12.5px; font-weight: 600; color: var(--emailtpl-blue); cursor: pointer; }
+.emailtpl-more[open] summary { margin-bottom: 12px; }
+.emailtpl-more .emailtpl-field:first-of-type { margin-top: 0; }
+/* sending: is this email sent, and who else gets it */
+.emailtpl-send { margin-bottom: 15px; padding: 10px 13px 12px; border: 1px solid var(--emailtpl-line); border-radius: 9px; background: #f8fafc; }
+.emailtpl-sendtitle { display: block; margin-bottom: 8px; }
+.emailtpl-send > .emailtpl-auto { margin-top: 0; }
+.emailtpl-sendrow { display: flex; align-items: center; gap: 11px; cursor: pointer; }
+.emailtpl-sendrow b { display: block; font-size: 12.8px; font-weight: 600; }
+.emailtpl-sendrow small, .emailtpl-choice small { font-size: 11.6px; color: var(--emailtpl-muted); }
+.emailtpl-sendrow small { display: block; }
+.emailtpl-switch { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 38px; height: 22px; margin: 0; border-radius: 11px; background: #8696a8; cursor: pointer; transition: background-color .15s; }
+.emailtpl-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0f2a4a45; transition: transform .15s; }
+.emailtpl-switch:checked { background: var(--emailtpl-green); }
+.emailtpl-switch:checked::after { transform: translateX(16px); }
+.emailtpl-sendmore { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--emailtpl-line); }
+.emailtpl-sendmore .emailtpl-choice, .emailtpl-sendmore .emailtpl-field { margin-top: 0; }
+.emailtpl-sendmore.is-off { opacity: .55; }
+.emailtpl-offnote { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 16px; border-bottom: 1px solid #f0dcb4; background: #fff6e2; font-size: 12.2px; color: #7a4d00; }
+.emailtpl-edfoot { display: flex; align-items: center; gap: 9px; flex: none; padding: 10px 18px; border-top: 1px solid var(--emailtpl-line); background: #fbfcfe; }
+
+/* insert a field */
+.emailtpl-pop { position: absolute; z-index: 20; top: 71px; left: 0; right: 0; padding: 11px; border: 1px solid #cfdbe9; border-radius: 10px; background: #fff; box-shadow: 0 14px 40px #0f2a4a2e; }
+.emailtpl-pop p { margin: 0 2px 9px; font-size: 11.6px; color: var(--emailtpl-muted); }
+.emailtpl-tokens { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-height: 292px; overflow: auto; padding: 2px; }
+.emailtpl-token { display: block; min-width: 0; padding: 7px 10px; border: 1px solid var(--emailtpl-field); border-radius: 7px; background: #fff; text-align: left; font-size: 12px; cursor: pointer; }
+.emailtpl-token:hover { border-color: #bfcfe3; background: #f3f7fc; color: var(--emailtpl-blue); }
+.emailtpl-token b { display: block; font-weight: 600; }
+.emailtpl-token small { display: block; overflow: hidden; font-size: 11px; color: var(--emailtpl-muted); text-overflow: ellipsis; white-space: nowrap; }
+
+/* 3. the preview */
+.emailtpl-phead { display: flex; align-items: center; gap: 10px; flex: none; min-height: 52px; padding: 8px 16px; border-bottom: 1px solid var(--emailtpl-line); }
+.emailtpl-phead h2 { font-size: 15px; letter-spacing: -.3px; white-space: nowrap; }
+.emailtpl-sampler { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; color: var(--emailtpl-muted); }
+.emailtpl-select { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; padding: 8px 11px; border: 1px solid var(--emailtpl-field); border-radius: 7px; background: #fff; cursor: pointer; }
+.emailtpl-select.is-bare { padding: 3px 2px; border-color: transparent; background: transparent; font-weight: 600; color: var(--emailtpl-blue); }
+.emailtpl-tabs { display: flex; flex: none; padding: 3px; border: 1px solid var(--emailtpl-line); border-radius: 7px; background: #f3f6fa; }
+.emailtpl-tabs .emailtpl-iconbtn { width: 33px; height: 27px; border-radius: 5px; }
+.emailtpl-tabs .emailtpl-iconbtn.is-active { background: #fff; color: var(--emailtpl-blue); box-shadow: 0 1px 4px #243c5826; }
+.emailtpl-meta { display: flex; align-items: center; gap: 12px; flex: none; padding: 10px 16px; border-bottom: 1px solid var(--emailtpl-line); font-size: 12.5px; }
+.emailtpl-meta-lines { flex: 1; min-width: 0; }
+.emailtpl-meta-lines > div { display: flex; gap: 8px; overflow-wrap: anywhere; }
+.emailtpl-meta-lines > div + div { margin-top: 2px; font-size: 12px; color: #4b617b; }
+.emailtpl-meta-lines > div > span:first-child { flex: none; width: 50px; color: var(--emailtpl-muted); }
+.emailtpl-meta-lines b { font-weight: 600; }
+.emailtpl-meta-lines i { font-weight: 400; color: var(--emailtpl-muted); }
+.emailtpl-stage { padding: 12px 18px 20px; background: #edf1f6; }
+.emailtpl-headbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; max-width: 620px; margin: 0 auto 10px; font-size: 11.8px; color: #52677f; }
+.emailtpl-headbar > span { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.emailtpl-headbar .emailtpl-btn { flex: none; }
+.emailtpl-paper { margin: 0 auto; overflow: hidden; border-radius: 5px; background: #fff; box-shadow: 0 3px 13px #23395110, 0 0 0 1px #24385108; overflow-wrap: anywhere; }
+.emailtpl-paper img, .emailtpl-headpreview img, .emailtpl-polpreview img { max-width: 100%; }
+.emailtpl-paper.is-late { opacity: .55; transition: opacity .2s; }
+.emailtpl-paper.is-empty { display: flex; align-items: center; justify-content: center; min-height: 220px; padding: 20px; font-size: 12.5px; color: #58718a; text-align: center; }
+.emailtpl-paper [data-head], .emailtpl-paper [data-pol] { cursor: pointer; }
+.emailtpl-paper [data-head]:hover, .emailtpl-paper [data-pol]:hover { outline: 2px solid #8db9ea; outline-offset: -2px; }
+.emailtpl-paper [data-pol]:hover { outline-offset: 5px; }
+
+/* header and colours */
+.emailtpl-headpreview { display: flex; align-items: center; justify-content: center; min-height: 96px; overflow: hidden; border: 1px solid #e0e7ee; border-radius: 8px; background: #eef3f9; font-size: 12.3px; color: #58718a; }
+.emailtpl-headpreview table { width: 100%; }
+/* hotel policies */
+.emailtpl-choicerow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 9px; }
+.emailtpl-choicerow .emailtpl-choice { min-width: 0; margin-top: 0; }
+.emailtpl-choicerow .emailtpl-btn { flex: none; min-height: 26px; padding-block: 2px; }
+.emailtpl-choicerow .emailtpl-choice > span { min-width: 0; }
+.emailtpl-choice small.is-below { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emailtpl-polbox .emailtpl-body { min-height: 128px; max-height: 240px; overflow: auto; }
+.emailtpl-polmeta { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; font-size: 11.4px; color: var(--emailtpl-muted); }
+.emailtpl-count.is-over { font-weight: 600; color: var(--emailtpl-red); }
+.emailtpl-polpreview { overflow: hidden; border: 1px solid #e0e7ee; border-radius: 8px; background: #fff; overflow-wrap: anywhere; }
+.emailtpl-styles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.emailtpl-style { display: flex; flex-direction: column; justify-content: flex-start; padding: 6px 6px 7px; border: 1px solid var(--emailtpl-field); border-radius: 9px; background: #fff; text-align: left; font-size: 11.6px; font-weight: 600; line-height: 1.35; cursor: pointer; }
+.emailtpl-style:hover { border-color: #bfcfe3; background: #f8fbff; }
+.emailtpl-style.is-active { border-color: #7aa7e0; background: var(--emailtpl-pale); box-shadow: 0 0 0 1px #7aa7e0; color: #174f93; }
+.emailtpl-thumb { display: block; width: 100%; height: auto; margin-bottom: 6px; border: 1px solid #e3e9f0; border-radius: 5px; background: #fff; }
+.emailtpl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.emailtpl-two .emailtpl-field { margin-top: 13px; }
+.emailtpl-seg { display: inline-flex; padding: 3px; border: 1px solid var(--emailtpl-line); border-radius: 7px; background: #f3f6fa; }
+.emailtpl-seg button { min-height: 28px; padding: 4px 13px; border: 0; border-radius: 5px; background: none; font-size: 12px; font-weight: 600; color: var(--emailtpl-muted); cursor: pointer; }
+.emailtpl-seg button.is-active { background: #fff; color: var(--emailtpl-blue); box-shadow: 0 1px 4px #243c5826; }
+.emailtpl-logoarea { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 9px; padding: 11px 12px; border: 1px dashed #c6d3e2; border-radius: 8px; background: #f5f8fb; }
+.emailtpl-logoarea img { width: 96px; height: 44px; border-radius: 5px; background: #dfe7f0; object-fit: contain; }
+.emailtpl-logoinfo { flex: 1; min-width: 96px; font-size: 12.3px; }
+.emailtpl-logoinfo small { display: block; font-size: 11.4px; color: var(--emailtpl-muted); }
+.emailtpl-palette { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 4px; }
+.emailtpl-swatch { width: 27px; height: 27px; padding: 0; border: 0; border-radius: 50%; box-shadow: 0 0 0 1px #162e4a30; cursor: pointer; }
+.emailtpl-swatch.is-active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--emailtpl-blue); }
+.emailtpl-color { width: 42px; height: 29px; padding: 2px; border: 1px solid var(--emailtpl-field); border-radius: 7px; background: #fff; cursor: pointer; }
+.emailtpl-hex { font-size: 11.7px; color: var(--emailtpl-muted); }
+
+/* dialogs and toast */
+.emailtpl-dialog { margin: auto; width: 466px; max-width: calc(100% - 24px); max-height: 92vh; padding: 0; overflow: hidden; border: 0; border-radius: 14px; background: #fff; color: var(--emailtpl-ink); font: inherit; box-shadow: 0 20px 70px #00162e3d; }
+.emailtpl-dialog.is-wide { width: 640px; }
+.emailtpl-dialog.is-full { width: 880px; }
+.emailtpl-dialog[open] { display: flex; flex-direction: column; }
+.emailtpl-dialog::backdrop { background: rgba(17, 36, 57, .44); }
+.emailtpl-dh, .emailtpl-db, .emailtpl-df { padding: 16px 21px; }
+.emailtpl-dh { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex: none; padding-block: 12px; border-bottom: 1px solid var(--emailtpl-line); }
+.emailtpl-dh h2 { min-width: 0; font-size: 17px; letter-spacing: -.38px; overflow-wrap: anywhere; }
+.emailtpl-db { min-height: 0; overflow: auto; padding-block: 18px; }
+.emailtpl-db h3 { font-size: 14px; letter-spacing: -.15px; }
+.emailtpl-db h3:not(:first-child) { margin-top: 16px; }
+.emailtpl-db > p { margin-top: 4px; color: var(--emailtpl-muted); }
+.emailtpl-db > p + p { margin-top: 11px; }
+.emailtpl-db > p b { color: var(--emailtpl-ink); }
+.emailtpl-db > .emailtpl-fine { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--emailtpl-line); font-size: 11.8px; }
+.emailtpl-df { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 9px; flex: none; padding-block: 12px; border-top: 1px solid var(--emailtpl-line); background: #f8fafc; }
+.emailtpl-fullbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 12px; color: var(--emailtpl-muted); }
+.emailtpl-fullstage { padding: 16px 12px; border-radius: 9px; background: #e8edf2; }
+.emailtpl-toast { position: fixed; left: 50%; top: 14px; z-index: 1300; width: max-content; max-width: 92%; padding: 12px 18px; border-radius: 9px; background: #102944; color: #fff; box-shadow: 0 4px 20px #11294430; transform: translateX(-50%); }
+
+@media screen and (prefers-reduced-motion: reduce) {
+  .emailtpl-switch, .emailtpl-switch::after, .emailtpl-paper.is-late { transition: none; }
+}
+/* Narrower layouts. They go by the width of the page area itself (.emailtpl-root), not of the window: the
+   ORA PMS side bar takes part of the window, and its width is not this page's to know. The script puts
+   is-mid (up to 1289px), is-narrow (up to 899px) and is-phone (up to 575px) on the root as it is resized. */
+.emailtpl-root.is-mid { padding-inline: 18px; }
+.emailtpl-root.is-mid .emailtpl-work { grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+.emailtpl-root.is-mid .emailtpl-list { grid-column: 1 / -1; }
+.emailtpl-root.is-mid .emailtpl-listhead { display: none; }
+.emailtpl-root.is-mid .emailtpl-items { display: flex; flex-wrap: wrap; align-items: center; flex: none; gap: 2px 0; padding: 6px; }
+.emailtpl-root.is-mid .emailtpl-group { flex: none; padding: 0 8px 0 14px; white-space: nowrap; }
+.emailtpl-root.is-mid .emailtpl-group:first-child { padding-left: 8px; }
+.emailtpl-root.is-mid .emailtpl-item { flex: none; width: auto; margin: 0 2px; padding: 6px 12px 6px 8px; }
+.emailtpl-root.is-mid .emailtpl-symbol:not(.is-big) { width: 28px; height: 28px; margin-right: 8px; }
+.emailtpl-root.is-mid .emailtpl-form { padding-inline: 14px; }
+.emailtpl-root.is-mid .emailtpl-edhead, .emailtpl-root.is-mid .emailtpl-edfoot { padding-inline: 14px; }
+.emailtpl-root.is-mid .emailtpl-stage { padding-inline: 12px; }
+.emailtpl-root.is-narrow { height: auto; min-height: 0; padding: 14px 12px 20px; }
+.emailtpl-root.is-narrow .emailtpl-strip { flex-wrap: wrap; }
+.emailtpl-root.is-narrow .emailtpl-work { display: flex; flex-direction: column; gap: 12px; }
+.emailtpl-root.is-narrow .emailtpl-card { overflow: visible; }
+.emailtpl-root.is-narrow .emailtpl-list { overflow: hidden; }
+.emailtpl-root.is-narrow .emailtpl-scroll { flex: none; overflow: visible; }
+.emailtpl-root.is-narrow .emailtpl-items { flex-wrap: nowrap; overflow: auto; }
+.emailtpl-root.is-narrow .emailtpl-edfoot { position: sticky; bottom: 0; z-index: 5; border-radius: 0 0 12px 12px; }
+.emailtpl-root.is-narrow .emailtpl-stage { border-radius: 0 0 12px 12px; }
+.emailtpl-root.is-narrow .emailtpl-ver { text-align: left; }
+.emailtpl-root.is-phone .emailtpl-title h1 { font-size: 19px; }
+.emailtpl-root.is-phone .emailtpl-title p { font-size: 11.8px; }
+.emailtpl-root.is-phone .emailtpl-title .emailtpl-btn span { display: none; }
+.emailtpl-root.is-phone .emailtpl-edhead { padding: 11px; }
+.emailtpl-root.is-phone .emailtpl-form { padding: 12px 11px 14px; }
+.emailtpl-root.is-phone .emailtpl-edfoot { padding: 9px 11px; gap: 6px; }
+.emailtpl-root.is-phone .emailtpl-edfoot .emailtpl-btn { padding-inline: 9px; font-size: 12px; }
+.emailtpl-root.is-phone .emailtpl-edfoot .emailtpl-btn.is-bare .emailtpl-ic { display: none; }
+.emailtpl-root.is-phone .emailtpl-phead { flex-wrap: wrap; padding: 8px 11px; }
+.emailtpl-root.is-phone .emailtpl-meta { padding: 9px 11px; }
+.emailtpl-root.is-phone .emailtpl-stage { padding: 10px 8px 14px; }
+.emailtpl-root.is-phone .emailtpl-headbar > span { display: none; }
+.emailtpl-root.is-phone .emailtpl-headbar { justify-content: flex-end; }
+.emailtpl-root.is-phone .emailtpl-dh, .emailtpl-root.is-phone .emailtpl-db, .emailtpl-root.is-phone .emailtpl-df { padding: 12px 13px; }
+.emailtpl-root.is-phone .emailtpl-df { gap: 6px; }
+.emailtpl-root.is-phone .emailtpl-df .emailtpl-btn { padding-inline: 10px; }
+.emailtpl-root.is-phone .emailtpl-df .emailtpl-btn.is-bare .emailtpl-ic { display: none; }
+.emailtpl-root.is-phone .emailtpl-styles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.emailtpl-root.is-phone .emailtpl-two { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.emailtpl-root.is-phone .emailtpl-fullstage { padding: 10px 6px; }
